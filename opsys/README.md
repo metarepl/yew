@@ -33,4 +33,4 @@ libc:
 
 - Probably right now it's only usable from inside yew or lish. Sorry.
 
-*Note* that this is developed in [yew](https://github.com/nibbula/yew) and is infrequently updated from there.
+*Note* that this is developed in [yew](https://codeberg.org/nibbula/yew).

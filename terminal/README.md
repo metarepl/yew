@@ -5,8 +5,8 @@ It's not fully baked yet, but it's more than half baked.
 Unusual characteristics:
 - Doesn't require curses, but can use it.
 - Sort of works on Windows, as well as Unix.
-- Depends on some junk in the [the town.](https://github.com/nibbula/yew)
-  and on [opsys](https://github.com/nibbula/opsys).
+- Depends on some junk in the [the town.](https://codeberg.org/nibbula/yew)
+  and on [opsys](https://codeberg.org/nibbula/opsys).
 
 Example usage:
 
@@ -33,4 +33,4 @@ There's a fairly big docstring on the :terminal package.
 There are no automated tests yet, but there are interactive tests in
 terminal-test.
 
-*Note* that this depends on [yew](https://github.com/nibbula/yew) and is infrequently updated from there.
+*Note* that this depends on [yew](https://codeberg.org/nibbula/yew) and is infrequently updated from there.

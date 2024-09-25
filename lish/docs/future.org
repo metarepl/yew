@@ -7,7 +7,7 @@ and can also be used a Lisp REPL.
 *** Put it somewhere in your path.
 ** Build from source
    This only works on unix-like systems.
-   : git clone https://github.com/nibbula/yew.git
+   : git clone https://codeberg.org/nibbula/yew.git
    : cd yew/lish
    : sh build.sh
 *** For Windows
@@ -19,7 +19,7 @@ and can also be used a Lisp REPL.
 **** Install lish & some dependencies into local-projects
 #+BEGIN_SRC shell
    cd ~/quicklisp/local-projects
-   git clone https://github.com/nibbula/yew.git
+   git clone https://codeberg.org/nibbula/yew.git
 #+END_SRC shell
 
 **** In your Lisp, use quicklisp to load Lish:

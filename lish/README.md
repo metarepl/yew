@@ -3,7 +3,7 @@
 If you really want to try it, have sbcl around, and:
 
 ```
-git clone https://github.com/nibbula/yew.git
+git clone https://codeberg.org/nibbula/yew.git
 cd yew/lish
 sh ./build.sh
 ./lish
@@ -11,4 +11,4 @@ sh ./build.sh
 
 The help command may be of use.
 
-*Note* that this depends on [yew](https://github.com/nibbula/yew) and is infrequently updated from there.
+*Note* that this depends on [yew](https://codeberg.org/nibbula/yew).

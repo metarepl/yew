@@ -15,7 +15,7 @@ Lish Dependencies                                        -*- org -*-
    arrange for the dependencies to be loadable by ASDF some other way.
 ** Lisp software not in quicklisp:
    Which is contained in the ‘yew’ monorepo.
-*** https://github.com/nibbula/yew.git
+*** https://codeberg.org/nibbula/yew.git
 **** dlib
 **** stretchy
 **** char-util
@@ -47,20 +47,20 @@ Lish Dependencies                                        -*- org -*-
 **** dlib-interactive
 **** magic
 **** <maybe others ...>
-*** https://github.com/nibbula/opsys.git
+*** https://codeberg.org/nibbula/opsys.git
 **** opsys
 **** opsys-base
 **** opsys-<system>
-*** https://github.com/nibbula/terminal.git
+*** https://codeberg.org/nibbula/terminal.git
 **** terminal
 **** terminal-crunch
 **** terminal-ansi
 **** terminal-dumb
-*** https://github.com/nibbula/deblarg.git
+*** https://codeberg.org/nibbula/deblarg.git
 **** deblarg
-*** https://github.com/nibbula/rl.git
+*** https://codeberg.org/nibbula/rl.git
 **** rl
-*** https://github.com/nibbula/lish.git
+*** https://codeberg.org/nibbula/lish.git
 **** lish
 ** External Lisp packages in Quicklisp, are probably:
 *** lish

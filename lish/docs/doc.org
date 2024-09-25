@@ -9,7 +9,7 @@ Lish Documentation                                        -*- org -*-
   someone familiar with either one.
 
   Lish does many of the things a normal shell does, but, Lish is **NOT** a
-  POSIX shell!
+  POSIX shell.
 
 ** Design philosphy
 *** Motivation
@@ -18,12 +18,17 @@ Lish Documentation                                        -*- org -*-
 *** Unix philosophy, Lisp philosophy, and a mixture thereof
 * Using Lish
 ** Installation
+   There are a few different ways to install and use Lish.
+   Here they are in approximate order of difficulty.
 *** Install a binary
     You can download an already compiled executable and run it.
 **** Pick one from the binary release page. [LINK NEEDED]
 **** Put it somewhere in your path.
+     For example:
+     : cp lish ~/bin/
+**** If you
 *** Building an executable from source
-    : git clone https://github.com/nibbula/yew.git
+    : git clone https://codeberg.org/nibbula/yew.git
     : cd yew/lish
     : sh build.sh
 
@@ -44,6 +49,23 @@ Lish Documentation                                        -*- org -*-
       portability issues.
 ***** Mezzano, ABCL, CMUCL, Clasp
       Needs work.
+*** Compile and load from source
+**** Prerequisites
+     1. An implementation,
+	: sudo apt install sbcl
+	: sudo brew install sbcl
+     2. Quicklisp
+	curl -
+**** Compiling and loading
+     1. Link into Quicklisp local projects
+	: cd ~/quicklisp/local-projects
+	: ln -s ../<path to yew> .
+     2. Compile and load using quicklisp
+	: sbcl
+	: (ql;quickload :lish)
+     3. Run
+	: (lish:lish)
+*** 
 ** Loading without the build script
    When you want to compile and load lish from the Common Lisp REPL.
 *** Loading
@@ -51,7 +73,7 @@ Lish Documentation                                        -*- org -*-
 **** Install lish & dependencies into local-projects
 #+BEGIN_SRC shell
    cd ~/quicklisp/local-projects
-   git clone --recurse-submodules https://github.com/nibbula/yew.git
+   git clone --recurse-submodules https://codeberg.org/nibbula/yew.git
 #+END_SRC shell
 **** In your Lisp, use quicklisp to load Lish:
 #+BEGIN_SRC lisp
