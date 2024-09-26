@@ -392,31 +392,49 @@
 (defun report-and-continue (c)
   (typecase c
     (simple-condition
-     (apply #'show-error c (simple-condition-format-control c)
+     (apply #'show-error c
+	    (simple-condition-format-control c)
 	    (simple-condition-format-arguments c))
      ;; (continue)
      )
     (t
      (show-error c "~s" c))))
 
+(defun report-file-and-continue (file-name c)
+  (typecase c
+    (simple-condition
+     (apply #'show-error c
+	    (s+ "~s : " file-name (simple-condition-format-control c))
+	    (cons file-name (simple-condition-format-arguments c)))
+     ;; (continue)
+     )
+    (t
+     (show-error c "~s : ~s" file-name c))))
+
 (defmacro with-image-error-handling ((file-name) &body body)
-  `(with-simple-restart (continue "Continue.")
-     (handler-bind
-	 ((unknown-image-type #'report-and-continue)
-	  (non-image-file #'report-and-continue))
-       (handler-case
+  (with-names (report-it)
+    `(with-simple-restart (continue "Continue.")
+       (labels ((,report-it (c)
+		  (report-file-and-continue ,file-name c)))
+	 (handler-bind
+	     ((unknown-image-type #',report-it)
+	      (non-image-file #',report-it)
+	      (error #',report-it)
+	      )
+	   ;;       (handler-case
 	   (progn
 	     ,@body)
-	 ;; (cl-jpeg:jpeg-error (c)
-	 ;; 	 (formatted-window "Error: ~a ~a" ,file-name c))
-	 (error (c)
-	   (if (image-inator-debug *image-viewer*)
-	       (invoke-debugger c)
-	       (show-error c "~a ~a" ,file-name c)))
-	 (simple-error (c)
-	   (if (image-inator-debug *image-viewer*)
-	       (invoke-debugger c)
-	       (show-error c "~a ~a" ,file-name c)))))))
+	   ;; (cl-jpeg:jpeg-error (c)
+	   ;; 	 (formatted-window "Error: ~a ~a" ,file-name c))
+	   ;; (error (c)
+	   ;;   (if (image-inator-debug *image-viewer*)
+	   ;;       (invoke-debugger c)
+	   ;;       (show-error c "~a ~a" ,file-name c)))
+	   ;; (simple-error (c)
+	   ;;   (if (image-inator-debug *image-viewer*)
+	   ;;       (invoke-debugger c)
+	   ;;       (show-error c "~a ~a" ,file-name c)))
+	   )))))
 
 (defun perserverant-read-image (file)
   "Try to read an image, but try to load image format stragglers after
@@ -498,12 +516,12 @@ the first time it fails to identify the image."
 		 (t
 		  (return-from next-file nil)))))
 	(loop
-	   :while (not image-in) :do
-	   (next)
-	   (setf file-name (nth file-index file-list))
-	   (with-image-error-handling (file-name)
-	     (setf (values image-in format-in)
-		   (perserverant-read-image file-name))))
+	  :while (not image-in) :do
+	  (next)
+	  (setf file-name (nth file-index file-list))
+	  (with-image-error-handling (file-name)
+	    (setf (values image-in format-in)
+		  (perserverant-read-image file-name))))
 	(clear-image o)
 	(setf image image-in
 	      file-format format-in)
