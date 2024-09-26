@@ -460,10 +460,7 @@
 		    (chr (keysym->character display sym state)))
 	       chr)))
 	 (progn
-	   (dbug "tty get key~%")
 	   (event-listen display)
-	   (dbug "timeout = ~s time-left ~s ~s~%" timeout time-left
-		 (when time-left (dtime-to time-left :seconds)))
 	   (if timeout
 	       ;; (let ((ds (dtime-to time-left :deciseconds)))
 	       ;; 	 (if (< ds 1)
@@ -595,7 +592,6 @@ XIMAGES-MASK array."
 		       (transparent image:sub-image-transparent))
 	  (aref subimages subimage)
 	(when (not (aref ximages subimage))
-	  (dbug "make image~%")
 	  (setf (aref ximages subimage)
 		(create-image
 		 :width (truncate (* width zoom))
@@ -642,7 +638,6 @@ XIMAGES-MASK array."
 		 ;;(type (simple-array (unsigned-byte 8) (* * *)) data)
 		 ;;(type (simple-array (unsigned-byte 32) (* *)) data)
 		 )
-	;;(format t "ximage-data = ~s~%" (type-of ximage-data))
 	;;(when (not (equal (array-dimensions ximage-data) `(,height ,width)))
 	(when (not keep)
 	  (setf ximage-data
@@ -658,9 +653,6 @@ XIMAGES-MASK array."
 			    ;;:element-type '(unsigned-byte 32))))
 			    :initial-element (coerce 0 `bit)
 			    :element-type 'bit)))
-	;;(format t "ximage-data = ~s~%" (type-of ximage-data))
-	(dbug "width = ~s height = ~s ~s~%" width height
-	      (array-dimensions ximage-data))
 	(let* ((step (max 1 (truncate 1 zoom)))
 	       (step-squared (* step step))
 	       (mask-p (use-mask-p inator)))
@@ -757,8 +749,6 @@ XIMAGES-MASK array."
 		       (disposal image:sub-image-disposal)
 		       (data     image:sub-image-data)) (aref subimages subimage)
 	(declare (type fixnum si-x si-y width height))
-	;;(format t "width ~s height ~s~%" width height)
-	(dbug "put image~%")
 	(let* ((start-x (+ x si-x))
 	       (start-y (+ y si-y))
 	       (x-pos (max start-x 0))
@@ -770,14 +760,12 @@ XIMAGES-MASK array."
 	       (w (max (min (- width source-x) (get-window-width inator)) 0))
 	       (h (max (min (- height source-y) (get-window-height inator)) 0))
 	       (mask-p (use-mask-p inator)))
-	  (dbug "mask-p = ~s~%" mask-p)
 	  (when (not ximages)
 	    (setf ximages (make-array (length subimages) :initial-element nil)))
 	  (when (and (not ximages-mask) mask-p)
 	    (setf ximages-mask
 		  (make-array (length subimages) :initial-element nil)))
 	  (when (or (not (aref ximages subimage)) (not cache-valid))
-	    (dbug "blit~%")
 	    (copy-image-to-ximage-data inator :keep (not cache-valid))
 	    (setf cache-valid t))
 	  (make-image inator)
@@ -809,19 +797,15 @@ XIMAGES-MASK array."
 			   :x x-pos :y y-pos
 			   :src-x source-x :src-y source-y
 			   :width w :height h))))
-	(dbug "put image done~%")
 	(when show-mode-line
-	  (dbug "mode-line~%")
 	  (view-image::show-status inator))))))
 
 (defmethod update-display ((o image-x11-inator))
   "Update the display."
-  (dbug "update~%")
   (with-slots ((frame-start-time view-image::frame-start-time)
 	       display window erase-gc need-to-redraw) o
       (setf frame-start-time (get-dtime))
       (when need-to-redraw
-	(dbug "redraw~%")
 	;; (draw-rectangle window erase-gc 0 0
 	;; 		      (drawable-width window) (drawable-height window)
 	;; 		      t)
