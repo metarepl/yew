@@ -137,19 +137,21 @@
       (multiple-value-bind (host number) (get-display-from-environment)
 	(when (not host)
 	  (error "Can't get X display from the environment."))
-	(let (screen black white)
+	(let (screen black white width height)
 	  (setf display (open-display host :display number)
 		screen (display-default-screen display)
 		;;depth (screen-root-depth screen)
 		black (screen-black-pixel screen)
 		white (screen-white-pixel screen)
+                width (if image (image::image-width image) 800)
+                height (if image (image::image-height image) 800)
 		window
 		(if own-window
 		    (create-window
 		     :parent (screen-root (display-default-screen display))
 		     :x 0 :y 0
-		     :width (image::image-width image)
-		     :height (image::image-height image)
+		     :width width
+		     :height height
 		     :background black
 		     :event-mask 
 		     (make-event-mask
@@ -187,13 +189,16 @@
 			  :font font))
 	  ;;(format t "depth = ~s~%" depth)
 	  ;;(format t "~s~%" (get-absolute-coords window))
+	  (call-next-method)
 	  (when own-window
 	    (setf (wm-name window) "Image Viewer: "
 		  (wm-icon-name window) "Image Viewer")
 	    (let ((wmh (make-wm-hints :input :on)))
 	      (setf (wm-hints window) wmh))
+	    (when (view-image::image-inator-image o)
+              (setf (drawable-width window) (image::image-width image)
+                    (drawable-height window) (image::image-height image)))
 	    (map-window window))
-	  (call-next-method)
 	  (when (view-image::image-inator-image o)
 	    (view-image::center o)
 	    (view-image::fit-image-to-window o))
