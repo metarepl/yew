@@ -465,7 +465,7 @@ out."
 				      (content-type-name type))
 				  :by :mime)))
 	   ;; Try to autoload
-	   (load-image-format (s+ "image-" (content-type-name type)))
+	   (load-image-format (content-type-name type))
 	   ;; And look for it registered again.
 	   (setf format (find-image-format
 			 (s+ (content-type-category type) "/"
@@ -515,7 +515,7 @@ known type, or a file-error if we can't open it."
     (if (not real-format)
 	(progn
 	  ;; Try to autoloading
-	  (load-image-format (s+ "image-" (string-downcase format)))
+	  (load-image-format (string-downcase format))
 	  (when (not (setf real-format (find-image-format format)))
 	    (cerror "Skip the image."
 		    'unknown-image-type
@@ -532,4 +532,4 @@ known type, or a file-error if we can't open it."
 	   ;; like above?
 	   (write-image-format image file-or-stream format))))))
 
-;; EOF
+;; End
