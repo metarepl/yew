@@ -93,6 +93,7 @@ A: _This_ *is* the documentation.
    #:clear-tests
    #:got-condition
    #:test-in
+   #:with-run
    #:run-tests
    #:save-tests
    ))
@@ -109,10 +110,14 @@ A: _This_ *is* the documentation.
 (defvar *tests* '()
   "List of test and/or test groups.")
 
-(defparameter *verbose* t
-  "T to print lines for every test. NIL to just show failures.")
+(defvar *verbose* t
+  "T to print lines for every test. NIL to just show failures.
+Or :tiny for tiny mode.")
 
-(defparameter *fancy* t
+(defparameter *col* 0
+  "Column tracking for :tiny mode.")
+
+(defvar *fancy* t
   "T to use characters and effects for terminals that might not work for you.")
 
 (defvar *group* nil
@@ -180,19 +185,32 @@ A: _This_ *is* the documentation.
 	      (return result)))))))
 
 (defun report-start (test &optional doc)
-  (when *verbose*
-    ;; (format t "Test ~a~:[~; ~:*~a~]:   " test doc)
-    (format t "~:[~;~:*~a~%~]Test ~a:~40t" doc test)
-    (finish-output)))
+  (case *verbose*
+    ((nil))
+    (:tiny)
+    (t
+     ;; (format t "Test ~a~:[~; ~:*~a~]:   " test doc)
+     (format t "~:[~;~:*~a~%~]Test ~a:~40t" doc test)
+     (finish-output))))
 
 (defun report-done (result)
-  (if *verbose*
-      (if result ;; Pretend to look cool, even if we'll never be.
-	  (format t "~:[~;[32;1m✔~]~:* OK~:[~;[m~]~%" *fancy*)
-	  (format t "~:[~;[31;1m✘~]~:* FAILED~:[~;[m~]~%" *fancy*))
+  (case *verbose*
+    ((nil)
       (if result
 	  (format t ".")
 	  (format t "F~_")))
+    (:tiny
+     (write-string (if result
+                       "[32;1m✔[m "
+                       "[31;1m✘[m "))
+     (incf *col*)
+     (when (>= *col* 20)
+       (terpri)
+       (setf *col* 0)))
+    (t
+      (if result ;; Pretend to look cool, even if we'll never be.
+	  (format t "~:[~;[32;1m✔~]~:* OK~:[~;[m~]~%" *fancy*)
+	  (format t "~:[~;[31;1m✘~]~:* FAILED~:[~;[m~]~%" *fancy*))))
   (finish-output)
   (if result t nil))
 
@@ -310,10 +328,14 @@ exit occurs.
   (cond
     ((null code) #| do nothing |#)
     ((or (functionp code) (and (symbolp code) (fboundp code)))
-     (format t "Calling fixture ~a~%" code)
+     (case *verbose*
+       ((nil :tiny))
+       (t (format t "Calling fixture ~a~%" code)))
      (funcall code))
     ((listp code)
-     (format t "Evaluating fixture ~a~%" code)
+     (case *verbose*
+       ((nil :tiny))
+       (t (format t "Evaluating fixture ~a~%" code)))
      (eval code))
     (t
      (error "Can't run fixture code ~a" code))))
@@ -375,7 +397,8 @@ exit occurs.
 (defun run-group-name (group-name &key verbose)
   "Run the named group of tests. Return a pair of (pass-count fail-cout)."
   (let* ((pf (run-group (find-group group-name)))
-	 (pass (first pf)) (fail (second pf)))
+	 (pass (first pf))
+         (fail (second pf)))
     (when verbose
       (report-multiple pass fail))
     pf))
@@ -496,9 +519,16 @@ Retrun NIL otherwise."
 returns non-NIL to succeed."
   `(deftests (*group*) ,@test))
 
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defmacro with-run (() &body body) ; this is rather bogus
+    "Do whatever necessary stuff around a run of tests in the ‘body’."
+    `(let ((*col* 0))
+       ,@body)))
+
 (defun run-tests (&optional (group *group*))
-  "Run tests in the current test group."
-  (run-group-name group))
+  "Run tests in the current or given test ‘group’."
+  (with-run ()
+    (run-group-name group)))
 
 ;; We can't use the one in dlib-misc, because dependencies.
 (defun date-string ()
@@ -553,4 +583,4 @@ to STREAM."
     (format t "NOTE: You will probably have to edit them.~%")
     (finish-output)))
 
-;; EOF
+;; End
