@@ -88,40 +88,6 @@ the :ub8 (unsigned-byte 8) functions to avoid character encoding issues.")
   #(#\newline #\space #\tab #\return)
   "The set of whitespace that we can ignore for base 64 encoding.")
 
-#|
-(declaim (type simple-base-string +encoding+))
-(define-constant +encoding+
-  (let ((s "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="))
-    (make-array (length s) :element-type 'base-char :initial-contents s))
-  "The set of lower and uppercase letters, numbers, digits, underscore and dash,
- used for base 64 encoding.")
-
-(declaim (type (vector (unsigned-byte 8)) +encoding-bin+))
-(define-constant +encoding-bin+
-  (let ((s "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="))
-    (make-array (length s) :element-type '(unsigned-byte 8)
-			   :initial-contents (map 'vector #'char-code s)))
-  "The set of lower and uppercase letters, numbers, digits, underscore and dash,
- used for base 64 encoding."
-  'equalp)
-
-(declaim (type simple-base-string +uri-encoding+))
-(define-constant +uri-encoding+
-  (let ((s "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_."))
-    (make-array (length s) :element-type 'base-char :initial-contents s))
-  "The set of lower and uppercase letters, numbers, digits, underscore and dash,
- used for base 64 encoding for URIs.")
-
-(declaim (type (vector (unsigned-byte 8)) +uri-encoding-bin+))
-(define-constant +uri-encoding-bin+
-  (let ((s "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_."))
-    (make-array (length s) :element-type '(unsigned-byte 8)
-			   :initial-contents (map 'vector #'char-code s)))
-  "The set of lower and uppercase letters, numbers, digits, underscore and dash,
- used for base 64 encoding for URIs."
-  'equalp)
-|#
-
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defmacro encode-loop (encoding)
     `(let ((in (make-array 3 :element-type 'fixnum))
