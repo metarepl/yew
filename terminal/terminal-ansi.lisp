@@ -24,6 +24,7 @@
    ;; extensions:
    #:describe-terminal
    #:query-parameters #:query-string
+   #:query-terminfo
    #:with-raw
    #:write-double-width-line
    #:write-double-height-line
@@ -333,6 +334,47 @@ the typeahead."
     (continue ()
       ""))
   )
+
+(defun decode-hex-string (string)
+  "Decode a string encoded in hex bytes."
+  (with-output-to-string (stream)
+    (loop :with x
+       :for i :from 0 :below (length string) :by 2
+       :do
+       (setf x (parse-integer (subseq string i (+ i 2))
+			      :radix 16 :junk-allowed t))
+       (if x
+	   (princ (code-char x) stream)
+	   (loop-finish)))))
+
+(defun encode-hex-string (string)
+  (with-output-to-string (out)
+    (loop :for c :across (string-to-utf8-bytes string)
+	  :do (format out "~x" c))))
+
+(defun query-terminfo (name &key (tty *terminal*) (type 'string))
+  (labels ((hex-string-to-integer (str)
+	     (when str
+	       (ignore-errors
+		 (parse-integer (decode-hex-string str)))))
+	   (try-string (str)
+	     ;; #\esc #\P
+	     ;; #\+ #\q
+	     ;; <hex> 544E
+	     ;; #\esc #\\
+	     (query-string (s+ "+q" (encode-hex-string str) +st+)
+			   :lead-in +dcs+ :offset 5 :tty tty)))
+    ;; esc p 1 + r <Pt> ST
+    ;; esc p 0 + r <Pt> ST  -- for invalid requests
+    ;; "Co" or "colors"
+    ;; "TN" terminal name
+    ;; "RGB" can do direct-color?
+    (case type
+      (string (try-string name))
+      (integer
+       (hex-string-to-integer (try-string name)))
+      (t
+       (error "‘type’ has to be either string or integer, not ~a." type)))))
 
 (defmethod terminal-get-cursor-position ((tty terminal-ansi))
   "Try to somehow get the row of the screen the cursor is on. Returns the
@@ -2325,8 +2367,9 @@ wheren <N> is a number 1-7."
     (setf result (query-string (s+ "52;" type-code ";?" #\bel)
 			       :lead-in +osc+ :ending 0 :tty tty))
     (when result
-      (cl-base64:base64-string-to-string
-       (remove-prefix result (s+ "2;" type-code ";"))))))
+      (unicode:utf8b-bytes-to-string
+       (dbase64:decode-string-to-ub8
+        (remove-prefix result (s+ "2;" type-code ";")))))))
 
 (defun set-selection (selection &key (type "s0") (tty *terminal*))
   "Set the selection to the string SELECTION. TYPE should be one of :clipboard,
@@ -2334,7 +2377,7 @@ wheren <N> is a number 1-7."
 TYPE  defaults to :select or :cut-buffer-0."
   (terminal-raw-format tty "~a52;~a;~a~a" +osc+
 		       (selection-type-code type)
-		       (cl-base64:usb8-array-to-base64-string
+                       (dbase64:encode
                         (unicode:string-to-utf8-bytes selection))
 		       +st+)
   selection)
