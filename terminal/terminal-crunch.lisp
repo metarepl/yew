@@ -1127,13 +1127,10 @@ is zero, but for inserting and deleting is the current line."
        ;; Blank out the newly blank lines
        (funcall blanker new-blanks)))))
 
-(defun scroll (tty n)
-  "Scroll by N lines."
-  ;; (dbugf :crunch "(scroll ~s)~%" n)
-  (with-slots (height lines index) (new-screen tty)
-    (when (not (zerop n))
-      (no-hints tty))
-    ;; (if-dbugf (:crunch) (dump-screen tty))
+(defun scroll-move-lines (n screen)
+  "Copy the lines the lines of ‘screen’ for scrolling ‘n’ lines."
+  (zdbug :crunch "scroll-move-lines ~s~%" n)
+  (with-slots (height lines index) screen
     (if (< (abs n) height)
 	(progn
 	  (scroll-copy n height lines #'line-blanker 0)
@@ -1141,13 +1138,17 @@ is zero, but for inserting and deleting is the current line."
 	(progn
 	  ;; Just erase everything
 	  (line-blanker lines)
-	  (index-blanker index)))
-    ;; @@@ Maybe this triggers the thing??
-    (when (not (zerop (start-line tty)))
-      ;; (dbugf :crunk "start-line ~s -> ~s~%" (start-line tty)
-      ;; 	     (max 0 (- (start-line tty) n)))
-      (setf (start-line tty) (max 0 (- (start-line tty) n)))
-      (incf (really-scroll-amount tty) n))))
+	  (index-blanker index)))))
+
+(defun scroll (tty n)
+  "Scroll by N lines."
+  (when (not (zerop n))
+    (no-hints tty))
+  (scroll-move-lines n (new-screen tty))
+  ;; @@@ Maybe this triggers the thing??
+  (when (not (zerop (start-line tty)))
+    (setf (start-line tty) (max 0 (- (start-line tty) n)))
+    (incf (really-scroll-amount tty) n)))
 
 (defun copy-char (tty char)
   "Put the CHAR at the current screen postion. Return true if we actually
@@ -2284,6 +2285,11 @@ duplicated sequences, and can have worst case O(n*m) performance."
       (crunched-move-to tty 0 (1- (screen-height old))
 			(update-x tty) (update-y tty))
       (terminal-scroll-down wtty really-scroll-amount)
+      ;; We have to scroll the old screen lines too, since they're actually
+      ;; moved.
+      (scroll-move-lines really-scroll-amount old)
+      ;; Make sure the old hashes are right.
+      (compute-hashes old start-line)
       (touch tty))
 
     ;; Try to speed things up with hints.
