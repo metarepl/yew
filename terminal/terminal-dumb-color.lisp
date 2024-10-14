@@ -20,7 +20,7 @@
 ;; We inherit most methods from terminal-dumb. The color methods are from
 ;; the color-mixin in terminal-ansi.
 
-(defclass terminal-dumb-color (terminal-color-mixin terminal-dumb)
+(defclass terminal-dumb-color (terminal-dumb terminal-color-mixin)
   ()
   (:default-initargs
    :output-stream *standard-output*
@@ -54,7 +54,7 @@
 
 (defmethod terminal-ansi::cached-color-count ((tty terminal-dumb-color))
   ;; @@@ This is not your mother's cached-color-count.
-  nil)
+  (* 256 256 256))
 
 (defmethod terminal-colors ((tty terminal-dumb-color))
   ;; For a stream, we don't have a back channel, so we can't ask the terminal.
@@ -62,16 +62,17 @@
   ;; or a bunch of other bullcrap from the environment, but for now,
   ;; just try to respect FORCE_COLOR turning it off,
   ;; and assume we do have full color.
-  (cond
-    ((let ((fc (nos:env "FORCE_COLOR")))
-       (or (equal fc "0")
-	   (string-equal fc "false")))
-     0)
-    (t ;; Assume the most, because so what.
-     (* 256 256 256))))
+  (let ((fc (nos:env "FORCE_COLOR")))
+    (cond
+      ((or (equal fc "0")
+	   (string-equal fc "false")
+           (string-equal fc "nil"))
+       0)
+      (t ;; Assume the most, because so what.
+       (* 256 256 256)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (register-terminal-type :dumb-color 'terminal-dumb-color)
 
-;; EOF
+;; End
