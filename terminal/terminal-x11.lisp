@@ -2699,6 +2699,7 @@ handler cases."
 	   (*event-tty* tty)
 	   (*input-available* nil)
 	   result)
+      (declare (ignorable result))
       (flet ((timeout ()
 	       (and timeout (dtime-to time-left :seconds))))
 	(loop
