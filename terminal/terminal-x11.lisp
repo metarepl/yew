@@ -734,31 +734,33 @@ know."
 	 (terminal:*default-terminal-type* :x11))
     (funcall func new-term)))
 
-(defun make-xterm (&key
+(defun make-xterm (&rest args &key
 		     width height font bold-font italic-font bold-color title
 		     foreground background cursor-rendition
 		     allow-send-events function
 		     (use-crunch t))
-  "Easy interface to making a customized TERMINAL-X11."
+  "Easy interface to making a customized ‘terminal-x11’."
   (declare (ignorable width height font bold-font italic-font bold-color title
-		      foreground background allow-send-events function))
-  (let ((arg-list
-	 `((:cell-width        . ,width)
-	   (:cell-width        . ,height)
-	   (:font-name         . ,font)
-	   (:bold-font-name    . ,bold-font)
-	   (:italic-font-name  . ,italic-font)
-	   (:bold-color        . ,bold-color)
-	   (:title             . ,title)
-	   (:foreground        . ,foreground)
-	   (:background        . ,background)
-	   (:cursor-rendition  . ,cursor-rendition)
-	   (:allow-send-events . ,allow-send-events)))
-	args new-term #| x-term |#)
-    (setf arg-list (delete-if-not #'cdr arg-list))
-    (loop :for (key . val) :in arg-list :do
-       (push val args)
-       (push key args))
+		      foreground background cursor-rendition allow-send-events
+		      function))
+  (let (
+	;; (arg-list
+	;;  `((:cell-width        . ,width)
+	;;    (:cell-width        . ,height)
+	;;    (:font-name         . ,font)
+	;;    (:bold-font-name    . ,bold-font)
+	;;    (:italic-font-name  . ,italic-font)
+	;;    (:bold-color        . ,bold-color)
+	;;    (:title             . ,title)
+	;;    (:foreground        . ,foreground)
+	;;    (:background        . ,background)
+	;;    (:cursor-rendition  . ,cursor-rendition)
+	;;    (:allow-send-events . ,allow-send-events)))
+	#| args |# new-term #| x-term |#)
+    ;; (setf arg-list (delete-if-not #'cdr arg-list))
+    ;; (loop :for (key . val) :in arg-list :do
+    ;;    (push val args)
+    ;;    (push key args))
     ;; (format t "~s~%" args)
     (setf new-term (apply #'make-instance 'terminal-x11 args))
     (when (not function)
