@@ -19,7 +19,7 @@
   '(:black :red :green :yellow :blue :magenta :cyan :white))
 
 (defparameter *contrast-colors*
-  '(:white :black :black :black :white :black :black :black)
+  '(:white :white :black :black :white :white :black :black)
   "Color which will contrast with *basic-colors*")
 
 (defun z-width () (or (tt-width) 80))
@@ -437,28 +437,27 @@ work. Pressing #\Q will invoke a QUIT restart."
 	 (tt-color :default :default)
 	 (tt-write-string "Both default")))))
 
-  (blurp ()
-    (let ((original-bg
-	   (or (tt-window-background)
-	       (prog1 :black
-		 (tt-write-span
-		  '((:red "WARNING") ": Can't figure out the terminal "
-		    "background. Assuming it's black." #\newline
-		    (:standout "--Press a key--")))
-		 (tt-get-key)))))
-      (unwind-protect
-	   (loop
-	      :for c :in *basic-colors*
-	      :for tc :in *contrast-colors*
-	      :do
-	      (setf (tt-window-background) c)
-	      (tt-home) (tt-erase-below)
-	      (tt-color tc :default)
-	      (center (format nil "The screen should be ~a" c) 0)
-	      (tt-color :default :default)
-	      (prompt-next))
-	(setf (tt-window-background) original-bg)
-	(tt-home) (tt-erase-below)))))
+  (let ((original-bg
+	  (or (tt-window-background)
+	      (prog1 :black
+		(tt-write-span
+		 '((:red "WARNING") ": Can't figure out the terminal "
+		   "background. Assuming it's black." #\newline
+		   (:standout "--Press a key--")))
+		(tt-get-key)))))
+    (unwind-protect
+       (loop
+         :for c :in *basic-colors*
+	 :for tc :in *contrast-colors*
+	 :do
+	   (setf (tt-window-background) c)
+	   (tt-home) (tt-erase-below)
+	   (tt-color tc :default)
+	   (center (format nil "The screen should be ~a" c) 0)
+	   (tt-color :default :default)
+	   (prompt-next))
+      (setf (tt-window-background) original-bg)
+      (tt-home) (tt-erase-below))))
 
 (defun test-alternate-characters ()
   (blurp ()
@@ -1482,4 +1481,4 @@ same as the current and NO-NEW is true."
       (run :type type :no-new no-new)
       (menu :type type :no-new no-new)))
 
-;; EOF
+;; End
