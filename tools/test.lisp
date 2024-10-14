@@ -51,7 +51,7 @@ A: Say:
    Also, I never use this feature.
 
 Q: What if I need to trap exceptions from my tests?
-A: You can use the GOT-CONDITION macro in your test.
+A: You can use the ‘got-condition’ macro in your test.
 
 Q: What if I need to run just one test?
 A: Use ‘run-test’.
@@ -121,17 +121,17 @@ Or :tiny for tiny mode.")
   "T to use characters and effects for terminals that might not work for you.")
 
 (defvar *group* nil
-  "The default test group to define tests in with the TEST macro.")
+  "The default test group to define tests in with the ‘test’ macro.")
 
 (defstruct test
   "Tests have:
-- a NAME which is a symbol, perhaps a keyword if you want to run the tests
+- a ‘name’ which is a symbol, perhaps a keyword if you want to run the tests
   from a different package than they're defined in.
-- a function FUNC, which returns a truth value indication if the test succeeded
-  or failed.
-- BODY saves the forms of the test, so you don't have to refer back to the
+- a function ‘func’, which returns a truth value indication if the test
+  succeeded or failed.
+- ‘body’ saves the forms of the test, so you don't have to refer back to the
   source.
-- DOC says something about the test, or not."
+- ‘doc’ says something about the test, or not."
    name
    doc
    func
@@ -140,12 +140,12 @@ Or :tiny for tiny mode.")
 
 (defstruct test-group
   "Test groups are:
-- a NAME which is a symbol, perhaps a keyword if you want to run the tests
+- a ‘name’ which is a symbol, perhaps a keyword if you want to run the tests
   from a different package than they're defined in.
-- a list of TESTS, or TEST-GROUPs
-- a documentation string DOC
-- a SETUP function, which is called before the group is run
-- a TAKEDOWN function, which is called after the group is run"
+- a list of ‘tests’, or ‘test-group’s
+- a documentation string ‘doc’
+- a ‘setup’ function, which is called before the group is run
+- a ‘takedown’ function, which is called after the group is run"
   name
   tests
   doc
@@ -171,7 +171,7 @@ Or :tiny for tiny mode.")
 	  (return result))))))
 
 (defun find-test-or-group (name &optional (group *tests*))
-  "Find a test or a test group with the given NAME."
+  "Find a test or a test group with the given ‘name’."
   (loop :with result
      :for tt :in group :do
      (cond
@@ -215,7 +215,7 @@ Or :tiny for tiny mode.")
   (if result t nil))
 
 (defmacro deftest (name &body body)
-  "Define an individual test, not in a group. BODY is a form returning a truth
+  "Define an individual test, not in a group. ‘body’ is a form returning a truth
 value indicating if the test failed or not."
   (let ((func-name (intern (format nil "TEST-~:@(~a~)" name)))
 	(new-body body) doc)
@@ -233,7 +233,7 @@ value indicating if the test failed or not."
 			:body ',body) *tests*))))
 
 (defun find-group (group-name &optional (group-list *tests*))
-  "Return the test group of the given GROUP-NAME."
+  "Return the test group of the given ‘group-name’."
   (loop :for tt :in group-list :do
      (when (and (test-group-p tt) (eq group-name (test-group-name tt)))
        (return tt))))
@@ -248,7 +248,7 @@ value indicating if the test failed or not."
       (setf *tests* (delete g *tests*)))))
 
 (defun add-to-group-name (group-name test)
-  "Add the given TEST to the group named GROUP-NAME. Adds the group if it
+  "Add the given ‘test’ to the group named ‘group-name’. Adds the group if it
 doesn't already exist."
   (let ((group (find-group group-name)))
     (if group
@@ -261,7 +261,7 @@ doesn't already exist."
 ;; just clear the group and redefine all the tests.
 
 (defmacro deftests ((group-name &key setup takedown doc) &body body)
-  "Define a group of tests with the given GROUP-NAME. The BODY is any number
+  "Define a group of tests with the given ‘group-name’. The ‘body’ is any number
 of forms which return a truth value indicating if the test failed. Each form
 can optionally be preceded by a string, which is it's documentation. If a form
 is a symbol, it is take as the name of a test group to run, allowing test group
@@ -270,8 +270,8 @@ arguements, which are:
   :SETUP    - Code to be run before the whole test group.
   :TAKEDOWN - Code to be run after the whole test group.
   :DOC        Documentation for the whole test group.
-Both SETUP and TAKEDOWN, can be a function, or an fbound symbol, which are are
-FUNCALLed, or a list which is EVALed. TAKEDOWN is run even if a non-local
+Both ‘setup’ and ‘takedown’, can be a function, or an fbound symbol, which are
+are FUNCALLed, or a list which is EVALed. ‘takedown’ is run even if a non-local
 exit occurs.
 "
 ;  (let* ((group (find-group group-name))
@@ -372,7 +372,7 @@ exit occurs.
        (error "I don't know how to run a ~s.~%" (type-of name))))))
 
 (defun run-group (group)
-  "Run the GROUP of tests. Return a pair of (pass-count fail-cout)."
+  "Run the ‘group’ of tests. Return a pair of (pass-count fail-cout)."
   (let ((pass 0) (fail 0))
     (unwind-protect
        (progn
@@ -423,7 +423,7 @@ exit occurs.
 	(format t "FAIL!"))))
 
 (defun list-tests (&key long (bodies t) failed)
-  "List all the tests. If BODIES show the code for each. If LONG, show the
+  "List all the tests. If ‘bodies’ show the code for each. If ‘long’, show the
 documentation."
   (labels ((print-test (test indent)
 	     (cond
@@ -454,7 +454,7 @@ documentation."
   (list-tests :failed t))
 
 (defun describe-test (name)
-  "Describe the test named NAME."
+  "Describe the test named ‘name’."
   (cond
     ((symbolp name)
      (let ((test (find-test-or-group name)))
@@ -489,7 +489,7 @@ documentation."
 ;; Things to use in tests.
 
 (defmacro got-condition ((condition-type &key ignore-others) &body body)
-  "Return true if evaluating BODY signaled a condition of CONDITION-TYPE.
+  "Return true if evaluating ‘body’ signaled a condition of ‘condition-type’.
 Retrun NIL otherwise."
   (let ((result (gensym "result")))
     `(let (,result)
@@ -504,7 +504,7 @@ Retrun NIL otherwise."
 ;; Things for interactive test definition
 
 (defun test-in (group)
-  "Set the current test group to GROUP."
+  "Set the current test group to ‘group’."
   (setf *group*
 	(etypecase group
 	  ((or symbol keyword)
@@ -539,8 +539,8 @@ returns non-NIL to succeed."
 	    year month date hours minutes seconds)))
 
 (defun save-header (group filename stream)
-  "Write the header for the test group GROUP and a new file named FILENAME
-to STREAM."
+  "Write the header for the test group ‘group’ and a new file named ‘filename’
+to ‘stream’."
   (let ((name (test-group-name group)))
     (format stream ";;;~%;;; ~a - Tests for ~a~%;;;~%~%
 (defpackage :~a-test
@@ -550,7 +550,7 @@ to STREAM."
    ))~%" filename name name name name)))
 
 (defun save-tests (&optional (group *group*))
-  "Write tests in GROUP to a file."
+  "Write tests in ‘group’ to a file."
   (let* ((filename (format nil "~(~a~)-test.lisp"
 			   (or (symbolp *group*) (package-name *package*))))
 	 (file-exists (probe-file filename)))
