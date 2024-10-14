@@ -2674,19 +2674,16 @@ duplicated sequences, and can have worst case O(n*m) performance."
 	    (screen-x (new-screen tty))
 	    (screen-y (new-screen tty))
 	    (start-line tty))
-    (flet (
-	   ;; (line-str (line) (grid-to-fat-string line))
-	   (line-str (line)
+    (flet ((line-str (line)
 	     (let (str)
-	       ;; (with-terminal-output-to-string (#|:ansi-stream |#)
-	       (with-terminal-output-to-string (:dumb-color)
+	       (with-terminal-output-to-string ()
 		 (setf str (grid-to-fat-string line))
 		 (when str
-		   (tt-write-string str)))))
-	   )
+		   (tt-write-string str))))))
       (loop :for i :from 0 :below (length old-lines) :do
-	 (format *dbug-output* "[~a] [~a]~%"
+	 (format *dbug-output* "[~a]~vt[~a]~%"
 		 (line-str (aref old-lines i))
+                 (+ (screen-width (old-screen tty)) 3)
 		 (line-str (aref new-lines i))))))
   (finish-output *dbug-output*))
 
