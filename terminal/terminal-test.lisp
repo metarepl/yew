@@ -1385,7 +1385,7 @@ same as the current and NO-NEW is true."
 	(run-menu *menu*))
       (format t "~%All done.~%"))))
 
-(defun show-menu (menu)
+(defun show-menu (menu current)
   "Display the MENU with keys for invoking the items."
   (with-slots (name items) menu
     (tt-home)
@@ -1395,14 +1395,13 @@ same as the current and NO-NEW is true."
     (loop
        :for i :from 1
        :for (item-name . nil) :in items :do
-       (tt-format "  [~c]  ~a~%" (char-downcase
-				  (digit-char i (1+ (length items))))
+       (tt-format "~:[ ~;>~] [~a] ~a~%" (= i (1+ current))
+                  (char-downcase (digit-char i (1+ (length items))))
 		  item-name))
     (tt-format "~%")
     (when (find-restart 'back)
       (tt-format "  [,]  Back to previous menu~%"))
-    (tt-format "  [^L] Redraw the screen~%")
-    (tt-format "  [q]  Quit~%")))
+    (tt-format "  [q] Quit. [space] Run the next test. [^L] Redraw the screen. ~%")))
 
 (defun do-menu-item (item)
   "Either call the function or enter the menu bound to the symbol ITEM."
@@ -1415,10 +1414,10 @@ same as the current and NO-NEW is true."
 
 (defun menu-loop (menu)
   "Menu event loop."
-  (loop :with c :and num
+  (loop :with c :and num :and current = 0
      :do
      (terminal-get-size *terminal*)
-     (show-menu menu)
+     (show-menu menu current)
      (tt-finish-output)
      (setf c (tt-get-key))
      (cond
@@ -1426,14 +1425,25 @@ same as the current and NO-NEW is true."
 	     (setf num (digit-char-p c (1+ (length (menu-items menu)))))
 	     (not (zerop num)))
 	(do-menu-item (cdr (nth (1- num) (menu-items menu)))))
-       ((eql #\q c)
-	(invoke-restart (find-restart 'quit)))
-       ((eql #\, c)
-	(let ((r (find-restart 'back)))
-	  (when r
-	    (invoke-restart r))))
-       ((eql #\page c)
-	(tt-clear)))))
+       (t
+        (case c
+          (#\q
+	   (invoke-restart (find-restart 'quit)))
+          (#\,
+	   (let ((r (find-restart 'back)))
+	     (when r
+	       (invoke-restart r))))
+          (#\space
+	   (do-menu-item (cdr (nth current (menu-items menu))))
+           (when (< current (1- (length (menu-items menu))))
+             (incf current)))
+          ((:up #.(ctrl #\P))
+           (when (> current 0) (decf current)))
+          ((:down #.(ctrl #\N))
+           (when (< current (1- (length (menu-items menu))))
+             (incf current)))
+          (#\page
+	   (tt-clear)))))))
 
 (defun menu (&key type no-new)
   "Allow the user to pick which tests to run from menus."
