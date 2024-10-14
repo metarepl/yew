@@ -1162,17 +1162,30 @@ drawing, which will get overwritten."
 (defun test-random-colors ()
   (blurp ()
     (loop
-      :with i = 0
+      :with i = 0 :and x :and y :and r :and g :and b
       :while (and (or (not (tt-listen-for 0))
 		      (not (equalp #\q (tt-get-key))))
 		  (< i 100000))
       :do
-      (tt-move-to (random (tt-height)) (random (tt-width)))
-      (tt-write-span `(:bg :color
-                           #(:rgb8 ,(random 255) ,(random 255) ,(random 255))
-                           #\space))
-      (center "Press Q to quit." 1)
-      (incf i))))
+      (setf y (random (tt-height)))
+      (setf x (random (tt-width)))
+      ;;(when (/= x 79)
+	;; (tt-move-to y x)
+	;; (tt-write-span `(:bg :color
+        ;;                      #(:rgb8
+	;; 		       ,(setf r (random 255))
+	;; 		       ,(setf g (random 255))
+	;; 		       ,(setf b (random 255)))
+        ;;                      #\space))
+      (tt-color nil (vector :rgb8 (setf r (random 255))
+			    (setf g (random 255))
+			    (setf b (random 255))))
+      (tt-write-char-at y x #\space)
+      ;; 	)
+      ;; (dbugf :bloop "(~2,'0d ~2,'0d) [~2,'0x ~2,'0x ~2,'0x]~%" x y r g b)
+      ;; (center "Press Q to quit." 1)
+      (incf i))
+    (tt-color :default :default)))
 
 (defun test-mouse ()
   (tt-home)
