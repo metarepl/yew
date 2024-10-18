@@ -1254,13 +1254,54 @@ it in the list of keymaps."
 
 (defsingle unipose-command (e)
   "Compose unicode characters."
-  (let ((first-ccc (get-a-char e)) second-ccc result)
-    (setq second-ccc (get-a-char e))
-    (setq result (unipose first-ccc second-ccc))
-    (if result
-	(do-contexts (e)
-	  (self-insert e result :quoted t))
-	(beep e "unipose ~c ~c unknown" first-ccc second-ccc))))
+  (let (result ccc did-message)
+    (with-collecting-into (ccc)
+      (flet ((uget ()
+               "Get a character for unipose, but allowing tab completion."
+               (let (c)
+                 (loop :while (eql #\tab (setf c (get-a-char e)))
+                   :do (set-message e
+                         (with-output-to-fat-string (str)
+                           (print-columns
+                             (mapcar
+                              (_ (fs+ " "
+                                      (themed-string
+                                       '(:program :label :style)
+                                       (first _))
+                                      (themed-string
+                                       '(:program :data :style)
+                                       (format nil " ~:[..~;~:*~a~] "
+                                               (when (atom (second _))
+                                                 (second _))))))
+                              (unipose ccc :completions t))
+                             :format-char "/fatchar-io:print-string/"
+                             :columns (tt-width)
+                             :stream str)))
+                       (update-display e)
+                       (setf did-message t))
+                 (collect c)
+                 ;; (tmp-message e "Compose: ~{~a~}" ccc)
+                 ;; (update-display e)
+                 )))
+        (uget)
+        (uget)
+        (loop :do
+          (setf result (unipose ccc))
+          (typecase result
+            ((or character string)
+             (do-contexts (e)
+	       (self-insert e result :quoted t)))
+            (null
+	     (beep e "unipose ~c ~c unknown" (first ccc) (second ccc)))
+            (t
+             (when did-message
+               (clear-message e))
+             (uget)))
+          :while (eq result t))
+        (when did-message
+          (clear-message e))
+        ;; (clear-message e)
+        ))))
 
 (defsingle insert-file (e)
   "Insert a file into the line editor's buffer."
