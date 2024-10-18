@@ -688,17 +688,9 @@ partial-line-idicator is overwritten by the prompt, so we don't see it."
 	    temporary-message (1+ (length endings))))))
 |#
 
-(defun tmp-message (e fmt &rest args)
+(defun set-message (e fat-string)
   (with-slots (temporary-message keep-message message-top message-endings) e
-    (setf temporary-message (with-output-to-fat-string (fs)
-			      (apply #'format fs fmt args)
-			      ;; @@@ It has to end in a newline?
-			      ;; but we should fix the display code so it
-			      ;; doesn't have to.
-			      (when (and (not (zerop (olength fs)))
-					 (ochar/= (oelt fs (1- (olength fs)))
-						  #\newline))
-				(write-char #\newline fs)))
+    (setf temporary-message fat-string
 	  keep-message nil
 	  message-top 0
 	  message-endings (nreverse (and temporary-message
@@ -710,6 +702,17 @@ partial-line-idicator is overwritten by the prompt, so we don't see it."
 					   (line-editor-terminal e))))))
     ;; (redraw-display e)
     ))
+
+(defun tmp-message (e fmt &rest args)
+  (set-message e (with-output-to-fat-string (fs)
+		   (apply #'format fs fmt args)
+		   ;; @@@ It has to end in a newline?
+		   ;; but we should fix the display code so it
+		   ;; doesn't have to.
+		   (when (and (not (zerop (olength fs)))
+			      (ochar/= (oelt fs (1- (olength fs)))
+				       #\newline))
+		     (write-char #\newline fs)))))
 
 (defun message-prepend (e fmt &rest args)
   (tmp-message e "~a~a" (with-output-to-fat-string (fs)
@@ -740,4 +743,8 @@ partial-line-idicator is overwritten by the prompt, so we don't see it."
   ;;   	(tt-erase-below))))
   )
 
-;; EOF
+(defun clear-message (e)
+  "Erase the message area."
+  (clear-completions e))
+
+;; End
