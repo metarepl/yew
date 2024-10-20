@@ -47,25 +47,44 @@
   #+t-png-read (png-read:image-data image)
   #-t-png-read (pngload:data image))
 
+(defun has-alpha (image)
+  #+t-png-read
+  (or (= 4 (array-dimension (png-read:image-data image) 2))
+      (png-read:transparency image))
+  #-t-png-read
+  (= 4 (array-dimension (pngload:data image) 2)))
+
 (defun png-data-ref (image y x &optional z)
   #+t-png-read
-  (let ((result
-	  (if z
-	      (aref (png-read:image-data image) x y z)
-	      (aref (png-read:image-data image) x y))))
-    ;; We have to scale to 256
-    (case (png-read:bit-depth image)
-      (1 (if (plusp result) #xff 0))
-      (2 (logior (logand result #b11)
-		 (ash (logand result #b11) 2)
-		 (ash (logand result #b11) 4)
-		 (ash (logand result #b11) 6)))
-      (4 (if (eq (png-read:colour-type image) :indexed-colour)
-	     result
-	     (logior (logand result #b1111)
-		     (ash (logand result #b1111) 4))))
-      (8 result)
-      (16 (ash (logand #xff00 result) -8))))
+  (let* ((result
+           (cond
+             ((and z (= z 3) (png-read:transparency image))
+              (return-from png-data-ref
+                (aref (png-read:transparency image) x y)))
+             (z
+              (aref (png-read:image-data image) x y z))
+             (t
+              (aref (png-read:image-data image) x y))))
+         (result
+           ;; We have to scale to 256
+           (case (png-read:bit-depth image)
+             (1
+              (if (plusp result) #xff 0))
+             (2
+              (logior (logand result #b11)
+                      (ash (logand result #b11) 2)
+                      (ash (logand result #b11) 4)
+                      (ash (logand result #b11) 6)))
+             (4
+              (if (eq (png-read:colour-type image) :indexed-colour)
+                  result
+                  (logior (logand result #b1111)
+                          (ash (logand result #b1111) 4))))
+             (8
+              result)
+             (16
+              (ash (logand #xff00 result) -8)))))
+    result)
   #-t-png-read
   (if z
       (aref (pngload:data image) y x z)
@@ -123,7 +142,8 @@
 		  )))
 	   ((:truecolour :truecolor :truecolour-alpha :truecolor-alpha
 	     :indexed-colour)
-	    (setf use-alpha (= 4 (array-dimension (png-data png) 2)))
+            (when (setf use-alpha (has-alpha png))
+              (setf transparent t))
 	    (loop :for y :from 0 :below (png-height png) :do
 	       (loop :for x :from 0 :below (png-width png) :do
 		  (set-pixel array y x
@@ -131,10 +151,8 @@
 			     (png-data-ref png y x 1)
 			     (png-data-ref png y x 2)
 			     (if use-alpha
-				 (prog1 (png-data-ref png y x 3)
-				   (setf transparent t))
-				 +max-alpha+))
-		  )))))
+				 (png-data-ref png y x 3)
+				 +max-alpha+)))))))
 	(t
 	 (error "I don't know how to handle ~d dimensions in a PNG."
 		(length dims)))))
