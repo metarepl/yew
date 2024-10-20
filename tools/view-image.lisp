@@ -1349,6 +1349,15 @@ Some useful functions or macros are:
 			      #'print-mover
 			      #'set-pixel-half nil bg-color))))))))
 
+(defun put-image-at (image &key (x 0) (y 0) (zoom 1.0) (subimage 0)
+                             (bg #(:rgb8 0 0 0)))
+  (declare (type fixnum x y) (type float zoom))
+  (when image
+    (output-image-half
+     (- x) y zoom image subimage
+     (tt-width) (tt-height)
+     #'term-mover #'set-pixel-half nil bg)))
+
 (defun show-image (inator)
   (with-slots (x y zoom message file-index file-list image subimage looping
 	       show-mode-line use-half-block buffer bg-color) inator
