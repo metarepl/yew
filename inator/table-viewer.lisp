@@ -37,6 +37,7 @@
     (#\a		. add-row)
     (#\e		. edit-cell)
     (#\v		. view-cell)
+    (#\-                . set-option)
     (:home		. move-to-top)
     (:end		. move-to-bottom)
     (:up		. previous)
@@ -1082,6 +1083,29 @@ at which it's found or NIL if it's not found."
   ;;   (rl:
   (declare (ignore o))
   )
+
+(defgeneric set-option (table-viewer)
+  (:documentation "Set an option.")
+  (:method ((o table-viewer-base))
+    (with-slots (long-titles) o
+      (message o "Set option: ")
+      (macrolet ((toggle-option (option)
+	           `(progn
+                      (setf ,option (not ,option))
+	              (notify o "~(~a~) is ~:[Off~;On~]" ',option ,option))))
+        ;; Shouldn't this be in a keymap holmes?
+        (let ((char (tt-get-char)))
+	  (case char
+	    ((#\l #\L)
+             (toggle-option long-titles)
+             ;; @@@ We shouldn't have to do this:
+             (setf *long-titles* long-titles)
+             (table-viewer-recalculate-sizes o))
+            (#\?
+             (show-text (format nil "l - long titles") :title "Options Help"))
+	    (otherwise
+	     (notify o "Unknown option '~a'. Try ‘?’ for help."
+                     (nice-char char)))))))))
 
 (defmethod cell-at (o position)
   (with-slots (table) o
