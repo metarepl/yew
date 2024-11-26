@@ -388,7 +388,12 @@ the :ub8 (unsigned-byte 8) functions to avoid character encoding issues.")
            ((and ignore-whitespace (find byte ,whitespace))
             #| ignore |#)
            ((not (setf code (position byte ,encoding)))
-            (zerror "Invalid byte ~x at ~a." byte count))
+            (cond
+              ((and (not ignore-whitespace) (find byte ,whitespace))
+               (zerror "Found ~@:c at position ~a when whitespace ~
+                        was not ignored." byte count))
+              (t
+               (zerror "Invalid byte ~x at ~a." byte count))))
            ((eql code (1- (length ,encoding))) ;; =
             ;; @@@ I should probably figure if it's necessary to give errors
             ;; on too short input?
