@@ -14,6 +14,8 @@
    #:!ql-stats
    #:*ql-projects-dir*
    #:quicklisp-hosts
+   #:get-ql-project-file
+   #:get-ql-url
    #:!ql-origin
    ))
 (in-package :ql-stats)
@@ -32,7 +34,7 @@ directory.")
 (defmethod view-cell ((o stats-viewer))
   (cond
     ((symbol-call :lish :get-command "ql-origin")
-     (symbol-call :lu :!ql-origin :open t :system (current-cell o) :popup t))
+     (!ql-origin :open t :system (current-cell o) :popup t))
     (t
      (fui:show-text
       "I can't find the ql-origin command, so I'm sorry but you'll have ~
@@ -344,6 +346,30 @@ is the result of calling ‘func’ on each source.txt line."
    url))
 
 #+quicklisp
+(defun get-ql-project-file (project-name)
+  "Return the contents of the project file for ‘project-name’."
+  (let* ((name (string-downcase project-name))
+	 (ql-system (ql-dist:find-system name)))
+    (glob:expand-tilde
+     (nos:path-append
+      (ql-projects-dir)
+      "projects"
+      (if ql-system
+	  (ql-dist:project-name (ql-dist:release ql-system))
+	  name)
+      "source.txt"))))
+
+#+quicklisp
+(defun get-ql-url (project-name &key file)
+  "Return the URL for ‘project-name’ or NIL if we can't find it."
+  (let ((project-file (or file (get-ql-project-file project-name))))
+    (when (nos:file-exists project-file)
+       (let ((contents (slurp project-file)))
+         (values
+          (cadr (split-sequence #\space (trim contents)))
+          contents)))))
+
+#+quicklisp
 (lish:defcommand ql-origin
   ((open boolean :short-arg #\o :help "Try to open it.")
    (clone boolean :short-arg #\c :help "Try to git clone it.")
@@ -355,29 +381,15 @@ is the result of calling ‘func’ on each source.txt line."
     (error "Please supply a system."))
   (when (not system)
     (setf system (ql-dist:system-file-name lish:*input*)))
-  (let* ((project-name (string-downcase system))
-	 (ql-system (ql-dist:find-system project-name))
-	 (project-file (glob:expand-tilde
-			(nos:path-append
-			 (ql-projects-dir)
-			 "projects"
-			 (if ql-system
-			     (ql-dist:project-name (ql-dist:release ql-system))
-			     project-name)
-			 "source.txt"))))
-  (when (not (nos:file-exists project-file))
-    (error "The system isn't in quicklisp. Maybe you should update ~
-            quicklisp-projects?"))
-  (setf lish:*output*
-	(write-string
-	 (slurp project-file)))
-  (let ((url (cadr (split-sequence #\space (trim lish:*output*)))))
-    (when open
-      (when (if popup
-		(fui:popup-y-or-n-p (s+ "Open " url "?"))
-		(y-or-n-p "Open ~s ?" url))
-	(open-url url)))
-    (when clone
-      (lish:!= "git" "clone" url)))))
+  (let ((file (get-ql-project-file system)))
+    (multiple-value-bind (url contents) (get-ql-url system :file file)
+      (setf lish:*output* (write-string contents))
+      (when open
+        (when (if popup
+		  (fui:popup-y-or-n-p (s+ "Open " url "?"))
+		  (y-or-n-p "Open ~s ?" url))
+	  (open-url url)))
+      (when clone
+        (lish:!= "git" "clone" url)))))
 
 ;; End
