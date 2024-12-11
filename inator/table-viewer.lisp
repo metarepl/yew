@@ -1007,10 +1007,12 @@ at which it's found or NIL if it's not found."
   (with-slots (table (point inator::point)) o
     ;; (dbugf :tv "table ~s row ~s~%" table
     ;; 	   (oelt table (table-point-row point)))
-    (let ((outer-width (- (tt-width) 4)))
+    (let ((outer-width (- (tt-width) 4))
+          (row (oelt table (table-point-row point))))
       (display-text
        "Record Info"
        (append
+        (list (s+ "Type: " (type-of row)) "")
 	(osplit #\newline
 		(make-fat-string
 		 :string
@@ -1018,8 +1020,7 @@ at which it's found or NIL if it's not found."
 		  (make-fatchar-string
 		   (with-terminal-output-to-string () ;; :ansi
 		     (table-print:print-table
-		      (record-info-table table
-					 (oelt table (table-point-row point)))
+		      (record-info-table table row)
 		      :renderer (make-instance
 				 'terminal-table:terminal-table-renderer)
 		      :max-width outer-width
