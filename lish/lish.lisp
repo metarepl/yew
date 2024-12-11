@@ -1105,11 +1105,11 @@ command, which is a :PIPE, :AND, :OR, :SEQUENCE.
 	      (eval-compound t nil))
 	     (:redirect-to
 	      (run-with-output-to
-	       (word-word (elt (shell-expr-words expr) 1))
+	       (quote-filename (word-word (elt (shell-expr-words expr) 1)))
 	       (elt first-word 1)))
 	     (:append-to
 	      (run-with-output-to
-	       (word-word (elt (shell-expr-words expr) 1))
+	       (quote-filename (word-word (elt (shell-expr-words expr) 1)))
 	       (elt first-word 1) :append t))
 	     (:redirect-from
 	      (run-with-input-from

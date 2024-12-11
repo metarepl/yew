@@ -517,7 +517,8 @@ instead of having to deal with string quoting, like:
 (defun !> (file-or-stream &rest commands)
   "Run commands with output to a file or stream."
   (with-shell ()
-    (run-with-output-to file-or-stream (lisp-args-to-command commands))))
+    (run-with-output-to (quote-filename file-or-stream)
+                        (lisp-args-to-command commands))))
 
 (defun !>> (file-or-stream &rest commands)
   "Run commands with output appending to a file or stream."
@@ -531,7 +532,7 @@ instead of having to deal with string quoting, like:
 
 (defun !>! (file-or-stream &rest commands)
   "Run commands with output to a file or stream, superseding it."
-  (run-with-output-to file-or-stream commands :supersede t))
+  (run-with-output-to (quote-filename file-or-stream) commands :supersede t))
 
 (defun !>>! (file-or-stream &rest commands)
   "Run commands with output appending to a file or stream, overwritting it."
