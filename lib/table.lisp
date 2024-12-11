@@ -244,18 +244,6 @@ found."
 	     (typep first-obj 'standard-object))
 	 (uniform-classes obj))))
 
-(defmethod omap (function (table mem-table))
-  (if (keyed-collection-p (container-data table))
-      (omapk (_ (funcall function (list (okey _) (ovalue _))))
-             (container-data table))
-      (omap function (container-data table))))
-
-(defmethod omapn (function (table mem-table))
-  (if (keyed-collection-p (container-data table))
-      (omapk (_ (funcall function (list (okey _) (ovalue _))))
-             (container-data table))
-      (omapn function (container-data table))))
-
 (defmethod oelt ((table mem-table) key)
   ;; A hash table (or whatever) doesn't necessarily have a stable order,
   ;; but let's just pretend. Also we pretend the row type is a list of
@@ -332,10 +320,10 @@ found."
       (otherwise
        (apply #'(setf oaref) value (container-data table) subscripts)))))
 
-(defgeneric copy-table (table)
+(defgeneric copy-table (table &key data)
   (:documentation "Make a copy of TABLE. This defaults to a shallow copy."))
 
-(defmethod copy-table ((table mem-table))
+(defmethod copy-table ((table mem-table) &key data)
   (let* ((class (class-of table))
 	 (result (allocate-instance class)))
     (loop :for slot :in (mapcar #'mop:slot-definition-name
@@ -344,10 +332,38 @@ found."
        :do (setf (slot-value result slot)
 		 (slot-value table slot)))
     (setf (container-data result)
-	  (omap (lambda (row)
-		  (copy-seq row))
-		(container-data table)))
+	  (or data (omap (lambda (row)
+		           (copy-seq row))
+		         (container-data table))))
     result))
+
+(defmethod omap (function (table mem-table))
+  (copy-table table
+              :data
+              (if (keyed-collection-p (container-data table))
+                  (omapk (_ (funcall function (list (okey _) (ovalue _))))
+                         (container-data table))
+                  (omap function (container-data table)))))
+
+(defmethod omapn (function (table mem-table))
+  (copy-table table
+              :data
+              (if (keyed-collection-p (container-data table))
+                  (omapk (_ (funcall function (list (okey _) (ovalue _))))
+                         (container-data table))
+                  (omapn function (container-data table)))))
+
+(defmethod oremove-if (predicate (collection mem-table)
+		       &key from-end key (start nil start-p) (end nil end-p)
+			 count)
+  (declare (ignorable start start-p end end-p))
+  (copy-table collection
+              :data
+              (call-with-start-and-end remove-if (predicate
+				                  (container-data collection)
+				                  :from-end from-end
+				                  :count count
+				                  :key key))))
 
 (defgeneric replace-cells (function table)
   (:documentation "Replace every cell in TABLE by the result of calling FUNCTION
