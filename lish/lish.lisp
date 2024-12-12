@@ -641,18 +641,18 @@ a non-I/O pipeline, supply *INPUT* as the missing tail argument."
 
 (defmacro maybe-do-in-background ((bg-p name args) &body body)
   (with-names (thunk string-name args-val)
-    `(flet ((,thunk () (progn ,@body)))
-       (if (and ,bg-p nos:*supports-threads-p*)
-	   (progn
-	     (let ((,string-name (prin1-to-string ,name))
-		   (,args-val ,args))
-	       (setf (lish-last-background-job *shell*)
-		     (add-job ,string-name
-			      (or (and ,args-val
-				       (shell-words-to-string ,args-val)) "")
-			      (nos:make-thread #',thunk :name ,string-name)))))
-	   (progn
-	     (funcall #',thunk))))))
+    `(let ((vals (list *shell* *terminal*))) ;; @@@ any other stuff we need?
+       (flet ((,thunk ()
+                (progv '(*shell* *terminal*) vals ,@body)))
+         (if (and ,bg-p nos:*supports-threads-p*)
+             (let ((,string-name (prin1-to-string ,name))
+                   (,args-val ,args))
+               (setf (lish-last-background-job *shell*)
+                     (add-job ,string-name
+                              (or (and ,args-val
+                                       (shell-words-to-string ,args-val)) "")
+                              (nos:make-thread #',thunk :name ,string-name))))
+             (funcall #',thunk))))))
 
 (defun eval-lisp-expr (expr)
   "A wrapper to eval that does the right thing for an invidual expression as an
