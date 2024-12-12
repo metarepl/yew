@@ -1135,6 +1135,8 @@ command, which is a :PIPE, :AND, :OR, :SEQUENCE.
 	     (setf (values vals out-stream show-vals)
 		   (shell-eval-command shell expr *context*
 				       :no-alias no-expansions))
+             ;; @@@ really we should just set background for one command
+             (setf background nil) ;; turn it back off for the next command
 	     (values vals out-stream show-vals))))))))
 
 (defun read-file (file &key (action #'shell-eval))
