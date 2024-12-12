@@ -1244,7 +1244,7 @@ process ID or a resume function designator. STATUS defaults to :RUNNING."
 				    :command-line command-line
 				    :status status
 				    :thread thing))
-	 (error "Tried to a job of an unknown type ~s" (type-of thing)))))
+	 (error "Tried to add a job of an unknown type ~s" (type-of thing)))))
     (push job (lish-jobs *shell*))
     job))
 
