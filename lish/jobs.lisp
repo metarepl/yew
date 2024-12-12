@@ -241,10 +241,9 @@
     ((symbolp job-descriptor)
      (or (find (string job-descriptor) (lish-jobs *shell*) :test #'equalp
 	       :key #'job-name)
-	 (when (find-package :bt)
-	   (find (string job-descriptor) (nos:all-threads)
-		 :test #'equalp
-		 :key #'nos:thread-name))))
+	 (find (string job-descriptor) (nos:all-threads)
+	       :test #'equalp
+	       :key #'nos:thread-name)))
     (t
      (find job-descriptor (lish-jobs *shell*) :test #'equalp
 	   :key #'job-name))))
