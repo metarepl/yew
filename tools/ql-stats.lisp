@@ -364,9 +364,9 @@ is the result of calling ‘func’ on each source.txt line."
   "Return the URL for ‘project-name’ or NIL if we can't find it."
   (let ((project-file (or file (get-ql-project-file project-name))))
     (when (nos:file-exists project-file)
-       (let ((contents (slurp project-file)))
+       (let ((contents (trim (slurp project-file))))
          (values
-          (cadr (split-sequence #\space (trim contents)))
+          (cadr (split-sequence #\space contents))
           contents)))))
 
 #+quicklisp
@@ -383,7 +383,7 @@ is the result of calling ‘func’ on each source.txt line."
     (setf system (ql-dist:system-file-name lish:*input*)))
   (let ((file (get-ql-project-file system)))
     (multiple-value-bind (url contents) (get-ql-url system :file file)
-      (setf lish:*output* (write-string contents))
+      (setf lish:*output* (write-line contents))
       (when open
         (when (if popup
 		  (fui:popup-y-or-n-p (s+ "Open " url "?"))
