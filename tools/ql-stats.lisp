@@ -383,13 +383,17 @@ is the result of calling ‘func’ on each source.txt line."
     (setf system (ql-dist:system-file-name lish:*input*)))
   (let ((file (get-ql-project-file system)))
     (multiple-value-bind (url contents) (get-ql-url system :file file)
-      (setf lish:*output* (write-line contents))
-      (when open
-        (when (if popup
-		  (fui:popup-y-or-n-p (s+ "Open " url "?"))
+      (when contents
+        (setf lish:*output* (write-line contents)))
+      (when url
+        (when open
+          (when (if popup
+		    (fui:popup-y-or-n-p (s+ "Open " url "?"))
 		  (y-or-n-p "Open ~s ?" url))
-	  (open-url url)))
-      (when clone
-        (lish:!= "git" "clone" url)))))
+	    (open-url url)))
+        (when clone
+          (lish:!= "git" "clone" url)))
+      (unless (or contents url)
+        (error "Couldn't read the project file for ~a." system)))))
 
 ;; End
