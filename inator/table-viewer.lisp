@@ -1038,10 +1038,10 @@ at which it's found or NIL if it's not found."
       (setf column
 	    (ctypecase column
 	      (string
-	       (oelt columns (table-column-number column table)))
+               (oelt columns (table-column-number column table)))
 	      (integer
-	       (oelt columns column)))
-	    (column-hidden column) state))))
+	       (oelt columns column))))
+      (setf (column-hidden column) state))))
 
 (defun hide-column (o &key column)
   "Hide the column the cursor is in."
