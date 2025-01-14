@@ -1,11 +1,9 @@
 ;;;							-*- encoding: utf-8 -*-
-;;; dlib1.lisp - Utilities of redundant doom, first file.
+;;; dlib1.lisp - First file of utilities.
 ;;;
 
 ;;  - Don't add any dependencies.
 ;;  - Try to be "minimal".
-
-;;#+debug-rc (progn (format *terminal-io* "dlib") (force-output *terminal-io*))
 
 (when (find-package :the-real-fake-dlib)
   (cerror "Go ahead and load the real DLIB anyway."
@@ -55,10 +53,6 @@
    #:fancy-read-from-string
    #:safe-read-from-string
    #:safe-read
-   ;; #:clean-read-from-string
-   ;; #:package-robust-read-from-string
-   ;; #:package-robust-read
-   ;; #:*buffer-size*
    #:read-file-form
    #:copy-stream
    #:stream-string
@@ -130,7 +124,6 @@
    #-ccl-1.6 #:add-feature
    #-ccl-1.6 #:remove-feature
    #:has-feature
-;   #:with-struct-slots
 
    ;; Implementation-ish
    #:missing-implementation-error
@@ -207,17 +200,15 @@
    #:*lisp-version*
    #:*lisp-version-number*
    #:*platform-nickname*
-  )
-)
+   ))
 (in-package :dlib)
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
-  ;; This should be "pure" Common Lisp, since it's compile time, e.g. we can't
-  ;; use split-sequence or _ yet.
   (defun compute-version-integer (version-string)
     "Make a single testable value out of a typical result of
-LISP-IMPLEMENTATION-VERSION."
+‘lisp-implementation-version’."
     (let ((i 0) (spos 0) (sum 0) (pos 0) (mag #(10000 100 1))
+          ;; This since it's compile time, we can't use split-sequence yet.
 	  (str (substitute #\space #\. version-string)))
       (loop :with n = 0
 	 :while (and (< n 3) (< pos (length str)) (digit-char-p (aref str 0)))
@@ -225,13 +216,11 @@ LISP-IMPLEMENTATION-VERSION."
 	 (setf (values i spos) (parse-integer (subseq str pos) :junk-allowed t))
 	 (incf sum (* i (aref mag n)))
 	 (incf pos spos)
-	 (incf n)
-	 ;; (format t "~a ~a ~a ~a~%" n i pos sum)
-	 )
+	 (incf n))
       sum))
 
   (defun extract-version-number (version-string)
-    "Pull a semi-numerical version number out of the version string."
+    "Pull a semi-numerical version number out of the ‘version-string’."
      (let ((s version-string))
        (setf s (subseq s (position-if (lambda (x) (digit-char-p x)) s))
              s (subseq s 0 (position-if
@@ -251,18 +240,20 @@ LISP-IMPLEMENTATION-VERSION."
     "A version number for doing comparisons. Greater numbers should indicate
 later versions.")
 
-  ;; Feature Fiddling
+  #|──────────────────────────────────────────────────────────────────────────┤#
+   │ Feature Fiddling
+   ╰|#
 
   ;; As per CCL, it does make sense to aquire a mutex when adding features.
   ;; But how can we even do this portably at this point?
 
-  (defun d-add-feature (f)
-    "Add a feature named by the given string to *FEATURES*"
-    (assert f)
-    (if (stringp f)
-	(pushnew (intern (string-upcase f) :keyword) *features*)
-	(pushnew f *features*)))
-  ;; or one could use:
+  (defun d-add-feature (feature)
+    "Add a the string named by ‘feature’ to *features*."
+    (assert feature)
+    (if (stringp feature)
+	(pushnew (intern (string-upcase feature) :keyword) *features*)
+	(pushnew feature *features*)))
+  ;; or of course one could just use:
   ;; (pushnew :feature *features*)
 
   #-ccl-1.6 ; which has it's own version
@@ -293,15 +284,16 @@ Useful for making your macro 'hygenic'."
 	      :collect `(,n (gensym (symbol-name ',n))))
        ,@body))
 
-;; Because we don't have alias up here yet.
-(setf (macro-function 'with-names)
-      (macro-function 'with-unique-names)
-      (documentation 'with-names 'function)
-      (documentation 'with-unique-names 'function)
-      (macro-function 'with-names*)
-      (macro-function 'with-unique-names*)
-      (documentation 'with-names* 'function)
-      (documentation 'with-unique-names* 'function))
+  ;; Backwards compatibility, done like this because we don't have alias up
+  ;; here yet.
+  (setf (macro-function 'with-names)
+        (macro-function 'with-unique-names)
+        (documentation 'with-names 'function)
+        (documentation 'with-unique-names 'function)
+        (macro-function 'with-names*)
+        (macro-function 'with-unique-names*)
+        (documentation 'with-names* 'function)
+        (documentation 'with-unique-names* 'function))
 
   (defun same-with-warning (name new test)
     "If ‘name’ is bound, return it's value, but but warn if ‘new’ is different
@@ -436,7 +428,6 @@ complain. Otherwise just warn, and don't redefine it."
   #+abcl (ext:getenv s)
   #+clasp (ext:getenv s)
   #+cormanlisp
-  ;; @@@ maybe we could get this added to cormanlisp?
   (let (name null-pointer value size result blurp)
     (unwind-protect
 	 (progn
@@ -504,57 +495,13 @@ Specifically:
 the sequence NOT-IN."
     (subseq sequence 0 (position-if #'(lambda (c) (find c not-in)) sequence))))
 
-;; Another square wheel.
-;; @@@ I should probably either fix this to have the additional functionality
-;; of the public version, or just copy the public version here. Just actually
-;; use the public version?
-;;
-;; The public version:
-;;
-;; (defun split-sequence (delimiter seq &key (count nil)
-;;                         (remove-empty-subseqs nil) (from-end nil) (start 0)
-;;                         (end nil) (test nil test-supplied)
-;;                         (test-not nil test-not-supplied)
-;;                         (key nil key-supplied))
-;;   "Return a list of subsequences in seq delimited by delimiter.
-;;
-;; If :remove-empty-subseqs is NIL, empty subsequences will be included
-;; in the result; otherwise they will be discarded.  All other keywords
-;; work analogously to those for CL:SUBSTITUTE.  In particular, the
-;; behaviour of :from-end is possibly different from other versions of
-;; this function; :from-end values of NIL and T are equivalent unless
-;; :count is supplied. The second return value is an index suitable as an
-;; argument to CL:SUBSEQ into the sequence indicating where processing
-;; stopped."
-;;
-;; Lispworks version:
-;;
-;; Arguments: (SEPARATOR-BAG SEQUENCE &KEY (START 0) END (TEST (QUOTE EQL))
-;;             KEY COALESCE-SEPARATORS)
-;; Return a list of subsequences of SEQUENCE, split by the elements in the
-;; sequence SEPARATOR-BAG.
-;;
-;; Everybody seems to agree that:
-;;   - Separator first arg, sequence second arg
-;;   - :start and :end keywords with :start defaulting to 0
-;;   - :test keyword, presumably defaulting to something like #'eql
-;;   - :key keyword
-;; Disagreement on:
-;;   - Should the separator be a sequence itself?
-;;   - Should there be a :from-end keyword?
-;;   - Should there be a :test-not keyword?
-;;   - What the keyword I call :omit-empty should be called.
-;;   - What the second value should be, if any.
-;;
-;; @@@ I need to add :end and :key
-;;
-;; I like the separator-bag idea, but I also like the separator sequence idea.
-;; Of course the separator-bag  can just be achived with :test, something like:
-;;   :test #'(lambda (a b) (declare (ignore a)) (position b "1289"))
+#|──────────────────────────────────────────────────────────────────────────┤#
+ │ split-sequence
+ ╰|#
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   ;; This is useful implementing wrappers or methods for various standard
-  ;; functions that take START and END keywords.
+  ;; functions that take ‘start’ and ‘end’ keywords.
   ;; @@@ I would like to not have to pass: start start-p end end-p
   ;; but then I would have to export them from here. :(
   (defmacro %call-with-start-and-end (func args)
@@ -599,11 +546,15 @@ and TEST be the appropriate keywords."
 			 omit-empty coalesce-separators remove-empty-subseqs
 			 bag
 			 (start 0) end test key #| count |#)
-    "Split the sequence SEQ into subsequences separated by SEP. Return a list of
-the subsequences. SEP can be a sequence itself, which means the whole sequence
-is the separator. If :omit-empty is true, then don't return empty subsequnces.
- :coalesce-separators :remove-empty-subseqs are compatability synonyms for
-:omit-empty."
+    "Split the sequence ‘seq’ into subsequences separated by ‘sep’. Return a
+list of the subsequences. ‘sep’ can be a sequence itself, which means the whole
+sequence is the separator. If ‘omit-empty’ is true, then don't return empty
+subsequnces. ‘coalesce-separators’ and ‘remove-empty-subseqs’ are compatability
+synonyms for ‘omit-empty’. If ‘bag’ is true, treat ‘sep’ like sequence of
+alternative separators. ‘start’ and ‘end’ if provided, deliniate a subsequence
+of ‘seq’ to act upon. ‘test’ if provided is a function of two aguments to test
+for equality of elements. ‘key’ is a function of one argument to return elements
+from ‘seq’."
     (declare (type sequence seq))
     (declare (type boolean omit-empty coalesce-separators remove-empty-subseqs))
     (setf omit-empty (or omit-empty coalesce-separators remove-empty-subseqs))
@@ -612,22 +563,15 @@ is the separator. If :omit-empty is true, then don't return empty subsequnces.
 	   (seq-len (if omit-empty (length seq) 0)))
       (declare (type boolean sep-is-seq))
       (declare (type fixnum sep-len seq-len))
-      ;;(format t "sep-is-seq = ~w sep-len = ~w seq-len = ~w ~%"
-      ;;        sep-is-seq sep-len seq-len count)
-      ;;(setf test #'(lambda (x) 
       (macrolet
 	  ((loopy (func t-omit-empty)
 	      `(loop
 		  :with t-start fixnum = start :and t-end
 		  :do
-		  ;;(format t "FLURP: ~w~%"
-		  ;;    '(call-looker ,func sep seq t-start end test))
 		  (setq t-end
 			(or (call-looker ,func sep seq t-start end test key)
 			    -1))
 		  :while (>= t-end 0)
-		  ;;(format t "start = ~d end = ~d ~s~%" t-start t-end
-		  ;;(subseq seq t-start t-end))
 		  ,@(if t-omit-empty `(if (not (= t-start t-end))))
 		  :collect (subseq seq t-start t-end) :into results
 		  :do (setq t-start (+ t-end sep-len))
@@ -667,16 +611,16 @@ is the separator. If :omit-empty is true, then don't return empty subsequnces.
                       (loopy position nil)
                       (loopy position nil))))))))
 
-
 (defun split-sequence-if (predicate seq &key omit-empty coalesce-separators
 					  remove-empty-subseqs
 					  (start 0) end key
 					  #| count |#)
-  "Split the sequence SEQ into subsequences separated by SEP. Return a list of
-the subsequences. SEP can be a sequence itself, which means the whole sequence
-is the separator. If :omit-empty is true, then don't return empty subsequnces.
- :coalesce-separators :remove-empty-subseqs are compatability synonyms for
-:omit-empty."
+    "Split the sequence ‘seq’ into subsequences separated by elements for which
+‘predicate’ returns true. Return a list of the subsequences. If ‘omit-empty’ is
+true, then don't return empty subsequnces. ‘coalesce-separators’ and
+‘remove-empty-subseqs’ are compatability synonyms for ‘omit-empty’. ‘start’ and
+‘end’ if provided, deliniate a subsequence of ‘seq’ to act upon. ‘key’ is a
+function of one argument to return elements from ‘seq’."
   (declare (type sequence seq))
   (declare (type boolean omit-empty coalesce-separators remove-empty-subseqs))
   (declare (ignore end key))
@@ -707,8 +651,8 @@ is the separator. If :omit-empty is true, then don't return empty subsequnces.
 	    (loopy nil)))))))
 
 (defun split-sequence-by-range (ranges sequence)
-  "Split SEQUENCE into pieces specified by RANGES which is a list of pairs of
-start and end indices."
+  "Split ‘sequence’ into pieces specified by ‘ranges’ which is a list of pairs
+of start and end indices."
   (loop :with range-start :and range-end :and seq-end = (1- (length sequence))
      :for range :in ranges :do
      (setf range-start (or (car range) 0)
@@ -716,28 +660,6 @@ start and end indices."
 			 seq-end))
      :collect
      (subseq sequence range-start (1+ range-end))))
-
-;; cl-ppcre's version is better, so I recommend you just use that.
-;;(setf (fdefinition 'split) #'split-sequence)
-
-#|
-(defun test-ss ( #| &key (n 1000) |# )
-  (format t "~@{~w~%~}"
-	  (split-sequence #\/ "/usr/local/bin/" :omit-empty t)
-	  (split-sequence #\/ "/usr/local/bin/" :omit-empty nil)
-	  (split-sequence "/" "/usr/local/bin/" :omit-empty t)
-	  (split-sequence "/" "/usr/local/bin/" :omit-empty nil)
-	  (split-sequence #\. "www.pooopoooho.com" :omit-empty t)
-	  (split-sequence #\space " what  the fuck  " :omit-empty t))
-;   (time (dotimes (x n)
-; 	  (split-sequence #\/ "/usr/local/bin/"
-; 			  :omit-empty nil)))
-;   (terpri)
-;   (time (dotimes (x n)
-; 	  (fake-split-sequence #\/ "/usr/local/bin/"
-; 			       :omit-empty nil)))
-)
-|#
 
 (defun replace-subseq (target replacement sequence &key count)
   "Return a copy of ‘sequence’ but with sub-sequences of ‘target’ replaced
@@ -749,14 +671,11 @@ start and end indices."
 	    (new '()))
 	(loop :while (setf pos (search target sequence :start2 i))
 	   :do
-	   ;;(format t "i = ~a pos = ~a new = ~a~%" i pos new)
 	   (setf new (nconc new (list (subseq sequence i pos) replacement)))
 	   (setf i (+ pos (length target)))
-	   ;;(format t "i = ~a pos = ~a new = ~a~%" i pos new)
 	   (incf n)
 	   :until (and count (>= n count)))
 	(setf new (nconc new (list (subseq sequence i))))
-	;;(apply #'concatenate (append '(string) new)))
 	(apply #'concatenate
 	       (etypecase sequence
 		 (string 'string)
@@ -774,7 +693,7 @@ start and end indices."
               :displaced-index-offset start))
 
 (defun copy-array-into (to from)
-  "Copy the contents of the array FROM to TO. They must be the same size."
+  "Copy the contents of the array ‘from’ to ‘to’. They must be the same size."
   (when (not (equal (array-dimensions from) (array-dimensions to)))
     (error "This doesn't know how to copy arrays of different dimensions."))
   (cond
@@ -793,9 +712,9 @@ start and end indices."
 			   (fill-pointer (and (array-has-fill-pointer-p array)
 					      (fill-pointer array)))
 			   keep-displacement)
-  "Return a copy of ARRAY with the same properties, except when given as the
-keyword arguments. If KEEP-DISPLACEMENT is true, make a new array with the same
-displacement."
+  "Return a copy of ‘array’ with the same properties, except when given as the
+keyword arguments. If ‘keep-displacement’ is true, make a new array with the
+same displacement."
   (if keep-displacement
       (multiple-value-bind (to offset) (array-displacement array)
 	(if fill-pointer
@@ -819,37 +738,42 @@ displacement."
 	(copy-array-into result array)
 	result)))
 
-;; @@@ compare vs. the ones in alexandria?
 ;; The difference between using using search or mismatch seems quite negligible.
 (defun begins-with (prefix thing &key (test #'eql))
-  "True if THAT begins with THIS."
+  "True if the sequence ‘thing’ begins with the sequence ‘prefix’. ‘test’ is a
+function of two arguments that tests for equality of elements and defaults
+to ‘eql’."
   (let ((pos (search prefix thing :test test)))
     (and pos (zerop pos))))
 
 (defun ends-with (suffix thing &key (test #'eql))
-  "True if THAT ends with THIS."
+  "True if the sequence ‘thing’ ends with the sequence ‘suffix’. ‘test’ is a
+function of two arguments that tests for equality of elements and defaults
+to ‘eql’."
   ;; (let ((pos (search this that :from-end t :test test)))
   ;;   (and pos (= pos (- (length that) (length this))))))
   (let ((pos (mismatch suffix thing :test test :from-end t)))
     (and pos (zerop pos))))
 
 (defun remove-prefix (sequence prefix &key (test #'eql))
-  "Remove PREFIX from SEQUENCE. SEQUENCE and PREFIX are both sequences.
-If SEQUENCE is is not prefixed by PREFIX, just return SEQUENCE."
+  "Return a copy of ‘sequence’ with ‘prefix’ removed. ‘sequence’ and ‘prefix’
+are both sequences. If ‘sequence’ is is not prefixed by ‘prefix’, just return
+a copy of ‘sequence’."
   (if (begins-with prefix sequence :test test)
       (subseq sequence (length prefix))
       (copy-seq sequence)))
 
 (defun remove-suffix (sequence suffix &key (test #'eql))
-  "Remove SUFFIX from the end of SEQUENCE. If SEQUENCE doesn't end in SUFFIX,
-just return SEQUENCE. Elements are compared with TEST which defaults to EQL."
+  "Return a copy of ‘sequence’ with ‘suffix’ removed from the end. If ‘sequence’
+doesn't end in ‘suffix’, just return a copy of ‘sequence’. Elements are compared
+with the function ‘test’ which defaults to ‘eql’."
   (let ((pos (search suffix sequence :from-end t :test test)))
     (if (and pos (= pos (- (length sequence) (length suffix))))
 	(subseq sequence 0 pos)
 	(copy-seq sequence))))
 
 (defun s+ (&rest rest)
-  "Return a string which is the arguments concatenated as if output by PRINC."
+  "Return a string which is the arguments concatenated as if output by ‘princ’."
   ;; This is usually slower:
   ;; (labels ((as-string (s) (if (stringp s) s (princ-to-string s))))
   ;;   (apply #'concatenate 'string (as-string s) (mapcar #'as-string rest))))
@@ -1053,8 +977,8 @@ On SBCL we can generate the list by:
   "Just a newline as a string, so we don't have to keep multiple copies of it.")
 
 (defun ltrim (string &optional (character-bag *whitespace*))
-  "Trim characters CHARACTER-BAG in from the left of STRING. STRING can be any
-sequence of characters. CHARACTER-BAG defaults to *WHITESPACE*."
+  "Trim characters ‘character-bag’ in from the left of ‘string’. ‘string’ can be
+any sequence of characters. ‘character-bag’ defaults to *whitespace*."
   (if (stringp string)
       (string-left-trim character-bag string)
       (let ((pos (position-if #'(lambda (c)
@@ -1062,8 +986,8 @@ sequence of characters. CHARACTER-BAG defaults to *WHITESPACE*."
 	(subseq string (or pos 0)))))
 
 (defun rtrim (string &optional (character-bag *whitespace*))
-  "Trim characters in CHARACTER-BAG from the right of STRING. STRING can be any
-sequence of characters. CHARACTER-BAG defaults to *WHITESPACE*."
+  "Trim characters in ‘character-bag’ from the right of ‘string’. ‘string’ can
+be any sequence of characters. ‘character-bag’ defaults to *whitespace*."
   (if (stringp string)
       (string-right-trim character-bag string)
       (let ((pos (position-if #'(lambda (c)
@@ -1072,17 +996,18 @@ sequence of characters. CHARACTER-BAG defaults to *WHITESPACE*."
 	(subseq string 0 (1+ (or pos (length string)))))))
 
 (defun trim (string &optional (character-bag *whitespace*))
-  "Trim characters in CHARACTER-BAG the beginning and end of STRING. STRING
-can be any sequence of characters. CHARACTER-BAG defaults to *WHITESPACE*."
+  "Trim characters in ‘character-bag’ from the beginning and end of ‘string’.
+‘string’ can be any sequence of characters. ‘character-bag’ defaults to
+*whitespace*."
   (ltrim (rtrim string character-bag) character-bag))
 
 (defgeneric join-by-string (sequence connector &key &allow-other-keys)
   (:documentation
-   "Return a string with CONNECTOR inbetween every element of SEQUENCE."))
+   "Return a string with ‘connector’ inbetween every element of ‘sequence’."))
 
 (defmethod join-by-string ((sequence list) connector &key &allow-other-keys)
-  "Return a string with a CONNECTOR between every element of SEQUENCE. This is
-basically the reverse of SPLIT-SEQUENCE."
+  "Return a string with a ‘connector’ between every element of ‘sequence’.
+This is basically the reverse of ‘split-sequence’."
   (with-output-to-string (str)
     (loop :with first = t
        :for e :in sequence
@@ -1094,8 +1019,8 @@ basically the reverse of SPLIT-SEQUENCE."
        :do (princ e str))))
 
 (defmethod join-by-string ((sequence vector) connector &key &allow-other-keys)
-  "Return a string with a CONNECTOR between every element of SEQUENCE. This is
-basically the reverse of SPLIT-SEQUENCE."
+  "Return a string with a ‘connector’ between every element of ‘sequence’.
+This is basically the reverse of ‘split-sequence’."
   (with-output-to-string (str)
     (loop :with first = t
        :for e :across sequence
@@ -1109,24 +1034,24 @@ basically the reverse of SPLIT-SEQUENCE."
 ;; I already regret this.
 (defgeneric join-by (type sequence connector &key &allow-other-keys)
   (:documentation
-   "Join elements of SEQUENCE by CONNECTOR, resulting in a TYPE."))
+   "Join elements of ‘sequence’ by ‘connector’, resulting in a ‘type’."))
 
 (defmethod join-by ((type (eql 'string)) (sequence list) connector
 		    &key &allow-other-keys)
-  "Return a string with a CONNECTOR between every element of SEQUENCE. This is
-basically the reverse of SPLIT-SEQUENCE."
+  "Return a string with a ‘connector’ between every element of ‘sequence’.
+This is basically the reverse of ‘split-sequence’."
   (join-by-string sequence connector))
 
 (defmethod join-by ((type (eql 'string)) (sequence vector) connector
 		    &key &allow-other-keys)
-  "Return a string with a CONNECTOR between every element of SEQUENCE. This is
-basically the reverse of SPLIT-SEQUENCE."
+  "Return a string with a ‘connector’ between every element of ‘sequence’.
+This is basically the reverse of ‘split-sequence’."
   (join-by-string sequence connector))
 
 (defmethod join-by ((type (eql 'list)) (sequence list) connector
 		    &key &allow-other-keys)
-  "Return a string with a CONNECTOR between every element of SEQUENCE. This is
-basically the reverse of SPLIT-SEQUENCE."
+  "Return a string with a ‘connector’ between every element of ‘sequence’.
+This is basically the reverse of ‘split-sequence’."
   (loop :with first = t
      :for e :in sequence
        :if first
@@ -1142,8 +1067,9 @@ basically the reverse of SPLIT-SEQUENCE."
 
 ;; Not exactly fill or map-into
 (defun fill-by (sequence function &key (start 0) end)
-  "Replace elements of SEQUENCE from START to END with the results of calling
-FUNCTION. START defaults to 0. END defaults to the end of the sequence."
+  "Replace elements of ‘sequence’ from ‘start’ to ‘end’ with the results of
+calling ‘function’. ‘start’ defaults to 0. ‘end’ defaults to the end of the
+sequence."
   (etypecase sequence
     (list
      ;; This seems bad somehow.
@@ -1166,7 +1092,7 @@ FUNCTION. START defaults to 0. END defaults to the end of the sequence."
 
 ;; As you may know, improper use of this can cause troublesome bugs.
 (defun delete-nth (n list)
-  "Delete the Nth elemnt from LIST. This modifies the list.
+  "Delete the ‘n’th elemnt from ‘list’. This modifies the list.
 Also, it can't really delete the first (zeroth) element."
   (if (zerop n)
       (cdr list)
@@ -1202,7 +1128,9 @@ property list ‘plist’ in the same order."
 
 (defun alist-to-hash-table (alist &key (table (make-hash-table))
 				    check-for-duplicates)
-  "Load a hash table with data from an association list."
+  "Load a hash table with data from an association list. You can provide the
+hash-with as ‘table’. If ‘check-for-duplicates’ is true, signal warning when
+there are duplicate keys in ‘alist’."
   (macrolet ((add-loop (check)
 	       `(loop :for (key . value) :in alist
 		  :do
@@ -1217,7 +1145,8 @@ property list ‘plist’ in the same order."
   table)
 
 (defun plist-to-hash-table (plist &optional (table (make-hash-table)))
-  "Load a hash table with data from a property list."
+  "Load a hash table with data from a property list. You can provide the
+hash-with as ‘table’."
   (loop :with l = plist
 	:while (not (endp l))
 	:do (if (cdr l)
@@ -2693,9 +2622,12 @@ FILE-OR-STREAM can be a stream or a pathname or namestring."
 	     (with-open-file (,outer-stream-var ,stream-var)
 	       (,line-loop ,outer-stream-var)))))))
 
-(defun get-lines (file-or-stream &key (type 'list))
+(defun get-lines (file-or-stream &key (type 'list) array)
   "Return a list of the lines read from ‘file-or-stream’. ‘type’ specifies the
-result type, which can be ‘list’ or ‘vector’, defaulting to ‘list’."
+result type, which can be ‘list’ or ‘vector’, defaulting to ‘list’. If ‘type’ is
+array and ‘array’ is provided, it should be an adjustable array with a
+fill-pointer of suitable element, which will be filled with the lines and
+returned."
   (let ((real-type (unkeywordify (symbolify type))))
     (when (not (member real-type '(list vector array)))
       (error 'type-error :datum type :expected-type '(member list vector array)))
@@ -2707,7 +2639,10 @@ result type, which can be ‘list’ or ‘vector’, defaulting to ‘list’."
 		      :collect l))
 	       ((vector array)
 		;; I'm guessing it's better not to have an string element type.
-		(let ((result (make-array 32 :adjustable t :fill-pointer 0)))
+		(let ((result
+                        (or (and array
+                                 (prog1 array (setf (fill-pointer array) 0)))
+                            (make-array 32 :adjustable t :fill-pointer 0))))
 		  (loop :with l
 			:while (setf l (read-line stream nil nil))
 			:do (vector-push-extend l result))
@@ -2965,8 +2900,7 @@ architecture, computer vendor, operating system, and operating system version.")
     ((search "powerpc" *arch*)	"ppc")
     ((search "ppc"     *arch*)	"ppc")
     ((search "java"    *arch*)	"java")
-    (t "unknown")
-  )
+    (t "unknown"))
   "A short nickname for the current architecture.")
 (d-add-feature *arch-nickname*)
 
@@ -2980,7 +2914,7 @@ architecture, computer vendor, operating system, and operating system version.")
 (defparameter *os-nickname*
   (cond
     ((search "Linux"  *os*)	"linux")
-    ((search "SunOS"  *os*)	"solaris") ; come on now
+    ((search "SunOS"  *os*)	"solaris")
     ((search "Darwin" *os*)	"darwin")
     ((search "windows" *os*)	"windows")
     (t
@@ -2994,7 +2928,7 @@ architecture, computer vendor, operating system, and operating system version.")
   #+clisp	"CLisp"
   #+sbcl	"SBCL"
   #+cmu		"CMU"
-;  #+openmcl	"OpenMCL"
+  #+(and openmcl (not ccl)) "OpenMCL"
   #+ccl		"CCL"
   #+excl	"Allegro"
   #+lispworks	"LW"
@@ -3014,7 +2948,7 @@ architecture, computer vendor, operating system, and operating system version.")
   #+cmu		(format nil "~a"
 			(let ((v (lisp-implementation-version)))
 			  (subseq v 0 (position #\space v))))
-;  #+openmcl	"openmcl"
+  #+(and openmcl (not ccl)) "openmcl"
   #+ccl		(format nil "~a"
 			(let* ((v (lisp-implementation-version))
 			       (vv (subseq v (1+ (position #\space v)))))
@@ -3048,13 +2982,10 @@ architecture, computer vendor, operating system, and operating system version.")
 					  *os-nickname*
 					  *arch-nickname*)
  "Nickname for the platform. Hopefully determines compiled code compatibility.")
-(d-add-feature *platform-nickname*)	; Incorrigible feature adding
-
-(d-add-feature :dlib)			; @@@ unecessary? only for fake-dlib?
+(d-add-feature *platform-nickname*)
+(d-add-feature :dlib)
 
 ;; Before you add stuff here, consider whether to put it in dlib-misc instead.
 ;; For example stuff that requires opsys should go in there.
-
-;; #+debug-rc (progn (format t " 1") (force-output *standard-output*))
 
 ;; End

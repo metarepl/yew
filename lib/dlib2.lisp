@@ -1,5 +1,5 @@
 ;;;
-;;; dlib2.lisp - Utilities of redundant doom, second file.
+;;; dlib2.lisp - Second file of utilities.
 ;;;
 
 ;; This is for things which depend on features added in dlib1.lisp
