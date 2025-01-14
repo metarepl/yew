@@ -346,12 +346,11 @@ found."
                   (omap function (container-data table)))))
 
 (defmethod omapn (function (table mem-table))
-  (copy-table table
-              :data
-              (if (keyed-collection-p (container-data table))
-                  (omapk (_ (funcall function (list (okey _) (ovalue _))))
-                         (container-data table))
-                  (omapn function (container-data table)))))
+  (if (keyed-collection-p (container-data table))
+      (omapk (_ (funcall function (list (okey _) (ovalue _))))
+             (container-data table))
+      (omapn function (container-data table)))
+  table)
 
 (defmethod oremove-if (predicate (collection mem-table)
 		       &key from-end key (start nil start-p) (end nil end-p)
