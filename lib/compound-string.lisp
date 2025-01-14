@@ -7,6 +7,7 @@
    "A compound string is a string made of of other strings. This provides a
 compound-string class and collection and string methods for it.")
   (:use :cl :dlib :collections :ochar :ostring :char-util :terminal)
+  (:import-from :collections #:location #:iterator-location)
   (:export
    #:compound-string
    #:compound-string-pieces
@@ -83,6 +84,98 @@ offset of the start of the piece."
 (defmethod collection-p ((collection compound-string)) t)
 (defmethod keyed-collection-p ((collection compound-string)) nil)
 (defmethod ordered-collection-p ((collection compound-string)) t)
+
+(defmethod forward-collection-p ((collection compound-string)) t)
+(defmethod backward-collection-p ((collection compound-string)) t)
+
+(defclass compound-string-iterator (bi-directional-iterator)
+  ((object
+    :initarg :object :accessor iterator-object
+    :documentation "The compound-string.")
+   (piece
+    :initarg :piece :accessor iterator-piece
+    :documentation "The piece the iterator is in.")
+   (collections::location
+    :initarg :location :accessor collections::iterator-location
+    :type fixnum :initform 0
+    :documentation "Index into ‘piece’."))
+  (:default-initargs :location 0)
+  (:documentation
+   "A thing that indicates a position in a compound-string."))
+
+(defmethod oiterator ((collection compound-string) &optional at)
+  (multiple-value-bind (piece index) (piece-index collection (or at 0))
+    (make-instance 'compound-string-iterator
+                   :object collection
+                   :piece piece
+                   :location index)))
+
+(defmethod oiter-ref ((i compound-string-iterator))
+  (aref (iterator-piece i) (iterator-location i)))
+
+(defmethod (setf oiter-ref) (value (i compound-string-iterator))
+  (setf (aref (iterator-piece i) (iterator-location i)) value))
+
+#|
+(defun next-piece (compound-string piece)
+  (loop :for p :on (compound-string-pieces compound-string)
+        :when (eq (car p) piece)
+        :return (cdr p)))
+
+(defun previous-piece (compound-string piece)
+  (loop :with last = (compound-string-pieces compound-string)
+        :for p :in (compound-string-pieces compound-string)
+        :when (eq p piece)
+          :return last
+        :else
+          :do (setf last p)))
+|#
+
+(defun overall-index (iterator)
+  "Return the overall index of ‘iterator’."
+  (loop :with offset = 0
+        :for p :in (compound-string-pieces (iterator-object iterator))
+        :when (eq p (iterator-piece iterator))
+          :return (+ offset (iterator-location iterator))
+        :do (incf offset (olength p))))
+
+(declaim (inline ensure-location-in-bounds))
+(defun ensure-location-in-bounds (i)
+  (when (or (>= (iterator-location i) (olength (iterator-piece i)))
+            (< (iterator-location i) 0))
+    (multiple-value-bind (piece index)
+        (piece-index (iterator-object i) (overall-index i))
+      (setf (iterator-piece i) piece
+            (iterator-location i) index))))
+
+;; (declaim (inline adjust-location))
+;; (defun adjust-location (i)
+;;   (when (or (>= (iterator-location i) (olength (iterator-piece i)))
+;;             (< (iterator-location i) 0))
+;;     (multiple-value-bind (piece index)
+;;         (piece-index (iterator-object i) (overall-index i))
+;;       (setf (iterator-piece i) piece
+;;             (iterator-location i) index))))
+
+(defmethod oincr ((i compound-string-iterator) &optional (increment 1))
+  (prog1
+      (setf (iterator-location i) (+ (iterator-location i) increment))
+    (ensure-location-in-bounds i)))
+
+(defmethod odecr ((i compound-string-iterator) &optional decrement)
+  (prog1
+      (setf (iterator-location i) (- (iterator-location i) decrement))
+    (ensure-location-in-bounds i)))
+
+(defmethod obeginning-p ((i compound-string-iterator))
+  (and (zerop (iterator-location i))
+       (eq (iterator-piece i)
+           (first (compound-string-pieces (iterator-object i))))))
+
+(defmethod oend-p ((i compound-string-iterator))
+  (and (>= (iterator-location i) (1- (olength (iterator-piece i))))
+       (eq (iterator-piece i)
+           (car (last (compound-string-pieces (iterator-object i)))))))
 
 #|
 (defmethod omap-into (mutable-collection function &rest collections)
