@@ -121,6 +121,7 @@
    #:set-file-time
    #:make-symbolic-link
    #:symbolic-link-target
+   #:system-finish-output
 
    ;; locking
    #:with-locked-file

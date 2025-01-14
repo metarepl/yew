@@ -1553,6 +1553,32 @@ events considered to those in EVENT-TYPES, if it's not T.")
 (defosfun mount-point-of-file (file)
   "Try to find the mount of FILE. This might not always be right.")
 
+(defun system-finish-output (&key file)
+  "Cause pending modifications to persistent storage to be done. If ‘file’ is
+given, it can be a pathname-designator which may limit the action to that
+file or the file system it resides in if possible."
+  (etypecase file
+    ((or null integer) (%system-finish-output file))
+    (stream (%system-finish-output (stream-system-handle file)))
+    (path-designator
+     ;; Is this stupid?
+     (with-os-file (fd (os-namestring file))
+       (%system-finish-output fd)))))
+
+(defosvar *mount-options*
+  "Possible values to use in the ‘options’ argument of ‘mount-filesystem’.")
+
+(defosfun mount-filesystem (source target &key type options)
+  "Attach the file system ‘source’ at the path ‘target’. The interpretation of
+‘source’ is system dependent, but frequently names a device. If ‘type’ is not
+provided, it is attempted to guess the type by some system specific method.
+‘options’ is a list of system specific and file system specific values, some
+of which may be in known ‘*mount-options*’.")
+
+(defosfun unmount-filesystem (path)
+  "Detach a mounted filesystem from ‘path’. ‘path’ is usually the ‘target’ given
+to ‘mount-filesystem’, but can also be some path inside the ‘target’.")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Terminals
 

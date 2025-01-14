@@ -1627,6 +1627,7 @@ recommended to use with-temporary-file instead."
 (defcfun fsync :int
   "Synchronize a file to it's storage."
   (fd :int))
+
 #+linux
 (defcfun fdatasync :int
   "Synchronize file data only, but not it's metadata."
@@ -2473,6 +2474,16 @@ something accessible now may not be accessible later."
 ;; This is sadly still actually useful.
 (defcfun sync :void
   "Make sure write caches are written.")
+
+;; We have to implement part of this in :opsys because we don't have
+;; ‘stream-system-handle’ here yet.
+(defun %system-finish-output (file)
+  "Cause pending modifications to persistent storage to be done. If ‘file’ is
+nil, call sync, otherwise ‘file’ should be an integer file descriptor with which
+fsync is called."
+  (cond
+    (file (syscall (fsync file)))
+    (t    (sync))))
 
 (defmethod directory-p ((path string))
   "Return true if PATH is a directory."

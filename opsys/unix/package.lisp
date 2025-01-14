@@ -311,6 +311,7 @@
    #:chmod #:fchmod
    #:chown #:fchown #:lchown
    #:sync
+   #:%system-finish-output
    #:extended-attribute-list
    #:extended-attribute-value
 
