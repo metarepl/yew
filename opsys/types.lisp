@@ -96,8 +96,9 @@ Slot are:
 
   (defmacro def-comp-ops ()
     (let ((forms
-	   (loop :for o :in %time-comp-op
-	      :collect (define-time-comparison-operator o))))
+;;	    (loop :for o :in %time-comp-op
+	    (loop :for o :in '(< <= > >=)
+		  :collect (define-time-comparison-operator o))))
       `(progn ,@forms))))
 
 (def-comp-ops)
