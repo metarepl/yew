@@ -12,11 +12,23 @@
    #:!dired
    #:*no-warning*
    #:*pause-after-running*
+   #:*simple-view*
+   #:*simple-view-hidden-columns*
+   #:*hidden-columns*
    ))
 (in-package :dired)
 
 (defvar *no-warning* nil
   "Set to squelch the warning.")
+
+(defvar *simple-view* nil
+  "True to hide most details.")
+
+(defvar *simple-view-hidden-columns*
+  '("Mode" "Links" "User" "Group" "Size" "Date"))
+
+(defvar *hidden-columns* nil
+  "List of columns to hide.")
 
 (defparameter *warning*
   (ß '((:red "Warning: ") "USE AT YOUR OWN RISK!!"
@@ -754,7 +766,9 @@ or ‘to’ exists."
     (setf table (ls:list-files :files `(,directory) :collect t :nice-table t
 			       :long t :quiet t :hidden t)
 	  table (table:insert-column 0 "Mark" table :value +empty+))
-    (resize o)))
+    (resize o)
+    (when *hidden-columns*
+      (omapn (_ (set-column-hidden-state o _ t)) *hidden-columns*))))
 
 (defun refresh (o)
   "Refresh the directory listing."
@@ -850,7 +864,9 @@ or ‘to’ exists."
 	    (update-display inator)))
     (finish-inator inator)))
 
+;; @@@ Consider allowing to edit a set of paths in possibly different directories
 (defun dired (&optional (directory (nos:current-directory)))
+  "Edit ‘directory’, which default to the current."
   (with-terminal ()
     (when (not *no-warning*)
       (fui:show-text *warning* :justify nil
@@ -861,6 +877,8 @@ or ‘to’ exists."
                (with-terminal-inator (*dired* 'directory-editor
                                               :directory directory
                                               :last *dired*)
+                 (setf *hidden-columns*
+                       (if *simple-view* *simple-view-hidden-columns* nil))
                  (update-items *dired*)
                  (inator:resize *dired*)
                  (table-print:table-output-sizes (table-viewer-renderer *dired*)
