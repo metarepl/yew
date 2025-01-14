@@ -569,14 +569,29 @@ the first time it fails to identify the image."
 ;; 	(apply #'format nil format-string args)))
 
 (defmethod notify ((o image-inator) format-string &rest args)
-  ;; We just save message for later.
-  (setf (image-inator-message o) 
-	(apply #'format nil format-string args)))
+  ;; We just save message for later. Append to it if it's alread set.
+  (setf (image-inator-message o)
+        (cond
+          ((image-inator-message o)
+           (s+ (image-inator-message o)
+	       (apply #'format nil format-string args)))
+          (t
+           (apply #'format nil format-string args)))))
 
 (defun say (format-string &rest args)
   (tt-move-to (1- (tt-height)) 0)
   (tt-erase-to-eol)
   (tt-write-string (apply #'format nil format-string args)))
+
+(defmethod prompt ((i image-inator) format-string &rest args)
+  "Display a short message, asking the user for input."
+  (tt-move-to (1- (tt-height)) 0)
+  (tt-erase-to-eol)
+  (tt-cursor-on)
+  (tt-finish-output)
+  (prog1
+      (rl:rl :prompt (apply #'format nil format-string args))
+    (tt-cursor-off)))
 
 (defun formatted-window (format-string &rest args)
   ;; (apply #'say format-string args)
@@ -612,10 +627,13 @@ the first time it fails to identify the image."
   (tt-finish-output)
   (let (result)
     (handler-case
-	(setf result (eval (read-from-string (rl:rl :prompt "Eval: ") nil nil)))
-      (condition (c)
-	(say "~w" c)
-	(continue)))
+       (handler-bind ((warning (lambda (c) (notify o "~a " c))))
+         (setf result (eval (read-from-string (rl:rl :prompt "Eval: ")
+                                              nil nil))))
+      (error (c)
+        (notify o "~a " c)
+	;; (continue)
+        ))
     (notify o "~s" result))
   (tt-cursor-off))
 
@@ -780,8 +798,8 @@ Some useful functions or macros are:
 	 (unless (fui:popup-y-or-n-p
 		  (format nil "File ~a exists. Overwrite? " file-name))
 	   (return)))
-       ;; @@@ We should check that the file extension matches the file-format and
-       ;; confirm if it doesn't.
+       ;; @@@ We should check that the file extension matches the file-format
+       ;; and confirm if it doesn't.
        (write-image image file-name file-format)
        (notify o "~a saved."))))
 
