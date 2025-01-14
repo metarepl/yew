@@ -90,7 +90,9 @@
 (defmethod prompt ((i terminal-inator) format-string &rest args)
   "Display a short message, asking the user for input."
   (apply #'message i format-string args)
-  (tt-finish-output))
+  (tt-finish-output)
+  ;;; @@@ Where's the asking part?
+  )
 
 (defun inator-doc-finder (i func)
   "Find documentation for an inator (subclass) method."
