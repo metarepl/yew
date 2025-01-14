@@ -187,6 +187,7 @@ Also we really need the MOP for stuff.")
   (:method ((collection keyed-collection)) t))
 
 (defmethod keyed-collection-p ((collection container))
+  "A container defaults to being keyed if it's data is keyed."
   (keyed-collection-p (container-data collection)))
 
 ;; aka sequence
@@ -208,6 +209,7 @@ numbers."))
   (:method ((collection ordered-collection)) t))
 
 (defmethod ordered-collection-p ((collection container))
+  "A container defaults to being ordered if it's data is ordered."
   (ordered-collection-p (container-data collection)))
 
 (defun check-make-collection-args
@@ -260,7 +262,7 @@ returned by successive calls to ‘generator’ if provided.")
 				element-type generator)
     (make-hash-table :size (or size 0))))
 
-;; I know, iterators are so C++ you say? Yes, we sure don't want to use them
+;; I know, iterators are so C++ you say? Yes, we surely don't want to use them
 ;; most of the time, but sometimes they are actually useful, like when you
 ;; want to iterate over multiple generic sequences in parallel and want it to
 ;; be even theoretically efficient for collections without O(1) or even O(n)
@@ -374,7 +376,11 @@ with."))
    "A thing that indicates a position in a list."))
 
 (defmethod oiterator ((collection list) &optional at)
-  (make-instance 'list-iterator :location (or at collection)))
+  (make-instance 'list-iterator
+                 :location (typecase at
+                             (null collection)
+                             (integer (nthcdr at collection))
+                             (cons at)))) ;; assume it's in the list
 
 (defmethod oiter-ref ((i list-iterator))
   (car (iterator-location i)))
