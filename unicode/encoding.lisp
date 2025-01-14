@@ -51,7 +51,8 @@ be a keyword."
   (declare (optimize (speed 3) (safety 0))
 	   (type (unsigned-byte 32) code)
 	   (type fixnum index))
-  (setf (aref (the (simple-array (unsigned-byte 32) (*)) string) index) code)
+  ;; (setf (aref (the (simple-array (unsigned-byte 32) (*)) string) index) code)
+  (setf (aref (the (simple-array (unsigned-byte 8) (*)) string) index) code)
   (aref string index))
 
 (defmacro define-string-converters (charset-name)
@@ -101,7 +102,7 @@ is happening. So:
 		    (putter (c)
 		      #+ccl
 		      ;; Yet another awesome fix hack thanks to gilberth!
-		      (force-set-char result (char-code c) byte-num)
+		      (force-set-char result c byte-num)
 		      #-ccl (setf (aref result byte-num) c)
 		      (incf byte-num)))
 	     (dotimes (x (length string))
