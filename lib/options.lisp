@@ -2,15 +2,10 @@
 ;;; options.lisp - Options “pattern”.
 ;;;
 
-;;; I'm not sure this is actually useful.
-;;;
-;;; Why would I want some fake Javascript/Smalltalk like prototyping?
-;;; Perhaps it's just paranoia about having to reboot my nonexistent Lisp
-;;; machine when class versioning somehow fails?
-;;;
-;;; Options look like a slot, but you're not supposed to really give a damn if
+;;; Options are like slots, but you're not supposed to really care if
 ;;; they're there or not. And they don't change the type graph or method
-;;; dispatching.
+;;; dispatching or the MOP metadata, so they're really just accessors.
+;;; It doesn't seem worth the trouble to hook them up as CLOS slots.
 
 (defpackage :options
   (:documentation
@@ -101,7 +96,7 @@ The value is a list of options.")
 
 (defgeneric find-option (obj name)
   (:documentation
-   "Find the option of the object OBJ, named NAME. Error if there is none.")
+   "Find the option of the object ‘obj’, named ‘name’. Error if there is none.")
   (:method ((obj options-mixin) name)
     (when (not (options obj))
       (initialize-options obj))
@@ -134,14 +129,16 @@ The value is a list of options.")
 ;; the initargs given here.
 ;;
 ;; It might be nice to hang these on a class allocated slot, but there's no
-;; instance around at the time we're defining them.
+;; instance around at the time we're defining them, and we don't want to muck
+;; about with the way CLOS does it.
 ;;
 ;; The stupid thing is this: if the defoption is done after the object is
 ;; created, then the object doesn't have the options, so we have to make them,
 ;; when we first try to access them.
 
 (defmacro defoption (class name type &rest args)
-  "Define an option of ‘type’, named ‘name’ for ‘class’, with the initargs ‘args’."
+  "Define an option of ‘type’, named ‘name’ for ‘class’, with the initargs
+‘args’. The ‘type’ should be ‘option’ or a subclass thereof."
   (let* ((sym (symbolify (s+ class "-" name)))
 	 (name-string (string-downcase name)))
     `(progn
@@ -158,4 +155,4 @@ The value is a list of options.")
 
 ;; “I have run out of options patterns.”
 
-;; EOF
+;; End
