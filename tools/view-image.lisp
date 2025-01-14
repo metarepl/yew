@@ -962,7 +962,7 @@ Some useful functions or macros are:
 	      (progn
 		(show-message o message)
 		(setf message nil))
-	      (let ((position (format nil "+~d+~d " x y))
+	      (let ((position (format nil "~@d~@d " x y))
 		    (file-count (if (> (length file-list) 1)
 				    (format nil "(file ~d of ~d) "
 					    file-index (length file-list)) ""))
@@ -973,14 +973,14 @@ Some useful functions or macros are:
 		(multiple-value-bind (start-x end-x start-y end-y) (old-clip o)
 		  (let ((line
 			 (format nil
-				 "~a ~dx~d ~a~a~a~f% ~s <~d-~d ~d-~d> o:~s ~s ~
+				 "~a ~dx~d ~a~a~a~d% ~s <~d-~d ~d-~d> o:~s ~s ~
                                   ~:[b~;~]"
 				 (typecase name
 				   ((or string pathname)
 				    (nos:path-file-name name))
 				   (t name))
 				 width height position file-count frame-count
-				 zoom delay-factor
+				 (round (* zoom 100)) delay-factor
 				 start-x end-x start-y end-y
 				 move-object-mode
 				 disposal
