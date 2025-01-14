@@ -43,7 +43,7 @@ The way to use this is:
      is a list of configuration-variable objects that have been defined.
 
    <x>-config:*config*
-     is a plist of values after configuration in done.
+     is a plist of values after configuration is done.
 
 3. Load or compile, say with ‘asdf:load-system’, or ‘ql:quickload’ as normal.
 
@@ -262,7 +262,8 @@ your software."))
 	(setf *features* (delete (temporary-feature-name var) *features*)))))
 
 (defmacro defconfig (name type documentation &body body)
-  "Define a single configuration variable."
+  "Define a single configuration variable. ‘body’ should evaluate to the value
+of the variable."
   (let ((func (when body
 		`(lambda (var) (declare (ignorable var)) ,@body)))
 	(conf (intern "*CONFIGURATION*" *package*)))
@@ -281,7 +282,10 @@ your software."))
 ;; @@@ Shouldn't there be a way to set the default value, instead of just
 ;; the value function?
 (defmacro defconfiguration (vars)
-  "Define the set of configuration variables."
+  "Define the set of configuration variables. ‘vars’ is a list of definitions
+of the form:
+  (name type docstring &body body)
+where ‘body’ should evaluate to the value which the variable will take."
   (let ((conf (intern "*CONFIGURATION*" *package*)))
     `(progn
        (defparameter ,conf
