@@ -3856,7 +3856,155 @@ This might not always be right."
     (cons (filesystem-info-mount-point info)
 	  (filesystem-info-device-name info))))
 
-;; mount/unmount??
+;; mount/unmount
+;; @@@ so far only for linux
+
+(defcfun mount :int
+  "Attach the ‘source’ to the location ‘target’."
+  (source :string)
+  (target :string)
+  (type :string)
+  (flags :unsigned-long)
+  ;; (data :pointer)
+  (data :string) ;; comma separated list of file system specific options
+  )
+
+(defcfun umount :int
+  "Remove the attachment of the filesystem mounted on ‘target’."
+  (target :string))
+
+#+linux
+(defcfun umount2 :int
+  "Remove the attachment of the filesystem mounted on ‘target’ with ‘flags’."
+  (target :string)
+  (flags :int))
+
+(defun filesystem-types (&key device-only)
+  "Return a list of file system types supported. If ‘device-only’ is true,
+omit virtual filesystems that don't reside on devices."
+  #+linux
+  (cond
+    (device-only
+     (mapcar #'trim (remove-if (_ (search "nodev" _))
+                               (file-lines "/proc/filesystems"))))
+    (t
+     (mapcar (_ (trim (remove-prefix _ "nodev")))
+             (file-lines "/proc/filesystems")))))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *mount-flags* nil "Flags for mount.")
+
+  #+linux
+  (define-to-list *mount-flags*
+    #(#(+MS-RDONLY+       1     "Read only.")
+      #(+MS-NOSUID+       2     "No setting user or group ids.")
+      #(+MS-NODEV+        4     "No access to device files.")
+      #(+MS-NOEXEC+       8     "Don't allow execution.")
+      #(+MS-SYNCHRONOUS+  16    "Writes are synchronous.")
+      #(+MS-REMOUNT+      32    "Change the flags of the filesystem.")
+      #(+MS-MANDLOCK+     64    "Support mandatory locks.")
+      #(+MS-DIRSYNC+      128   "Synchronous directory changes.")
+      #(+MS-NOSYMFOLLOW+  256   "Don't follow symlinks.")
+      #(+MS-NOATIME+      1024  "Don't update access time.")
+      #(+MS-NODIRATIME+   2048  "Don't update access time on directories.")
+      #(+MS-BIND+         4096  "Do a pretend sort of mount.")
+      #(+MS-MOVE+         8192  "Move the mount somewhere else.")
+      #(+MS-REC+          16384 "Do a recursive mount.")
+      #(+MS-SILENT+       32768 "Don't log it.")
+      #(+MS-POSIXACL+     #.(ash 1 16)	"VFS does not apply the umask.")
+      #(+MS-UNBINDABLE+   #.(ash 1 17)	"Change to unbindable.")
+      #(+MS-PRIVATE+      #.(ash 1 18) "Change to private.")
+      #(+MS-SLAVE+        #.(ash 1 19) "Change to slave.")
+      #(+MS-SHARED+       #.(ash 1 20) "Change to shared.")
+      #(+MS-RELATIME+     #.(ash 1 21)	"Update atime relative to mtime/ctime.")
+      #(+MS-KERNMOUNT+    #.(ash 1 22)	"This is a kern_mount call.")
+      #(+MS-I_VERSION+    #.(ash 1 23)	"Update inode I_version field.")
+      #(+MS-STRICTATIME+  #.(ash 1 24)	"Always perform atime updates.")
+      #(+MS-LAZYTIME+     #.(ash 1 25)	"Update the on-disk [acm]times lazily.")
+      #(+MS-ACTIVE+       #.(ash 1 30) "It's already active?")
+      #(+MS-NOUSER+       #.(ash 1 31) "Don't allow normal users."))))
+
+(defparameter *mount-opts*
+  #+linux
+  `((:synchronous-directories    . ,+MS-DIRSYNC+)
+    (:lazy-time                  . ,+MS-LAZYTIME+)
+    (:mandatory-locking          . ,+MS-MANDLOCK+)
+    (:no-access-time             . ,+MS-NOATIME+)
+    (:no-devices                 . ,+MS-NODEV+)
+    (:no-directory-access-time   . ,+MS-NODIRATIME+)
+    (:non-executable             . ,+MS-NOEXEC+)
+    (:no-set-uid                 . ,+MS-NOSUID+)
+    (:read-only                  . ,+MS-RDONLY+)
+    (:recursive                  . ,+MS-REC+)
+    (:relative-access-time       . ,+MS-RELATIME+)
+    (:silent                     . ,+MS-SILENT+)
+    (:strict-access-time         . ,+MS-STRICTATIME+)
+    (:synchronous                . ,+MS-SYNCHRONOUS+)
+    (:no-follow                  . ,+MS-NOSYMFOLLOW+)
+    ;; pseduo flags?
+    (:remount                    . ,+MS-REMOUNT+)
+    (:bind                       . ,+MS-BIND+)
+    ;; propagation?
+    (:shared                     . ,+MS-SHARED+)
+    (:private                    . ,+MS-PRIVATE+)
+    (:slave                      . ,+MS-SLAVE+)
+    (:unbindable                 . ,+MS-UNBINDABLE+)))
+
+(defparameter *mount-options*
+  (loop :for o :in *mount-opts* :collect (car o))
+  "Possible values to use in the ‘options’ argument of ‘mount-filesystem’.")
+
+;; @@@ consider the whole guessing thing:
+#| If ‘type’ is not provided, it is attempted to guess the type by some system
+specific method.  |#
+
+(defun mount-filesystem (source target type &key options type-options)
+  "Attach the file system ‘source’ at the path ‘target’. The interpretation of
+‘source’ is system dependent, but frequently names a device.
+‘type’ should probably be one of the values returned by ‘filesystem-types’.
+‘options’ is a list of system specific values, some of which may be in
+known ‘*mount-options*’.
+‘type-options’ are a list of file system specific options."
+  (let ((flags 0))
+    (loop :with value
+          :for o :in options :do
+          (when (setf value (cdr (assoc o *mount-opts*)))
+            (setf flags (logior flags value))))
+    (syscall (mount source target type flags
+                    (or type-options (cffi:null-pointer))))))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *unmount-flags* nil "Flags for umount.")
+
+  #+linux
+  (define-to-list *unmount-flags*
+    #(#(+MNT-FORCE+        1 "Force unmounting.")
+      #(+MNT-DETACH+       2 "Just detach from the tree.")
+      #(+MNT-EXPIRE+       4 "Mark for expiry.")
+      #(+UMOUNT-NOFOLLOW+  8 "Don't follow symlinks on umount."))))
+
+(defparameter *unmount-opts*
+  #+linux
+  `((:force        . ,+MNT-FORCE+)
+    (:detach       . ,+MNT-DETACH+)
+    (:expire       . ,+MNT-EXPIRE+)
+    (:no-follow    . ,+UMOUNT-NOFOLLOW+)))
+
+(defun unmount-filesystem (path &key options)
+  "Detach a mounted filesystem from ‘path’. ‘path’ is usually the ‘target’ given
+to ‘mount-filesystem’, but can also be some path inside the ‘target’."
+  #+linux
+  (cond
+    (options
+     (let ((flags 0))
+       (loop :with value
+             :for o :in options :do
+                (when (setf value (cdr (assoc o *unmount-opts*)))
+                  (setf flags (logior flags value))))
+       (syscall (umount2 path flags))))
+    (t
+     (syscall (umount path))))
+  #-linux (syscall (umount path)))
 
 ;; quotactl??
 

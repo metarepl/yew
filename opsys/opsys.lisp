@@ -1099,6 +1099,8 @@ by thread-name.")
 (defosfun thread-alive-p (thread)
   "Return true if the ‘thread’ hasn't been destroyed.")
 
+;; What about locks (mutexes and even futexes) ?
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Inter-process communication
 
@@ -1509,16 +1511,7 @@ EVENT-TYPES restricts the events mapped to those types.")
 events considered to those in EVENT-TYPES, if it's not T.")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; thread-like
-
-;; @@@ Just use bordeaux-threads!
-;; locks (mutexes)
-;; create thread
-;; join thread
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; System administration???
-;; is this even a good idea
+;; System administration:
 
 ;; WARNING!: These are low level and should only be the last step in user level
 ;; shutdown commands. They don't do the complicated system specfic things to
@@ -1533,16 +1526,19 @@ events considered to those in EVENT-TYPES, if it's not T.")
 (defosfun system-suspend ()
   "Suspend or hibernate the system, if possible.")
 
-;; swapon
+;; Swapping
+
+(defosfun swap-on (path flags)
+  "Start using ‘path’ for swaping.")
+
+(defosfun swap-off (path)
+  "Stop using using ‘path’ for swapping.")
+
 ;; mincore
 ;; acct
 ;; adjtime
 
 ;; Filesystems:
-;; mount/unmount
-;; quotactl
-
-;; System independant interface?
 
 (defosfun mounted-filesystems ()
   "Return a list of filesystem info.")
@@ -1565,19 +1561,26 @@ file or the file system it resides in if possible."
      (with-os-file (fd (os-namestring file))
        (%system-finish-output fd)))))
 
+(defosfun filesystem-types (&key device-only)
+  "Return a list of file system types supported. If ‘device-only’ is true,
+omit virtual filesystems that don't reside on devices.")
+
 (defosvar *mount-options*
   "Possible values to use in the ‘options’ argument of ‘mount-filesystem’.")
 
-(defosfun mount-filesystem (source target &key type options)
+(defosfun mount-filesystem (source target type &key options type-options)
   "Attach the file system ‘source’ at the path ‘target’. The interpretation of
-‘source’ is system dependent, but frequently names a device. If ‘type’ is not
-provided, it is attempted to guess the type by some system specific method.
-‘options’ is a list of system specific and file system specific values, some
-of which may be in known ‘*mount-options*’.")
+‘source’ is system dependent, but frequently names a device.
+‘type’ should probably be one of the values returned by ‘filesystem-types’.
+‘options’ is a list of system specific values, some of which may be in
+known ‘*mount-options*’.
+‘type-options’ are a list of file system options specific to the ‘type’.")
 
 (defosfun unmount-filesystem (path)
   "Detach a mounted filesystem from ‘path’. ‘path’ is usually the ‘target’ given
 to ‘mount-filesystem’, but can also be some path inside the ‘target’.")
+
+;; quotactl?
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Terminals

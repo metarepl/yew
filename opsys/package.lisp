@@ -202,6 +202,10 @@
    #:mounted-filesystems
    #:get-filesystem-info
    #:mount-point-of-file
+   #:filesystem-types
+   #:*mount-options*
+   #:mount-filesystem
+   #:unmount-filesystem
 
    ;; terminals
    #:file-handle-terminal-p

@@ -543,6 +543,12 @@
    #:mounted-filesystems
    #:get-filesystem-info
    #:mount-point-of-file
+   #:mount
+   #:umount #+linux #:umount2
+   #:filesystem-types
+   #:*mount-options*
+   #:mount-filesystem
+   #:unmount-filesystem
 
    ;; unix-stream
    #:unix-stream
