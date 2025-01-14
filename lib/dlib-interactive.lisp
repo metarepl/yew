@@ -1007,16 +1007,25 @@ Tags are:~%~a" *file-tag-doc*))
 #+linux
 (defun describe-language-carefully ()
   (loop
-    :with p
+    :with pointer :and last-pointer
     :for i in uos:*nl-items*
     :do
     ;; Constants marked with a - seem to return bad values?
     ;; Or maybe they're just not strings? 
     (when (char/= (char (string i) 0) #\-)
-      (setf p (uos::nl-langinfo-raw (symbol-value i)))
+      (setf pointer (uos::nl-langinfo-raw (symbol-value i)))
       (format t "~a~40t" i) (finish-output)
-      (if (not (cffi:null-pointer-p p))
-	  (format t "~a~%" (cffi:foreign-string-to-lisp p))
-	  (format t "<--NULL-->~%")))))
+      (format t "~s " pointer)
+      (cond
+        ((cffi:null-pointer-p pointer)
+         (format t "<--NULL-->~%"))
+        ((and (not (null last-pointer)) (cffi:pointer-eq pointer last-pointer))
+         (format t "<--WRONG--> ~s ~s~%" pointer last-pointer))
+        (t
+         (format t "~s" (cffi:mem-ref pointer :char))
+         (finish-output)
+	 (format t "~a~%" (cffi:foreign-string-to-lisp pointer))))
+      (setf last-pointer pointer))))
+
 
 ;; End
