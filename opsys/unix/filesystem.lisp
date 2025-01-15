@@ -3857,27 +3857,43 @@ This might not always be right."
 	  (filesystem-info-device-name info))))
 
 ;; mount/unmount
-;; @@@ so far only for linux
-
-(defcfun mount :int
-  "Attach the ‘source’ to the location ‘target’."
-  (source :string)
-  (target :string)
-  (type :string)
-  (flags :unsigned-long)
-  ;; (data :pointer)
-  (data :string) ;; comma separated list of file system specific options
-  )
-
-(defcfun umount :int
-  "Remove the attachment of the filesystem mounted on ‘target’."
-  (target :string))
 
 #+linux
-(defcfun umount2 :int
-  "Remove the attachment of the filesystem mounted on ‘target’ with ‘flags’."
-  (target :string)
-  (flags :int))
+(progn
+  (defcfun mount :int
+    "Attach the ‘source’ to the location ‘target’."
+    (source :string)
+    (target :string)
+    (type :string)
+    (flags :unsigned-long)
+    ;; (data :pointer)
+    (data :string) ;; comma separated list of file system specific options
+    )
+
+  (defcfun umount :int
+    "Remove the attachment of the filesystem mounted on ‘target’."
+    (target :string))
+
+  (defcfun umount2 :int
+    "Remove the attachment of the filesystem mounted on ‘target’ with ‘flags’."
+    (target :string)
+    (flags :int)))
+
+#+darwin
+(progn
+  (defcfun mount :int
+    "Attach the object of ‘type’ in ‘data’ to the location ‘dir’. ‘flags’
+alter the default semantics."
+    (type :string)
+    (dir :string)
+    (flags :unsigned-long)
+    (data :string))
+
+  (defcfun unmount :int
+    "Remove the attachment of the filesystem mounted on ‘dir’. ‘flags’ alter
+the default semantics."
+    (dir :string)
+    (flags :int)))
 
 (defun filesystem-types (&key device-only)
   "Return a list of file system types supported. If ‘device-only’ is true,
@@ -3922,8 +3938,40 @@ omit virtual filesystems that don't reside on devices."
       #(+MS-STRICTATIME+  #.(ash 1 24)	"Always perform atime updates.")
       #(+MS-LAZYTIME+     #.(ash 1 25)	"Update the on-disk [acm]times lazily.")
       #(+MS-ACTIVE+       #.(ash 1 30) "It's already active?")
-      #(+MS-NOUSER+       #.(ash 1 31) "Don't allow normal users."))))
+      #(+MS-NOUSER+       #.(ash 1 31) "Don't allow normal users.")))
 
+  #+darwin
+  (define-to-list *mount-flags*
+    #(#(+MNT-RDONLY+       1     "Read only.")
+      #(+MNT-SYNCHRONOUS+  2     "I/O is done synchronously.")
+      #(+MNT-NOEXEC+       4     "Don't allow execution.")
+      #(+MNT-NOSUID+       8     "No setting user or group ids.")
+      #(+MNT-NODEV+        16    "No access to device files.")
+      #(+MNT-UNION+        32    "Overlay files.")
+      #(+MNT-ASYNC+        64    "Asynchronous I/O")
+      #(+MNT-CPROTECT+     128   "Content protection")
+      ;; internal?
+      #(+MNT-EXPORTED+          #x00000100 "NFS exported.")
+      #(+MNT-REMOVABLE+         #x00000200 "Can be removed by the user.")
+      #(+MNT-QUARANTINE+        #x00000400 "Labeled as quarantined")
+      #(+MNT-DONTBROWSE+        #x00100000 "Not appropriate path to user data")
+      #(+MNT-IGNORE-OWNERSHIP+  #x00200000 "Ignore ownership on objects")
+      #(+MNT-AUTOMOUNTED+       #x00400000 "Filesystem mounted by automounter")
+      #(+MNT-JOURNALED+         #x00800000 "Filesystem is journaled")
+      #(+MNT-NOUSERXATTR+       #x01000000 "Don't allow user extended attributes")
+      #(+MNT-DEFWRITE+          #x02000000 "Filesystem should defer writes")
+      #(+MNT-MULTILABEL+        #x04000000 "MAC support for individual labels")
+      #(+MNT-NOFOLLOW+          #x08000000 "Don't follow symlink when resolving mount point")
+      #(+MNT-NOATIME+           #x10000000 "Disable update of file access time")
+      #(+MNT-SNAPSHOT+          #x40000000 "The mount is a snapshot")
+      #(+MNT-STRICTATIME+       #x80000000 "Enable strict update of file access time")
+      ;; not real flags?
+      #(+MNT-UPDATE+            #x00010000 "Update flags on a mounted filesystem.")
+      #(+MNT-NOBLOCK+           #x00020000 "Don't block unmount if not responding.")
+      #(+MNT-RELOAD+            #x00040000 "Update VFS data structures.")
+      )))
+
+;; Try to make the flags be the same for different systems.
 (defparameter *mount-opts*
   #+linux
   `((:synchronous-directories    . ,+MS-DIRSYNC+)
@@ -3948,7 +3996,36 @@ omit virtual filesystems that don't reside on devices."
     (:shared                     . ,+MS-SHARED+)
     (:private                    . ,+MS-PRIVATE+)
     (:slave                      . ,+MS-SLAVE+)
-    (:unbindable                 . ,+MS-UNBINDABLE+)))
+    (:unbindable                 . ,+MS-UNBINDABLE+))
+  #+darwin
+  `((:read-only                  . ,+MNT-RDONLY+)
+    (:non-executable             . ,+MNT-NOEXEC+)
+    (:no-set-uid                 . ,+MNT-NOSUID+)
+    (:no-devices                 . ,+MNT-NODEV+)
+    (:union                      . ,+MNT-UNION+)
+    (:synchronous                . ,+MNT-SYNCHRONOUS+)
+    (:protect                    . ,+MNT-CPROTECT+)
+    ;; pseduo flags?
+    (:remount                    . ,+MNT-UPDATE+)
+    (:reload                     . ,+MNT-RELOAD+)
+    (:no-block                   . ,+MNT-NOBLOCK+)
+    ;; internal?
+    (:exported                   . ,+MNT-EXPORTED+)
+    (:removable                  . ,+MNT-REMOVABLE+)
+    (:quarantined                . ,+MNT-QUARANTINE+)
+    (:no-browse                  . ,+MNT-DONTBROWSE+)
+    (:no-owners                  . ,+MNT-IGNORE-OWNERSHIP+)
+    (:automounted                . ,+MNT-AUTOMOUNTED+)
+    (:journaled                  . ,+MNT-JOURNALED+)
+    (:no-user-xattr              . ,+MNT-NOUSERXATTR+)
+    (:defer-write                . ,+MNT-DEFWRITE+)
+    (:multilabel                 . ,+MNT-MULTILABEL+)
+    (:no-follow                  . ,+MNT-NOFOLLOW+)
+    (:no-access-time             . ,+MNT-NOATIME+)
+    (:snapshot                   . ,+MNT-SNAPSHOT+)
+    (:strict-access-time         . ,+MNT-STRICTATIME+))
+  #-(or linux darwin) nil
+  )
 
 (defparameter *mount-options*
   (loop :for o :in *mount-opts* :collect (car o))
@@ -3968,10 +4045,16 @@ known ‘*mount-options*’.
   (let ((flags 0))
     (loop :with value
           :for o :in options :do
-          (when (setf value (cdr (assoc o *mount-opts*)))
-            (setf flags (logior flags value))))
+          (if (setf value (cdr (assoc o *mount-opts*)))
+              (setf flags (logior flags value))
+	      (warn "Unknown mount flag ~s" o)))
+    #+linux
     (syscall (mount source target type flags
-                    (or type-options (cffi:null-pointer))))))
+		    (or type-options (cffi:null-pointer))))
+    #+darwin
+    (syscall (mount type target flags source))
+    #-(or linux darwin)
+    (error "mount-filesystem not implemented yet for ~a" *os*)))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defparameter *unmount-flags* nil "Flags for umount.")
@@ -3981,14 +4064,20 @@ known ‘*mount-options*’.
     #(#(+MNT-FORCE+        1 "Force unmounting.")
       #(+MNT-DETACH+       2 "Just detach from the tree.")
       #(+MNT-EXPIRE+       4 "Mark for expiry.")
-      #(+UMOUNT-NOFOLLOW+  8 "Don't follow symlinks on umount."))))
+      #(+UMOUNT-NOFOLLOW+  8 "Don't follow symlinks on umount.")))
+  #+darwin
+  (define-to-list *unmount-flags*
+    #(#(+MNT-FORCE+        #x00080000 "Force unmounting."))))
 
 (defparameter *unmount-opts*
   #+linux
   `((:force        . ,+MNT-FORCE+)
     (:detach       . ,+MNT-DETACH+)
     (:expire       . ,+MNT-EXPIRE+)
-    (:no-follow    . ,+UMOUNT-NOFOLLOW+)))
+    (:no-follow    . ,+UMOUNT-NOFOLLOW+))
+  #+darwin
+  `((:force        . ,+MNT-FORCE+))
+  #-(or linux darwin) nil)
 
 (defun unmount-filesystem (path &key options)
   "Detach a mounted filesystem from ‘path’. ‘path’ is usually the ‘target’ given
@@ -3999,12 +4088,22 @@ to ‘mount-filesystem’, but can also be some path inside the ‘target’."
      (let ((flags 0))
        (loop :with value
              :for o :in options :do
-                (when (setf value (cdr (assoc o *unmount-opts*)))
-                  (setf flags (logior flags value))))
+                (if (setf value (cdr (assoc o *unmount-opts*)))
+                    (setf flags (logior flags value))
+		    (warn "Unknown mount flag ~s" o)))
        (syscall (umount2 path flags))))
     (t
      (syscall (umount path))))
-  #-linux (syscall (umount path)))
+  #+darwin
+  (let ((flags 0))
+    (loop :with value
+          :for o :in options :do
+             (if (setf value (cdr (assoc o *unmount-opts*)))
+                 (setf flags (logior flags value))
+		 (warn "Unknown mount flag ~s" o)))
+    (syscall (unmount path flags)))
+  #-(or linux darwin)
+  (error "mount-filesystem not implemented yet for ~a" *os*))
 
 ;; quotactl??
 
