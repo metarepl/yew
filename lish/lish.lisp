@@ -1348,16 +1348,25 @@ suspend itself."
 		  :re-edit (when pre-str
 			     (setf pre-str nil)
 			     t)
-		  :prompt (when (lish-prompt sh) (safety-prompt sh))
+                  ;; If redraw-rate is set, turn a fixed prompt into a function
+                  ;; so it will update.
+		  :prompt
+                  (when (and (lish-prompt sh) (not (lish-redraw-rate sh)))
+                    (safety-prompt sh))
 		  :output-prompt-func
-                  (when (lish-prompt-function sh)
+                  (when (or (lish-prompt-function sh)
+                            (and (lish-prompt sh) (lish-redraw-rate sh)))
                     (lambda (e p)
                       (declare (ignore e p))
                       (princ (safety-prompt sh))))
 		  :right-prompt
                   (typecase (lish-right-prompt sh)
                     ((or string cons)
-                     (safety-prompt sh :right))
+                     (if (lish-redraw-rate sh)
+                         (lambda (e p)
+                           (declare (ignore e p))
+                           (princ (safety-prompt sh :right)))
+                         (safety-prompt sh :right)))
                     ((or function symbol)
                      (lambda (e p)
                        (declare (ignore e p))
