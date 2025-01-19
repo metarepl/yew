@@ -171,11 +171,13 @@ support. And finally:
 
 (declaim (optimize (debug 2)))
 
+(declaim (type list *simple-colors*))
 (defparameter *simple-colors*
   '(:black :red :green :yellow :blue :magenta :cyan :white)
   "Simple color names.")
 
 ;; In case you don't want to load color-names, but need to use lookup-color.
+(declaim (type list *simple-color-values*))
 (defparameter *simple-color-values*
   '((:black   . #(:rgb 0 0 0))
     (:red     . #(:rgb 1 0 0))
@@ -196,6 +198,7 @@ support. And finally:
 
 (defvar *default-color-model* :rgb)
 
+(declaim (type list *color-models*))
 (defvar *color-models* nil
   "A list of known color models.")
 
@@ -204,22 +207,27 @@ support. And finally:
 
 (defun color-model-name (color)
   "Return the color model name of a color."
-  (assert (vector color))
-  (if (symbolp (aref color 0))
-      (aref color 0)
-      *default-color-model*))
+  (let ((name
+          (typecase color
+            (vector (aref color 0))
+            (list (car color)))))
+    (if (symbolp name)
+        name
+        *default-color-model*)))
 
 (defun structured-color-p (x)
   "True if ‘x’ maybe could be a structured color."
-  (and (not (null x))
-       (or (consp x) (arrayp x))
-       (or (find (elt x 0) *color-models*)
-	   (every #'numberp x))))
+  (typecase x
+    (null nil)
+    (cons (find (car x) *color-models*))
+    (array (find (aref x 0) *color-models*))
+    (t nil)))
 
 (defun copy-color (color)
   "Return a copy of ‘color’."
   (typecase color
-    (sequence (copy-seq color))
+    (list (copy-list color))
+    (array (copy-seq color))
     (t color)))
 
 (defun known-color-name-p (x)
@@ -292,6 +300,8 @@ the ‘value’."))
 
 (defun component-to-bits (component n-bits)
   "Convert a [0-1] value to a [0-<n-bits>] value."
+  (declare (type real component)
+           (type fixnum n-bits))
   ;;(round (* component #xff)))
   (let ((all (1- (ash 1 n-bits))))
     (logand all (truncate (* component all)))))
@@ -762,9 +772,9 @@ the ‘value’."))
   "Return a string in XParseColor format for a color with the given RED, BLUE,
 and GREEN, components. Default to 8 bit color."
   (let* ((c (convert-color-to color :rgb))
-	 (r  (color-component c :red))
-	 (g  (color-component c :green))
-	 (b  (color-component c :blue))
+	 (r (color-component c :red))
+	 (g (color-component c :green))
+	 (b (color-component c :blue))
 	 (l (list r g b)))
     (cond
       ((and (not integer-p) (every #'floatp l))
@@ -834,11 +844,14 @@ and GREEN, components. Default to 8 bit color."
 handle device independant color spaces yet, e.g. CIELab."
   (flet ((device-to-intensity (c n)
 	   "Convert a scaled device color of N hex digits to a 0 - 1 intensity."
+           (declare (type fixnum c n))
 	   (/ c (1- (expt 16 n)))))
     (cond
       ((begins-with "rgb:" string)
        (multiple-value-bind (begin end starts ends)
 	   (ppcre:scan *rgb-scanner* string)
+         (declare (type integer begin end)
+                  (type array starts ends))
 	 (when (and (not (zerop begin)) (/= (length string) end))
 	   (error "Junk in an rgb color string: ~s." string))
 	 (when (or (/= (length starts) 3) (/= (length ends) 3))
@@ -848,13 +861,15 @@ handle device independant color spaces yet, e.g. CIELab."
 	  (loop :for i :from 0 :to 2
 	     :collect (device-to-intensity
 		       (parse-integer string
-				     :start (elt starts i)
-				     :end (elt ends i)
+				     :start (aref starts i)
+				     :end (aref ends i)
 				     :radix 16)
-		       (- (elt ends i) (elt starts i)))))))
+		       (- (aref ends i) (aref starts i)))))))
       ((begins-with "rgbi:" string)
        (multiple-value-bind (begin end starts ends)
 	   (ppcre:scan *rgbi-scanner* string)
+         (declare (type integer begin end)
+                  (type array starts ends))
 	 (when (and (not (zerop begin)) (/= (length string) end))
 	   (error "Junk in an rgbi color string: ~s." string))
 	 (when (or (/= (length starts) 6) (/= (length ends) 6))
@@ -862,12 +877,14 @@ handle device independant color spaces yet, e.g. CIELab."
 	 (apply #'vector :rgb
 		(loop :for i :from 0 :to 2
 		   :collect (safe-read-from-string string nil nil
-						   :start (elt starts (* i 2))
-						   :end (elt ends (* i 2)))))))
+						   :start (aref starts (* i 2))
+						   :end (aref ends (* i 2)))))))
       ((begins-with "#" string)
        (when (not (position (1- (length string)) #(3 6 9 12)))
 	 (error "Inappropriate length of # color string: ~s." string))
-       (let (begin end starts ends)
+       (let ((begin 0) (end 0) (starts #()) (ends #()))
+         (declare (type integer begin end)
+                  (type array starts ends))
 	 (loop :for exp :in *hex-scanners*
 	    :until (multiple-value-setq (begin end starts ends)
 		     (ppcre:scan exp string)))
@@ -880,10 +897,10 @@ handle device independant color spaces yet, e.g. CIELab."
 		   :collect
 		   (device-to-intensity
 		    (parse-integer string
-				   :start (elt starts i)
-				   :end (elt ends i)
+				   :start (aref starts i)
+				   :end (aref ends i)
 				   :radix 16)
-		    (- (elt ends i) (elt starts i)))))))
+		    (- (aref ends i) (aref starts i)))))))
       (t
        (error "Can't parse the color string ~s." string)))))
 
