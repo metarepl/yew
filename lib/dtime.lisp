@@ -59,6 +59,7 @@ defaults to the current time."
                   (get-universal-time)))
            now-ss now-mm now-hh now-dd now-mo now-yy
            default-dd default-mo)
+       (declare (ignorable now-hh now-mm now-ss)) ;; @@@
        (when now
          (multiple-value-setq (now-ss now-mm now-hh now-dd now-mo now-yy)
            (decode-universal-time now)))
