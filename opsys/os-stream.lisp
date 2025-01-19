@@ -670,10 +670,13 @@ use of throw), the file is automatically closed."
 ;;   (declare (ignore stream))
 ;;   'character))
 
+(defmethod stream-element-type ((stream os-stream))
+  (opsys-base::os-stream-element-type stream))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 #+has-package-locks
 (eval-when (:load-toplevel :execute)
   (d-lock-package :opsys))
 
-;; EOF
+;; End
