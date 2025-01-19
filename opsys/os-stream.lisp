@@ -176,18 +176,20 @@ use of throw), the file is automatically closed."
   ;; ‘finish-output’.  The default method does nothing.
   (with-accessors ((output-position os-stream-output-position)
 		   (output-fill os-stream-output-fill)) stream
-      (prog1 (flush-buffer stream)
-	(setf output-position 0
-	      output-fill 0))))
+    (flush-buffer stream)
+    (setf output-position 0
+          output-fill 0)
+    nil))
 
 (defmethod stream-force-output ((stream os-output-stream))
   ;; Attempts to force any buffered output to be sent.  Implements
   ;; ‘force-output’.  The default method does nothing.
   (with-accessors ((output-position os-stream-output-position)
 		   (output-fill os-stream-output-fill)) stream
-      (prog1 (flush-buffer stream :force t)
-	(setf output-position 0
-	      output-fill 0))))
+    (flush-buffer stream :force t)
+    (setf output-position 0
+	  output-fill 0)
+    nil))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; "binary" streams
