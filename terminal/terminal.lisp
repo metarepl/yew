@@ -324,7 +324,7 @@ subclasses.")
 (defun terminal-types ()
   "Return the list of registered terminal type keywords."
   (loop
-     :for i = 0 :then (1+ i)
+     :for i fixnum = 0 :then (1+ i)
      :for tt :in *terminal-types*
      :when (evenp i) :collect tt))
 
@@ -371,10 +371,12 @@ subclasses.")
    (window-rows
     :accessor terminal-window-rows
     :initarg :window-rows
+    :type fixnum
     :documentation "Number of rows of characters in the window.")
    (window-columns
     :accessor terminal-window-columns
     :initarg :window-columns
+    :type fixnum
     :documentation "Number of columns of characters in the window."))
   (:documentation
    "Terminal as purely a Lisp output stream. This can't do input or things that
