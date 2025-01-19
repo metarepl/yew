@@ -320,10 +320,10 @@ only happens the second time we get a zero read. Throw errors if we get 'em."
   "Flush the input buffer. Throw errors if we get 'em."
   (with-accessors ((handle os-stream-handle)
 		   (output-buffer os-stream-output-buffer)
-		   (ouput-position os-stream-ouput-position))
+		   (output-position os-stream-output-position))
       stream
     (let ((status 0)
-	  (remaining *output-buffer-size*)
+	  (remaining output-position)
 	  problem #| result @@@ |#)
       ;; This loop is a little wacky because I don't want to throw errors
       ;; inside the with-pointer-to-vector-data, which could turn off GC.
