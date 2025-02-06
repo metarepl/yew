@@ -688,13 +688,8 @@ CALL-PARENLESS."
 	  (bg (context-background context)))
       (labels ((runky (thing args)
 		 (cond
-		   ((typep thing 'autoloaded-command)
-		    (let ((*context* context))
-		      ;; The args can't be converted yet.
-		      (maybe-do-in-background (bg (command-name thing) args)
-		        (invoke-command thing args))))
 		   (command-p
-		    (let ((lisp-args (posix-to-lisp-args thing args))
+		    (let ((lisp-args (convert-arguments thing args))
 			  (*context* context))
 		      (maybe-do-in-background (bg (command-name thing) args)
 		        (invoke-command thing lisp-args))))
@@ -917,8 +912,7 @@ probably fail, but perhaps in similar way to other shells."
 	      (setf path (get-command-path cmd))
 	      (source-command-p path)
 	      (setf command (make-source-command path)))
-	 (call-thing command (subseq (shell-expr-words expanded-expr) 1)
-	  	     context))
+	 (call-thing command (shell-expr-words expanded-expr) context))
 	((stringp cmd)
 	 ;; If we can find a command in the path, try it first.
 	 (cond

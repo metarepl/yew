@@ -49,6 +49,11 @@
 (defgeneric invoke-command (command args)
   (:documentation "Invoke the command."))
 
+(defgeneric convert-arguments (command args)
+  (:documentation
+   "Convert ‘args’ from a list of shell-words to what invoke-command needs.")
+  (:method ((command base-command) args) args))
+
 (defclass command (base-command)
   ((function
     :accessor command-function    :initarg :function
@@ -99,6 +104,9 @@
     ;; 				(command-name o)
     ;; 				(format stream "<unnamed>"))))))
     (format stream "~a" (posix-synopsis o))))
+
+(defmethod convert-arguments ((command command) args)
+  (posix-to-lisp-args command args))
 
 ;; Command class hierarchy:
 ;;
@@ -571,6 +579,9 @@ NIL on failure. The Lisp path is most likely the ASDF path."
  │ Sourced commands
  ╰|#
 
+(defvar *command-args* nil
+  "Command arguments when invoking sourced-commands.")
+
 (defclass sourced-command (file-based-command)
   ()
   (:documentation "A command sourced from somewhere when invoked."))
@@ -594,9 +605,12 @@ NIL on failure. The Lisp path is most likely the ASDF path."
     ;; 	  docstring)
     (set-command command-name command)))
 
+(defmethod convert-arguments ((command sourced-command) args)
+  (shell-words-to-list args))
+
 (defmethod invoke-command ((command sourced-command) args)
-  (declare (ignore args)) ;; @@@
-  (load-file (command-load-from command)))
+  (let ((*command-args* args))
+    (load-file (command-load-from command))))
 
 ;; (defun load-external-command (command)
 ;;   "Try to load an external command definition."

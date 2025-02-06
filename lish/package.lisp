@@ -153,6 +153,7 @@ without any particular knowledge of it's Lisp programming features.")
    #:command-to-lisp-args
    #:posix-to-lisp-args
    #:expr-from-args
+   #:*command-args*
    #:enable-sharp-dollar-reader
    #:disable-sharp-dollar-reader
    #:file-enable-sharp-dollar-reader
