@@ -95,13 +95,18 @@ defaults to the current time."
   "The number of nanoseconds in a second.")
 
 (defun make-dtime-as (value unit)
-  (let ((divvy (dtime-divisor unit)))
-    (when (not divvy)
-      (error "Unknown unit ~s~%" unit))
-    (multiple-value-bind (s leftover) (truncate value divvy)
-      (make-dtime :seconds s
-		  :nanoseconds
-		  (truncate (* leftover (/ +ns-per-sec+ divvy)))))))
+  (let ((divvy (dtime-divisor unit))
+        factor)
+    (cond
+      (divvy
+       (multiple-value-bind (s leftover) (truncate value divvy)
+         (make-dtime :seconds s
+		     :nanoseconds
+		     (truncate (* leftover (/ +ns-per-sec+ divvy))))))
+      ((setf factor (dtime-factor unit))
+       (make-dtime :seconds (* value factor)))
+      (t
+       (error "Unknown unit ~s~%" unit)))))
 
 (defun dtime-to (dtime unit)
   (let ((multy (dtime-divisor unit)))
