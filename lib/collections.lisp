@@ -2326,11 +2326,11 @@ is true.")
 		       &key from-end key (start nil start-p) (end nil end-p)
 			 count)
   (declare (ignorable start start-p end end-p))
-  (call-with-start-and-end remove-if (predicate
-				      (container-data collection)
-				      :from-end from-end
-				      :count count
-				      :key key)))
+  (call-with-start-and-end oremove-if (predicate
+				       (container-data collection)
+				       :from-end from-end
+				       :count count
+				       :key key)))
 
 (defgeneric osplit (separator ordered-collection
 		    &key omit-empty start end test key #| count |# bag)
