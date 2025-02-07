@@ -12,6 +12,7 @@
 
 (defmethod-quiet close (stream &key abort)
   (with-slots ((fd handle)) stream
+    (flush-buffer stream)
     (let ((result (posix-close fd)))
       (cond
 	((= result -1)
