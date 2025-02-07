@@ -16,8 +16,6 @@
 
 #+lish
 (lish:defcommand file
-  ;; BUG: we should be able to specify :optional nil and not get FILES twice
-  ;; in the arg list.
   ((full boolean :short-arg #\f
     :help "True to show more information about the file.")
    (brief boolean :short-arg #\b :help "Don't output file names.")
@@ -26,6 +24,8 @@
    (collect boolean :short-arg #\c
     :help "True to set *output* to a sequence of content-type structures.")
    (table boolean :short-arg #\T :help "*output* to a table.")
+   ;; BUG: we should be able to specify :optional nil and not get FILES twice
+   ;; in the arg list.
    (files pathname #|:optional nil XXX |# :repeating t
     :help "Files to identify.")
    (signal-errors boolean :short-arg #\E
