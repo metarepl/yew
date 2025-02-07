@@ -358,11 +358,11 @@ found."
   (declare (ignorable start start-p end end-p))
   (copy-table collection
               :data
-              (call-with-start-and-end remove-if (predicate
-				                  (container-data collection)
-				                  :from-end from-end
-				                  :count count
-				                  :key key))))
+              (call-with-start-and-end oremove-if (predicate
+				                   (container-data collection)
+				                   :from-end from-end
+				                   :count count
+				                   :key key))))
 
 (defgeneric replace-cells (function table)
   (:documentation "Replace every cell in TABLE by the result of calling FUNCTION
