@@ -297,6 +297,8 @@ actually exists.")
 system handle, return an arbitrary one, or the one specified by `DIRECTION`,
 which can be `:INPUT` or `:OUTPUT`. If there isn't one, return NIL."
   #+sbcl (declare (ignore direction))
+  (when (typep stream 'os-stream)
+    (return-from stream-system-handle (os-stream-handle stream)))
   #+sbcl
   (cond
     ((and (typep stream 'synonym-stream)
