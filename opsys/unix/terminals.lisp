@@ -235,15 +235,57 @@
 #(+TCIOFF+    3      2     2     3       3       3)
 #(+TCION+     4      3     3     4       4       4))))
 
-(defcfun cfgetispeed speed-t (tio :pointer))
-(defcfun cfgetospeed speed-t (tio :pointer))
-(defcfun cfsetispeed :int (tio :pointer) (speed speed-t))
-(defcfun cfsetospeed :int (tio :pointer) (speed speed-t))
-(defcfun tcgetattr :int (fd :int) (tio :pointer))
-(defcfun tcsetattr :int (fd :int) (action :int) (tio :pointer))
-(defcfun tcdrain :int (fd :int))
-(defcfun tcflow :int (fd :int) (action :int))
-(defcfun tcflush :int (fd :int) (action :int))
+(defcfun cfgetispeed speed-t
+  "Return the input baud rate from the pointer to a termios struct ‘tio’."
+  (tio :pointer))
+(defcfun cfgetospeed speed-t
+  "Return the output baud rate from the pointer to a termios struct ‘tio’."
+  (tio :pointer))
+(defcfun cfsetispeed :int
+  "Set the input baud rate in the pointer to a termios struct ‘tio’ to ‘speed’.
+‘speed’ should be one of the baud rate constants. Returns 0 on success, -1 on
+failure and sets errno."
+  (tio :pointer) (speed speed-t))
+(defcfun cfsetospeed :int
+  "Set the output baud rate in the pointer to a termios struct ‘tio’ to ‘speed’.
+‘speed’ should be one of the baud rate constants. Returns 0 on success, -1 on
+failure and sets errno."
+  (tio :pointer) (speed speed-t))
+(defcfun tcgetattr :int
+  "Get the terminal parameters for the integer file descriptor ‘fd’ and store
+it in the termios struct pointed to by ‘tio’. Returns 0 on success, -1 on
+failure and sets errno."
+  (fd :int) (tio :pointer))
+(defcfun tcsetattr :int
+  "Set the terminal parameters for the integer file descriptor ‘fd’ from the
+termios struct pointed to by ‘tio’. The integer ‘action’ can be one of:
+  +TCSANOW+    make change immediately
+  +TCSADRAIN+  drain output, then change
+  +TCSAFLUSH+  drain output, flush input
+ Returns 0 on success, -1 on failure and sets errno."
+  (fd :int) (action :int) (tio :pointer))
+(defcfun tcdrain :int
+  "Set the terminal parameters for the integer file descriptor ‘fd’ from the
+termios struct pointed to by ‘tio’. Returns 0 on success, -1 on failure and sets
+errno."
+  (fd :int))
+(defcfun tcflow :int
+  "Suspend or start data transmission on the terminal ‘fd’. ‘action’ is one of:
+ +TCOOFF+   suspends output.
+ +TCOON+    restarts suspended output.
+ +TCIOFF+   transmits a STOP character, which should stop the terminal device
+            from transmitting data to the system.
+ +TCION+    Transmits a START character, which should start the terminal device
+            transmitting data to the system.
+Returns 0 on success, -1 on failure and sets errno."
+  (fd :int) (action :int))
+(defcfun tcflush :int
+  "
+  +TCIFLUSH+  flush data recieve but not read.
+  +TCOFLUSH+  flush data written but not transmitted.
+  +TCIOFLUSH+ flush both.
+Returns 0 on success, -1 on failure and sets errno."
+ (fd :int) (action :int))
 (defcfun tcsendbreak :int (fd :int) (len :int))
 
 #-sunos (defcfun cfmakeraw :void (tio :pointer))
