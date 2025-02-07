@@ -1619,8 +1619,8 @@ caller should handle these possibilites. Returns the byte read or NIL if it
 the timeout is hit.")
 
 (defosfun read-until (tty stop-char &key timeout)
-  "Read until STOP-CHAR is read. Return a string of the results.
-TTY is a file descriptor.")
+  "Read until ‘stop-char’ is read. Return a string of the results.
+‘tty’ is a file descriptor.")
 
 (defosfun write-terminal-char (terminal-handle char)
   "Write CHAR to the terminal designated by TERMINAL-HANDLE.")
