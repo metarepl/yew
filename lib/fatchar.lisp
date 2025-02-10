@@ -308,6 +308,9 @@ be copied to the initial elements of the string."
 	 collections)
   mutable-collection)
 
+(defmethod ocopy ((collection fat-string))
+  (copy-fat-string collection))
+
 (defmacro call-with-start-and-end (func args)
   "Call func with args and START and END keywords, assume that an environemnt
 that has START and START-P and END and END-P."
