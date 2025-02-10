@@ -210,21 +210,32 @@ If COLLECTIONS are SEQUENCEs, the elements are applied in the sequence order."
 (defmethod osubseq ((cs compound-string) start &optional end)
   (let* ((len (olength cs))
 	 (sub-len (- (or end len) start)))
-    (make-instance
-     'compound-string
-     :pieces
-     (loop
-	:with offset = 0
-	:and i = start
-	:and result
-	:for piece :in (compound-string-pieces cs)
-	:do
-	(when (< i (+ offset (olength piece)))
-	  (if (<= (olength piece) sub-len)
-	      (return (list (osubseq piece start (+ start sub-len))))
-	      (push (osubseq piece (- i offset)) result)))
-	(incf offset (olength piece))
-	:finally (return (nreverse result))))))
+    (cond
+      ((and (zerop start) (or (null end) (= end len)))
+       (ocopy cs))
+      (t
+       (make-instance
+        'compound-string
+        :pieces
+        (let* ((obj (first (compound-string-pieces cs)))
+               (new (make-collection
+                     (or (and (stringp obj) 'string) (type-of obj))
+                     :size sub-len))
+               (i 0))
+          (list (map-into new (lambda () (ochar cs (prog1 i (incf i)))))))
+        ;; (loop
+	;;   :with offset = 0
+	;;   :and i = start
+	;;   :and result
+	;;   :for piece :in (compound-string-pieces cs)
+	;;   :do
+	;;      (when (< i (+ offset (olength piece)))
+	;;        (if (<= (olength piece) sub-len)
+	;;            (return (list (osubseq piece start (+ start sub-len))))
+	;;            (push (osubseq piece (- i offset)) result)))
+	;;      (incf offset (olength piece))
+	;;   :finally (return (nreverse result)))
+        )))))
 
 #|
 (defmethod ocount (item (collection compound-string) &key from-end start end key test test-not)
@@ -424,11 +435,21 @@ type as the one given.
   "Return a copy of SEQUECE but with sub-sequences of TARGET replaced
 REPLACEMENT."
   )
+|#
 
 (defmethod oaref (array &rest subscripts)
   "Return an element of an array."
-  )
+  (when (/= (length subscripts) 1)
+    (error "More than one subscript given for a compound-string."))
+  (ochar array (car subscripts)))
 
+(defmethod (setf oaref) (value array &rest subscripts)
+  "Return an element of an array."
+  (when (/= (length subscripts) 1)
+    (error "More than one subscript given for a compound-string."))
+  (setf (ochar array (car subscripts)) value))
+
+#|
 (defmethod opush-element ((collection compound-string) item)
   "Add ITEM to COLLECTION and return COLLECTION."
   )
@@ -578,11 +599,20 @@ that has START and START-P and END and END-P."
   (:method (character-bag (string string))
     (string-right-trim character-bag string)))
 
-(defgeneric ostring= (string-1 string-2)
-  (:documentation "")
-  (:method ((string-1 string) (string-2 string))
-    (string= string-1 string-2)))
+|#
 
+(defmethod ostring= ((string-1 compound-string) (string-2 compound-string))
+  (let ((len1 (olength string-1))
+        (len2 (olength string-2)))
+    (and (= len1 len2)
+         ;; @@@ This is slow, but it's complicated to compare chunks.
+         ;; @@@ If oevery or even omap was done right we could use that.
+         (loop :for i :from 0 :below len1
+               :unless (ochar= (ochar string-1 i) (ochar string-2 i))
+               :return nil
+               :finally (return t)))))
+
+#|
 (defgeneric ostring/= (string-1 string-2)
   (:documentation "")
   (:method ((string-1 string) (string-2 string))
@@ -608,10 +638,19 @@ that has START and START-P and END and END-P."
   (:method ((string-1 string) (string-2 string))
     (string>= string-1 string-2)))
 
-(defgeneric ostring-equal (string-1 string-2)
-  (:documentation "")
-  (:method ((string-1 string) (string-2 string))
-    (string-equal string-1 string-2)))
+|#
+
+(defmethod ostring-equal ((string-1 compound-string) (string-2 compound-string))
+  (let ((len1 (olength string-1))
+        (len2 (olength string-2)))
+    (and (= len1 len2)
+         ;; @@@ see ostring=
+         (loop :for i :from 0 :below len1
+               :unless (ochar-equal (ochar string-1 i) (ochar string-2 i))
+               :return nil
+               :finally (return t)))))
+
+#|
 
 (defgeneric ostring-not-equal (string-1 string-2)
   (:documentation "")
