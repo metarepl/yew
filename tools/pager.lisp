@@ -2329,29 +2329,32 @@ q - Abort")
 ;; @@@ Consider moving a generalized version of this to opsys
 (defmacro with-disabled-cchars (() &body body)
   #+unix
-  (with-unique-names (c-susp c-intr)
-    `(let (,c-susp ,c-intr)
-       (unwind-protect
-	    (progn
-	      (when (terminal-file-descriptor *terminal*)
-		(setf ,c-susp (uos:control-char
-			      (terminal-file-descriptor *terminal*) :suspend)
-		      ,c-intr (uos:control-char
-			      (terminal-file-descriptor *terminal*) :interrupt)
-		      (uos:control-char
-		       (terminal-file-descriptor *terminal*) :suspend) nil
-		      (uos:control-char
-		       (terminal-file-descriptor *terminal*) :interrupt) nil))
-	      ,@body)
-	 (when (terminal-file-descriptor *terminal*)
-	   (when ,c-susp
-	     (setf (uos:control-char
-		    (terminal-file-descriptor *terminal*) :suspend)
-		   ,c-susp))
-	   (when ,c-intr
-	     (setf (uos:control-char
-		    (terminal-file-descriptor *terminal*) :interrupt)
-		   ,c-intr))))))
+  (with-unique-names (c-susp c-intr thunk)
+    `(flet ((,thunk () (progn ,@body)))
+       (let (,c-susp ,c-intr)
+         (if (nos:file-handle-terminal-p (terminal-file-descriptor *terminal*))
+             (unwind-protect
+	       (progn
+	         (when (terminal-file-descriptor *terminal*)
+		   (setf ,c-susp (uos:control-char
+			          (terminal-file-descriptor *terminal*) :suspend)
+		         ,c-intr (uos:control-char
+			          (terminal-file-descriptor *terminal*) :interrupt)
+		         (uos:control-char
+		          (terminal-file-descriptor *terminal*) :suspend) nil
+		         (uos:control-char
+		          (terminal-file-descriptor *terminal*) :interrupt) nil))
+	         (,thunk))
+	       (when (terminal-file-descriptor *terminal*)
+	         (when ,c-susp
+	           (setf (uos:control-char
+		          (terminal-file-descriptor *terminal*) :suspend)
+		         ,c-susp))
+	         (when ,c-intr
+	           (setf (uos:control-char
+		          (terminal-file-descriptor *terminal*) :interrupt)
+		         ,c-intr))))
+             (,thunk)))))
   #-unix
   `(progn ,@body))
 
