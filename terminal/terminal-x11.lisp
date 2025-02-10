@@ -12,8 +12,8 @@
 
 (defpackage :terminal-x11
   (:documentation "X11 window as a terminal.")
-  (:use :cl :dlib :collections :ochar :fatchar :stretchy :dgray :dlib-misc
-	:terminal  :dtime :xlib :keysyms)
+  (:use :cl :dlib :collections :ochar :ostring :fatchar :stretchy :dgray
+        :dlib-misc :terminal  :dtime :xlib :keysyms)
   (:export
    #:terminal-x11
    ;; extensions:
@@ -1196,7 +1196,7 @@ is zero, but for inserting and deleting is the current line."
                             (fatchar-fg gc) (or (fatchar-fg char)
                                                 (fatchar-fg rendition))
                             (fatchar-bg gc) (or (fatchar-bg char)
-                                                (fatchar-fg rendition))
+                                                (fatchar-bg rendition))
                             (fatchar-attrs gc) (intersection
                                                 (fatchar-attrs char)
                                                 (fatchar-attrs rendition))
@@ -1366,7 +1366,8 @@ changed the screen contents."
     ((or character fatchar #|grid-char |#)
      (with-cursor-movement (tty)
        (copy-char-to-grid tty text)))
-    ((or string fat-string)
+    ;; ((or string fat-string)
+    ((or string ostring)
      (with-cursor-movement (tty)
        (copy-string-to-grid tty text)))))
 
