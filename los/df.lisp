@@ -5,7 +5,7 @@
 (defpackage :df
   (:documentation "Show how much disk is free.")
   (:use :cl :opsys :dlib :dlib-misc :table :grout :fatchar :fatchar-io
-	:theme)
+	:theme :style)
   (:export
    #:df
    #:!df
@@ -67,14 +67,23 @@
 (defun visual-percent (pct &key (width 10))
   "Return a fat-string representing ‘pct’ percent in a field of ‘width’. Uses
 the (:program :meter :character) from the theme."
+  (let ((meter-char (or (theme:value '(:program :meter :character))
+		        #\space)) ;; (code-char #x2592)
+        (normal-style
+          (or (theme:value '(:program :meter :normal  :style)) '(:inverse)))
+        (caution-style
+          (or (theme:value '(:program :meter :caution :style)) '(:inverse)))
+        (danger-style
+          (or (theme:value '(:program :meter :danger  :style)) '(:inverse))))
   (with-output-to-fat-string (str)
     (loop :for i :from 1 :to (/ (* width pct) 100)
        :do
-       (write (make-fatchar
-	       :c (or (theme:value '(:program :meter :character))
-		      #\space) ;; (code-char #x2592)
-	       :bg (if (< i (* width .8)) :green :red))
-	      :stream str :escape nil :readably nil))))
+       (write (styled-char (cond
+                             ((< i (* width .8)) normal-style)
+                             ((< i (* width .9)) caution-style)
+                             (t danger-style))
+                           meter-char)
+	      :stream str :escape nil :readably nil)))))
 
 (defun generic-info (&key file-systems include-dummies show-type visual)
   "Return a collection of file system info."

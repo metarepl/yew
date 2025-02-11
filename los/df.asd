@@ -10,7 +10,8 @@
     :license            "GPL-3.0-only"
     :source-control	:git
     :long-description   "Just like in the good old times."
-    :depends-on (:opsys :dlib :dlib-misc :table :grout :fatchar-io :los-config)
+    :depends-on (:opsys :dlib :dlib-misc :table :grout :fatchar-io :los-config
+                        :theme :style)
     :components
     ((:file "df")
      (:module "cmds"
