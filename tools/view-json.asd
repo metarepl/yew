@@ -12,6 +12,8 @@
     :long-description   "View JSON as a tree."
     :depends-on (:dlib :opsys :dlib-misc :unicode :lish :tree-viewer
 		 :table-viewer
-		 :json)
+		 ;;; @@@@@ fucking fix this
+		 :com.inuoe.jzon
+		 )
     :components
     ((:file "view-json")))

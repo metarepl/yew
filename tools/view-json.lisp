@@ -1,5 +1,5 @@
 ;;;
-;;; view-json.lisp - foo
+;;; view-json.lisp - View Java Script Object Notation data
 ;;;
 
 (defpackage :view-json
@@ -12,9 +12,14 @@
    ))
 (in-package :view-json)
 
+(defun parse-json (string &key (allow-comments t))
+  ;; (jsown:parse string)
+  (com.inuoe.jzon:parse string :allow-comments allow-comments)
+  )
+
 (defun json-to-table (string)
   "Convert the json string into a table. The json must be an array of objects."
-  (let* ((cc (cdadr (jsown:parse string)))
+  (let* ((cc (cdadr (parse-json string)))
 	 (cols (let ((result nil))
                  (loop :for c :in cc :do
 		   (when (not (eq (car c) :obj))
@@ -42,7 +47,7 @@
   ;; CL-JSON version
   ;; (car (cl-json:decode-json stream))
   (let ((tree
-	  (jsown:parse
+	  (parse-json
 	   (typecase thing
 	     ((or pathname stream) (slurp thing))
 	     (string
@@ -53,13 +58,14 @@
 	      (when (equal (array-element-type thing) '(unsigned-byte 8))
 		(utf8b-bytes-to-string thing)))))))
     (if as-table
-	(table-viwer:view-table
+	(table-viewer:view-table (json-to-table tree))
 	(tree-viewer:view-tree tree))))
 
 #+lish
 (lish:defcommand view-json
   ((as-table boolean :short-arg #\t
     :help "View as a table. This will only work with suitable files.")
+   ;; (allow-comments boolean :short-arg #\C :help "Allow data with comments.")
    (file input-stream-or-filename :default nil
     :help "A JSON file to view."))
   "Look at a JSON file with the tree viewer. Accepts a path name or a stream,
