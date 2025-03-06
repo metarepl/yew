@@ -178,11 +178,6 @@ time."
 
 ;; adjtime??
 
-;; setitimer/getitimer
-;;
-;; Interval timers are probably best provided in relation to some kind of
-;; "event loop"
-
 ;; timerfd
 #+linux
 (progn
@@ -218,11 +213,12 @@ ignore it."
   ;;   )
   ;; (defsetf timerfd set-timerfd)
 
-(defparameter *timers* nil "Types of system clocks.")
-(define-to-list *timers*
-    #(#(+ITIMER-REAL+        0 "Real wall clock time.")
-      #(+ITIMER-VIRTUAL+     1 "User mode CPU time.")
-      #(+ITIMER-PROF+        1 "User and system all thread CPU time.")))
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *timers* nil "Types of system clocks.")
+  (define-to-list *timers*
+      #(#(+ITIMER-REAL+        0 "Real wall clock time.")
+        #(+ITIMER-VIRTUAL+     1 "User mode CPU time.")
+        #(+ITIMER-PROF+        1 "User and system all thread CPU time."))))
 
 (defcstruct foreign-itimerval
   (it_interval (:struct foreign-timeval))
@@ -236,5 +232,93 @@ ignore it."
   (which :int)
   (new (:pointer (:struct foreign-itimerval)))
   (old (:pointer (:struct foreign-itimerval))))
+
+(defun convert-timer (timer)
+  "Convert a foreign-itimerval to a timer structure."
+  (with-foreign-slots ((it_interval it_value) timer (:struct foreign-itimerval))
+    (make-timer
+     :due-time
+     (let* ((due (getf it_value 'tv_sec))
+            (due (+ due (/ (getf it_value 'tv_usec) +ms-per-sec+)))
+            (due (- due))) ;; because it's relative
+       due)
+     :period
+     (let* ((period (getf it_interval 'tv_sec))
+            (period (+ period
+                       (/ (getf it_interval 'tv_usec)
+                          +ms-per-sec+))))
+       period))))
+
+(defun print-itimer (timer)
+  (format t "~s~%~s~%"
+          (foreign-slot-value timer '(:struct foreign-itimerval) 'it_value)
+          (foreign-slot-value timer '(:struct foreign-itimerval) 'it_interval))
+  (with-foreign-slots ((tv_sec tv_usec)
+                       (foreign-slot-pointer
+                        timer '(:struct foreign-itimerval) 'it_value)
+                       (:struct foreign-timeval))
+    (format t "~s ~s~%" tv_sec tv_usec))
+  (with-foreign-slots ((tv_sec tv_usec)
+                       (foreign-slot-pointer
+                        timer '(:struct foreign-itimerval) 'it_interval)
+                       (:struct foreign-timeval))
+    (format t "~s ~s~%" tv_sec tv_usec)))
+
+(defun timer (&key (type :real))
+  "Return the value of the timer of ‘type’ which defaults to :real. Other
+choices for type are :"
+  (with-foreign-object (timer '(:struct foreign-itimerval))
+    (syscall (getitimer (case type
+                          (:real +ITIMER-REAL+)
+                          (:user +ITIMER-VIRTUAL+)
+                          (:system +ITIMER-PROF+))
+                        timer))
+    (convert-timer timer)))
+
+(defun set-itimerval-from-timer (timer itimer)
+  "Set the foreign-itimerval ‘itimer’ from the Lisp ‘timer’ structure."
+  (with-slots ((due-time opsys-base::due-time)
+               (period opsys-base::period)) timer
+    (multiple-value-bind (whole frac)
+        (truncate (if (minusp due-time)
+                      (- due-time)
+                      due-time))
+      (setf (foreign-slot-value
+             (foreign-slot-pointer itimer '(:struct foreign-itimerval) 'it_value)
+             '(:struct foreign-timeval) 'tv_sec)
+            whole
+            (foreign-slot-value
+             (foreign-slot-pointer itimer '(:struct foreign-itimerval) 'it_value)
+             '(:struct foreign-timeval) 'tv_usec)
+            (truncate (* +ms-per-sec+ frac)))
+      (multiple-value-setq (whole frac) (truncate period))
+      (setf (foreign-slot-value
+             (foreign-slot-pointer itimer
+                                 '(:struct foreign-itimerval) 'it_interval)
+             '(:struct foreign-timeval) 'tv_sec)
+            whole
+            (foreign-slot-value
+             (foreign-slot-pointer itimer
+                                 '(:struct foreign-itimerval) 'it_interval)
+             '(:struct foreign-timeval) 'tv_usec)
+            (truncate (* +ms-per-sec+ frac))))
+    itimer))
+
+;; @@@ There should be a callback argument so it can work on Windows too.
+
+(defun set-timer (timer &key (type :real))
+  "Set the interval timer of ‘type’ to ‘timer’. ‘type’ is one of:
+ :real     For real time
+ :user     For user CPU time
+ :system   For user + system CPU time"
+  (with-foreign-objects ((new-itimer '(:struct foreign-itimerval))
+                         (old-itimer '(:struct foreign-itimerval)))
+    (set-itimerval-from-timer timer new-itimer)
+    (syscall (setitimer (case type
+                          (:real +ITIMER-REAL+)
+                          (:user +ITIMER-VIRTUAL+)
+                          (:system +ITIMER-PROF+))
+                        new-itimer old-itimer))
+    (convert-timer old-itimer)))
 
 ;; End

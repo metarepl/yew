@@ -1440,6 +1440,23 @@ dependent property list of timing data."
   #-(or sbcl ccl)
   `(call-with-timing #'(lambda () ,form) ,as-plist))
 
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *timer-type-doc*
+" :real     For real time
+ :user     For user CPU time
+ :system   For user + system CPU time"))
+
+(defosfun timer (&key (type :real))
+  #.(s+ "Return the value of the timer of ‘type’ which defaults to :real.
+The timer types are: 
+" *timer-type-doc*))
+
+(defosfun set-timer (timer &key (type :real))
+  #.(s+ "Set the interval timer of ‘type’ to ‘timer’.
+‘timer’ is a timer structure which see the documentation of.
+‘type’ is one of:
+" *timer-type-doc*))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Events
 

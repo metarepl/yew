@@ -178,6 +178,8 @@
    #:timezone-offset
    #:fake-time
    #:*time-result*
+   #:timer
+   #:set-timer
 
    ;; events
    #:listen-for

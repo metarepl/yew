@@ -67,6 +67,7 @@
    #:os-time-seconds
    #:os-time-nanoseconds
    #:os-time< #:os-time<= #:os-time> #:os-time>= #:os-time= #:os-time/=
+   #:timer #:make-timer #:timer-due-time #:timer-period
 
    #:file-type
    #:*file-type-char*

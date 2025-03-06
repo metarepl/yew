@@ -113,6 +113,13 @@ Slot are:
   (or (/= (os-time-seconds time1) (os-time-seconds time2))
       (/= (os-time-nanoseconds time1) (os-time-nanoseconds time2))))
 
+(defstruct timer
+  "When a timer will go off and how long to renew it for. ‘due-time’ is
+positive for absolute times, negative for relative time. Both times are in
+seconds."
+  (due-time 0)
+  (period 0))
+
 (deftype file-type ()
   "Most general category of a file in a file system."
   `(member :regular :directory :link :device :other))

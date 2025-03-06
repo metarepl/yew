@@ -500,6 +500,8 @@
    #+linux #:timerfd-create
    #+linux #:timerfd-settime
    #+linux #:timerfd-gettime
+   #:timer
+   #:set-timer
 
    ;; multiplexed io
    #:lame-poll
