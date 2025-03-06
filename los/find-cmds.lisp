@@ -58,6 +58,8 @@
     :help        "Matches file name.")
    (file-type	 string   :short-arg #\T
     :help        "Matches file type as returned by “file”.")
+   (mime-type	 string   :short-arg #\M
+    :help        "Matches MIME type as returned by “file”.")
    (path	 pathname :short-arg #\P
     :help        "Matches full path.")
    (size	 string   :long-arg "size"

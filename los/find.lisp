@@ -64,10 +64,16 @@
 )
 
 (defun file-type (f)
-  ;;(or (safe-shell-line "file" "-b" f) "")
   (or (ignore-errors			; @@@ bogus!
 	(magic:content-type-description (magic:guess-file-type f)))
       ""))
+
+(defun mime-type (f)
+  (let ((type (ignore-errors (magic:guess-file-type f))))
+    (or (and type (format nil "~a/~a"
+                          (magic:content-type-category type)
+                          (magic:content-type-name type)))
+        "")))
 
 (defun normalize-filter (string)
   "Return STRING in Unicode normalized form NFD."
@@ -398,7 +404,7 @@ Options:
 		   same-device
 		   (parallel nil)
 		   ;; tests
-		   name file-type path perm group user size type time
+		   name file-type mime-type path perm group user size type time
 		   expr test
 		   ;; actions
 		   do action
@@ -406,7 +412,8 @@ Options:
   "Find files. Start in directory ‘dir’.
 Tests are:
   ‘name’          Matches file name.
-  ‘file-type’     Matches file type as returned by “file”.
+  ‘file-type’     Matches file type description as returned by “file”.
+  ‘mime-type’     Matches MIME type as returned by “file”.
   ‘path’          Matches full path.
   ‘perm’          Matches permissions.
   ‘group’         Matches group, a numeric GID or a name.
@@ -420,6 +427,7 @@ Tests are:
                   (not expr)
                   (name string)
                   (file-type string)
+                  (mime-type string)
                   (perm string) or (permissions string)
                   (path string)
   ‘test’          Satisfies the boolean predicate given the file name.
@@ -449,8 +457,8 @@ Options:
     (setf action do))
 
   (block nil
-  (let* ((no-test (not (or name file-type path perm group user size type time
-                           test)))
+  (let* ((no-test (not (or name file-type mime-type path perm group user size
+                           type time test)))
 	 (files '())
 	 (need-to-stat (or perm user group size type time same-device))
 	 (depth 0)
@@ -490,6 +498,9 @@ Options:
       (setf path (prepare path verbose regexp case-insensitivity filter)))
     (when file-type
       (setf file-type (prepare file-type verbose regexp case-insensitivity
+			       filter)))
+    (when mime-type
+      (setf mime-type (prepare mime-type verbose regexp case-insensitivity
 			       filter)))
     (when print
       (push (_ (format t "~a~%" _)) actions))
@@ -543,11 +554,17 @@ Options:
 						  (file-type full) verbose
 						  case-insensitivity
 						  filter)))
+		  (mime-type-matched (or (not mime-type)
+					 (compare mime-type
+						  (mime-type full) verbose
+						  case-insensitivity
+						  filter)))
 		  (test-matched  (or (not test) (funcall test full))))
 	     (cond
 	       ((and name-matched type-matched path-matched perm-matched
 		     user-matched group-matched size-matched time-matched
-		     file-type-matched test-matched device-matched)
+		     file-type-matched mime-type-matched test-matched
+                     device-matched)
 		(perform-action full))
 	       (no-test
 		(perform-action full)))))))
@@ -576,6 +593,7 @@ Options:
 	       ;; 			:parallel parallel
 	       ;; 			:name name
 	       ;; 			:file-type file-type
+	       ;; 			:mime-type mime-type
 	       ;; 			:path path
 	       ;; 			:perm perm
 	       ;; 			:group group
@@ -600,6 +618,7 @@ Options:
 			   :parallel parallel
 			   :name name
 			   :file-type file-type
+			   :mime-type mime-type
 			   :path path
 			   :perm perm
 			   :group group
@@ -640,8 +659,8 @@ arguments are the same."
        (,func-name ,@all-vars))))
 
 (define-flurp find-files-interactive find-files
-  "FIND-FILES-INTERACTIVE is like FIND-FILES but changes the defaults of
- COLLECT to NIL and PRINT to T."
+  "‘find-files-interactive’ is like ‘find-files’ but changes the defaults of
+ ‘collect’ to NIL and ‘print’ to T."
   (&key
    (dir ".")
    ;; options
@@ -656,7 +675,7 @@ arguments are the same."
    min-depth
    same-device
    ;; tests
-   name file-type path perm group user size type time
+   name file-type mime-type path perm group user size type time
    test expr
    ;; actions
    do action (print t)))
