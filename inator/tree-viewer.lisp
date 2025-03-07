@@ -295,21 +295,41 @@ generating function, so it will be called only the first time."))
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; List based trees
 
-(defun convert-tree (tree &key (level 0) (type 'object-node))
+(defun convertible-atom-p (object)
+  (and (not (listp object))
+       (not (ostringp object))
+       ;; (collection-p object)
+       (hash-table-p object)
+       ))
+
+(defun convert-tree (tree &key (level 0) (type 'object-node) previous)
   "Convert a list based ‘tree’ to a node based tree."
-  (flet ((make-branch (n)
-	   (convert-tree n :level (1+ level) :type type))
-	 (make-leaf (n)
-	   (make-instance type :object n :open nil :branches nil)))
+  (labels ((make-branch (n &optional previous)
+	     (convert-tree n :level (1+ level) :type type :previous previous))
+	   (make-leaf (n)
+	     (make-instance type :object n :open nil :branches nil))
+	   (make-collection-branch (n)
+             (with-collecting ()
+               (omapk
+                (_ (collect
+                    (if (and (atom (ovalue _))
+                             (not (convertible-atom-p (ovalue _))))
+                        (tb:make-object-node
+                         :object (okey _)
+                         :branches
+                         (list (make-instance type :object (ovalue _))))
+                        (make-branch (ovalue _) (okey _))
+                        )))
+                n))))
     (cond
-      ((atom tree)
-       (make-leaf tree))
-      (t
+      ((or (not (atom tree)) (convertible-atom-p tree))
        (let ((node (make-instance type
-				  :object (car tree)
+				  :object previous ; tree
 				  :open (zerop level))))
 	 (setf (node-branches node)
 	       (cond
+		 ((convertible-atom-p tree)
+		  (make-collection-branch tree))
 		 ((null (rest tree)) nil)
 		 ((atom (rest tree))
 		  (list (make-leaf (rest tree))))
@@ -328,7 +348,12 @@ generating function, so it will be called only the first time."))
 		  ;; (loop :for n :in (rest tree)
 		  ;;    :collect (make-branch n))
 		  )))
-	 node)))))
+	 node))
+      (t ; atom
+       (cond
+	 ((null tree) nil)
+	 (t
+	  (make-leaf tree)))))))
 
 (defgeneric %print-tree (tree &key max-depth indent level key)
   (:documentation "The inner part of print-tree which recurses and does all
@@ -1127,8 +1152,10 @@ use. ‘default-action’ is function to call for the default ‘acccept’ meth
 				   ;; :keymap (list *tree-keymap*
 				   ;; 	       inator:*default-inator-keymap*)
 				   :bottom (- (tt-height) 2)
-				   :root (if (listp tree)
-					     (convert-tree tree) tree)
+				   :root (if (or (listp tree)
+						 (convertible-atom-p tree))
+					     (convert-tree tree)
+                                             tree)
 				   :default-action default-action)
 	      (setf (node-open (root *viewer*)) t)
 	      (event-loop *viewer*)
