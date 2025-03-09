@@ -59,7 +59,7 @@
    #:quote-format
    #:name-to-title
    #:print-properties
-   #:interactive-interrupt
+   #:interactive-interrupt              ; just a throw tag
 
    ;; sequences
    ;;#:call-with-start-and-end
