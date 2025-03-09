@@ -21,6 +21,7 @@
    #:ensure-database
    #:guess-content-type
    #:guess-file-type
+   #:guess-os-file-type
    ))
 (in-package :magic)
 
@@ -118,7 +119,7 @@
 	*content-types*)))
 
 (defun get-content-type (name)
-  "Get the CONTENT-TYPE record for NAME, or nil."
+  "Get the CONTENT-TYPE record for ‘name’, or nil."
   (gethash name (content-types)))
 
 ;; (defun find-content-type (name)
@@ -424,11 +425,9 @@ probably take a copy beforehand."
   ;; @@@ XXX This could be wrong because it uses up the stream
   (funcall *guess-func* (slurp thing :element-type '(unsigned-byte 8)) :buffer))
 
-(defun guess-file-type (file-name &key device-contents-p)
-  "Guess the content of the file FILENAME. If the file is a device and
-DEVICE-CONTENTS-P is true, try to read the contents of the device, otherwise
-just return the device type based on metadata."
-  (ensure-database)
+(defun guess-os-file-type (file-name &key device-contents-p)
+  "Return the content-type of ‘file-name’ for special operating system file
+types, or NIL if it's file we need to check."
   (let* ((filename (safe-namestring file-name))
 	 (info (get-file-info filename)))
     (case (file-info-type info)
@@ -437,18 +436,33 @@ just return the device type based on metadata."
       (:device
        (cond
 	 (device-contents-p
-	  (funcall *guess-func* filename :file))
+	  nil)
 	 #+unix
 	 ((os-unix:is-character-device
 	   (os-unix:file-status-mode (os-unix:stat filename)))
 	  (get-content-type "x-character-device"))
 	 #+unix (t (get-content-type "x-block-device"))
 	 #-unix (t (get-content-type "x-device"))))
-      ;;(:regular (funcall *guess-func* (quote-filename filename) :file))
-      (:regular (funcall *guess-func* filename :file))
+      (:regular nil)
       (t #| :other |#
-       ;; @@@ should get more specific on unix
-       (get-content-type "octet-stream")))))
+       #+unix
+       (case (uos:file-type-symbol (uos:file-status-mode (uos:stat filename)))
+         (:pipe   (get-content-type "x-fifo")) ;; aka "FIFO" aka named pipe
+         (:socket (get-content-type "x-socket")) ;; aka unix domain socket
+         ;; (:door) ;; a reference to a thing probably you don't have
+         ;; (:whiteout) ;; overlay FS disappearing
+         (t (get-content-type "octet-stream")))
+       #-unix (get-content-type "octet-stream")))))
+
+
+(defun guess-file-type (file-name &key device-contents-p)
+  "Guess the content of the file ‘file-name’. If the file is a device and
+‘device-contents-p’ is true, try to read the contents of the device, otherwise
+just return the device type based on metadata."
+  (ensure-database)
+  (let ((filename (safe-namestring file-name)))
+    (or (guess-os-file-type filename :device-contents-p device-contents-p)
+        (funcall *guess-func* filename :file))))
 
 (defmethod guess-content-type ((thing pathname))
   "Guess the content type of a pathname."
