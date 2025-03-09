@@ -194,9 +194,9 @@ expand all macros recursively."
 	(format t "~s~%" (first (elt *spin-strings* result)))))))
 
 (defmacro do-at ((time &key (interval 0.2)) form)
-  "Call evaluate FORM with args at TIME. TIME is a universal time or a string,
-parsed by simple-parse-time. INTERVAL is how many seconds between checks, which
-defaults to 0.2."
+  "Evaluate ‘form’ at ‘time’. ‘time’ is a universal time or a string,
+parsed by simple-parse-time. ‘interval’ is how many seconds between checks,
+which defaults to 0.2."
   (with-names (u-time)
     `(progn
        (let (,u-time)
