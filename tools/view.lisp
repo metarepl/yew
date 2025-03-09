@@ -156,8 +156,12 @@ content-type, and ‘viewer-designator’ can something accepted by
      :do (return (make-content-type :name (cdr type) :category (car type)))))
 
 (defun guess-type (thing)
-  (or (guess-file-name-type thing)
-      (guess-file-type thing)))
+  (or
+   ;; The OS guessing has to come first or a directory name "foo.org" will be
+   ;; guessed as an org-mode file instead of a directory.
+   (guess-os-file-type thing)
+   (guess-file-name-type thing)
+   (guess-file-type thing)))
 
 (define-condition no-viewer-error (simple-error)
   ()
