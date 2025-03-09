@@ -896,6 +896,8 @@ or ‘to’ exists."
   ((directory directory :default '(nos:current-directory) :optional t
    :help "The directory to edit."))
   "Edit directories."
+  (when (and *input* (nos:directory-p *input*))
+    (setf directory *input*))
   (dired directory))
 
 ;; End
