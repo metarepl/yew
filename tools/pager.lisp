@@ -1642,26 +1642,30 @@ Returns the the open stream or NIL."
   (with-slots (stream) pager
     (view (or (and (stream-file-p stream) (stream-name stream)) stream))))
 
+(defmethod save-file-as ((pager text-pager))
+  "Prompt for a file to save the current buffer as."
+  (let ((filename (quote-filename (ask-for-file "Save stream to file: "))))
+    (if (probe-file filename)
+	;; @@@ Should prompt for overwrite.
+	(message pager "File exists. Not saved.")
+	(progn
+	  (when (block nil
+		  (handler-case
+		      (with-open-file (str filename :direction :output)
+			(loop :for l :in (line-set-lines (pager-base pager))
+			      :do (write-line (simplify-line l) str)))
+		    ((or file-error stream-error opsys-error
+		      directory-error) (c)
+		      (message pager "Error saving file: ~a" c)
+		      (return nil)))
+		  t)
+	    (message pager "Stream written to ~s." filename))))))
+
 (defmethod save-file ((pager text-pager))
   "Save the stream to a file."
   (with-slots (stream) pager
     (when (not (stream-file-p stream))
-      (let ((filename (quote-filename (ask-for-file "Save stream to file: "))))
-	(if (probe-file filename)
-	    ;; @@@ Should prompt for overwrite.
-	    (message pager "File exists. Not saved.")
-	    (progn
-	      (when (block nil
-		      (handler-case
-			  (with-open-file (str filename :direction :output)
-			    (loop :for l :in (line-set-lines (pager-base pager))
-				  :do (write-line (simplify-line l) str)))
-			((or file-error stream-error opsys-error
-			     directory-error) (c)
-			  (message pager "Error saving file: ~a" c)
-			 (return nil)))
-		      t)
-		(message pager "Stream written to ~s." filename))))))))
+      (save-file-as pager))))
 
 ;; File locations can be either a file name, or a list or vector with the first
 ;; element being a file name and the second being an offset in the file. If the
