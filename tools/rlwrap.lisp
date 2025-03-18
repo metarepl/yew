@@ -75,9 +75,11 @@
                (finish-output (term-ansi *term*))
                (setf (term-output-count *term*) 0))
              ;; @@@ process-ansi-chars
-             (setf input (rl:rl :prompt (or (lish:symbolic-prompt-to-string
-                                             nil user-prompt)
-                                            prompt))
+             (setf input (rl:rl :prompt
+                                (or (and user-prompt
+                                         (lish:symbolic-prompt-to-string
+                                          nil user-prompt))
+                                    prompt))
                    *prompted-once* t
                    result nil)
              (when input
