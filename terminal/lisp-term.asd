@@ -11,6 +11,6 @@
     :source-control	:git
     :long-description   "The outer part of terminal emulator."
     :depends-on (:dlib :opsys :terminal :terminal-ansi :ansi-terminal
-		 :terminal-x11)
+		 :terminal-x11 :lish)
     :components
     ((:file "lisp-term")))

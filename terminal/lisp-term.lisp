@@ -14,13 +14,16 @@
   "State for the terminal emulator."
   master				; File descriptor of the control side
   slave					; File descriptor of the terminal side
+  slave2				; ???? two slaves are better than one?
   pid					; Process ID of the child
   out-term				; Terminal for output (and input)
   ansi					; The emulator stream
   (quit-flag nil :type boolean)		; True to stop
   (step-p nil :type boolean)		; True to single step
   debug-term				; Terminal for debugging I/O
-  input-buffer)				; Foreign byte buffer for input
+  input-buffer				; Foreign byte buffer for input
+  output-buffer                         ; Foreign byte buffer for output
+  output-count)                         ; Count of bytes read into output-buffer
 
 (defvar *term* nil
   "The dynamic state.")
@@ -97,7 +100,7 @@ string arguments."
 		(uos::_exit 1)))
 	    ;; in the parent
 	    (uos::error-check child-pid)
-	    (dbug "pid = ~s~%" child-pid)
+	    (dbugf :lisp-term "pid = ~s~%" child-pid)
 	    (posix-close fd)) ;; close the slave
 	  ;; Free argv strings
 	  (loop :for i :from 0 :below argc
@@ -130,7 +133,7 @@ string arguments."
 (defun push-it (stream bytes)
   "The terminal pushback callback."
   (declare (ignore stream))
-  (dbug "push-it ~s~%" bytes)
+  (dbugf :lisp-term "push-it ~s~%" bytes)
   (with-slots (input-buffer master) *term*
     (loop
       :for c :across bytes
@@ -171,14 +174,17 @@ string arguments."
 	  (loop :while (< i len) :do
 	    (unicode:get-utf8b-char #'getter #'setter)))))))
 
-(defun safer-utf8-write (buffer)
+(defun safer-utf8-write (buffer start end)
   ;; @@@ Shouldn't we just be able to write bytes? Also I think we get glitches
   ;; when we get a partial character.
   ;;
   ;; We should detect if we're in the
   ;; middle of a character, and see if we can read enough more bytes to finish
   ;; out the character, before converting and sending.
-  (write-sequence (unicode:utf8b-bytes-to-string buffer) (term-ansi *term*)))
+  (let ((s (unicode:utf8b-bytes-to-string buffer)))
+    (write-sequence s (term-ansi *term*) :start start :end end)
+    (finish-output (term-ansi *term*))
+    (dbugf :lisp-term "wrote ~s ~s~%" (length s) (- end start))))
 
 (defun process-keys (term)
   "Process any key input coming from the terminal."
@@ -192,7 +198,7 @@ string arguments."
 	   ;; (dbug "before get-key~%")
 	   (terminal-finish-output out-term)
 	   (setf key (terminal-get-key out-term))
-	   (dbug "key ~s ~s~%" key (ignore-errors (char-code key)))
+	   (dbugf :lisp-term "key ~s ~s~%" key (ignore-errors (char-code key)))
 	   (cond
 	     ((keywordp key)
 	      (cond
@@ -204,10 +210,11 @@ string arguments."
 		 (if debug-term
 		     (progn
 		       (setf step-p (not step-p))
-		       (dbug "Turning single stepping ~:[OFF~;ON~]~%" step-p))
+		       (dbugf :lisp-term
+                              "Turning single stepping ~:[OFF~;ON~]~%" step-p))
 		     (warn "Single stepping won't work without a debug-term.")))
 		((eq key :resize)
-		 (dbug " ---- RESIZE ---- ~%")
+		 (dbugf :lisp-term " ---- RESIZE ---- ~%")
 		 (let ((rows (terminal-window-rows out-term))
 		       (cols (terminal-window-columns out-term)))
 		   (uos:set-window-size-struct
@@ -227,13 +234,27 @@ string arguments."
 	      (case key
 		;; (#\etx
 		;;  ;; wrong?
-		;;  (dbug " --- ^C ---~%")
+		;;  (dbugf :lisp-term " --- ^C ---~%")
 		;;  (uos:kill (- pid) uos:+SIGINT+))
 		(t
 		 (setf (cffi:mem-ref input-buffer :unsigned-char)
 		       (char-code key))
-		 (dbug "write char ~s~%" (char-name key))
+		 (dbugf :lisp-term "write char ~s~%" (char-name key))
 		 (uos:posix-write master input-buffer 1)))))))))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defmacro with-ignoring-some (() &body body)
+    `(catch 'fake
+       (handler-bind
+         ((posix-error (lambda (c)
+                         (if (/= uos::+EINTR+
+                                 (uos::opsys-error-code c))
+                             (signal c)
+                             (throw 'fake nil)))))
+         ,@body))))
+
+(defvar *heckin-callback* nil
+  "A place to mess with.")
 
 ;; Currently this is like screen or tmux, but with only one process, so it's
 ;; only really useful for testing our emulation.
@@ -255,6 +276,8 @@ string arguments."
     (t
      ;; When not using X11 or given a separate device, use the current tty.
      (setf device (uos:ttyname 0))))
+  (dbugf :lisp-term "start ~s -------------------------------------------~%"
+         program)
   (let* ((out-term (make-instance (find-terminal-class-for-type output-type)
 				  :device-name device))
 	 (ansi (make-instance 'ansi-terminal:ansi-stream
@@ -275,16 +298,19 @@ string arguments."
 	   :window-size (nos:make-window-size
 			 :rows (terminal-window-rows out-term)
 			 :columns (terminal-window-columns out-term))))
-	(dbug "master = ~s slave = ~s~%" master slave)
+	(dbugf :lisp-term "master = ~s slave = ~s~%" master slave)
 	(setf (term-master *term*) master
 	      (term-slave *term*) slave
+	      (term-slave2 *term*)
+              (syscall (uos:posix-open (uos:ttyname slave) uos:+O_RDWR+ #o666))
 	      tty (terminal-file-descriptor (term-out-term *term*)))
-	(dbug "tty fd = ~s~%" tty)
+	(dbugf :lisp-term "tty fd = ~s~%" tty)
 	(setf fds `((,tty :read #|:write|#)
 		    (,master :read))
 	       input (cffi:foreign-alloc :unsigned-char :count 100)
 	      (term-input-buffer *term*) input
-	      buf (cffi:make-shareable-byte-vector *buf-size*))
+	      buf (cffi:make-shareable-byte-vector *buf-size*)
+	      (term-output-buffer *term*) buf)
 
 	(when (typep out-term 'terminal-ansi:terminal-ansi)
 	  (nos:set-terminal-mode
@@ -293,7 +319,9 @@ string arguments."
 
 	;;(break)
 
-	(dbug "before run~%")
+        ;; (format t "*term* = ~s~%" *term*)
+
+	(dbugf :lisp-term "before run~%")
 	(typecase program
 	  (string
 	   ;; Break it into words with the shell and run it as an executable.
@@ -318,7 +346,7 @@ string arguments."
 	  (t
 	   (error "I don't know how to run a ‘program’ of type ~s."
 		  (type-of program))))
-	(dbug "after run~%")
+	(dbugf :lisp-term "after run~%")
 
 	(with-foreign-object (status-ptr :int 1)
 	  (setf (mem-ref status-ptr :int) 0)
@@ -330,14 +358,17 @@ string arguments."
                 :do
 		 (finish-output ansi)
 		 (terminal-finish-output out-term)
-		 (dbug "before select ~s~%" fds)
-		 (when (terminal-listen-for out-term 0)
-		   (process-keys *term*))
+		 (dbugf :lisp-term "before select ~s~%" fds)
+                 (with-ignoring-some ()
+		   (when (terminal-listen-for out-term 0)
+		     (process-keys *term*)))
 		 (when (eq output-type :x11)
-		   (dbug "event-listen -@-@-@-@- ~s~%"
+		   (dbugf :lisp-term "event-listen -@-@-@-@- ~s~%"
 			 (xlib:event-listen (terminal-x11::display out-term) 0)))
-                 (setf results (uos:lame-select fds nil))
-		 (dbug "after select = ~s~%" results)
+                 (setf results
+                       (with-ignoring-some ()
+                         (uos:lame-select fds nil)))
+		 (dbugf :lisp-term "after select = ~s~%" results)
 		 (when (/= 0 (uos::real-waitpid pid status-ptr
 						uos::+WAIT-NO-HANG+))
 			   ;; (member (multiple-value-list
@@ -345,18 +376,18 @@ string arguments."
 			   ;; 	(mem-ref status-ptr :int))
 			   ;;     '(:exited :coredump :
 		   ;;; @@@ bogus
-		   (dbug "wait ~s~%" (uos::wait-return-status
-				      (mem-ref status-ptr :int)))
+		   (dbugf :lisp-term "wait ~s~%" (uos::wait-return-status
+				                  (mem-ref status-ptr :int)))
 		   (setf (term-quit-flag *term*) t))
-		 ;; (dbug "before io loop~%")
+		 ;; (dbugf :lisp-term "before io loop~%")
                  (loop :for r :in results :do
                    ;; output from the master
 		   (when (eq (car r) master)
 		     (case (second r)
 		       (:read
-			(dbug "reading from master~%")
+			(dbugf :lisp-term "reading from master~%")
 			(let ((rr (uos:posix-read master bufp *buf-size*)))
-			  (dbug "got from master ~s~%" rr)
+			  (dbugf :lisp-term "got from master ~s~%" rr)
 			  (cond
                             ((eql rr -1)
 			     (case uos:*errno*
@@ -372,32 +403,43 @@ string arguments."
                              )
                             ((plusp rr)
                              ;; Feed to the the ANSI emulator
-			     ;; (dbug "hanky ~s~%" (type-of buf))
-			     (if (term-step-p *term*)
-				 (single-step-write (displaced-subseq buf 0 rr))
-				 (safer-utf8-write (displaced-subseq buf 0 rr))
-				 ;; (finish-output ansi)
-				 ;; (dbug "hokay~%")
-				 )))))
+			     ;; (dbugf :lisp-term "hanky ~s~%" (type-of buf))
+                             (setf (term-output-count *term*) rr)
+                             (when *heckin-callback*
+                               ;; no args, just use *term*
+                               (funcall *heckin-callback*))
+                             (setf rr (term-output-count *term*))
+                             (when (plusp rr)
+			       (if (term-step-p *term*)
+				   (single-step-write
+                                    (displaced-subseq buf 0 rr))
+				   (safer-utf8-write
+                                    ;; (displaced-subseq buf 0 rr)
+                                    buf 0 rr
+                                    ))
+			       ;; (finish-output ansi)
+			       ;; (dbugf :lisp-term "hokay~%")
+                               )))))
 		       (:write
-			(dbug "master writable?~%"))
+			(dbugf :lisp-term "master writable?~%"))
 		       (t
-			(dbug "master something else? ~s~%" (second r)))))
-
-                     ;; Input from the outer terminal
+			(dbugf :lisp-term "master something else? ~s~%"
+                               (second r)))))
+                   ;; Input from the outer terminal
 		   (when (eq (car r) tty)
 		     (case (second r)
 		       (:read
-			(dbug "tty read~%")
+			(dbugf :lisp-term "tty read~%")
 			(process-keys *term*))
 		       (:write
-			(dbug "tty write~%")
+			(dbugf :lisp-term "tty write~%")
 			(finish-output ansi)
 			(terminal-finish-output out-term))
 		       (t
-			(dbug "tty ~s~%" (second r))))))))))))
+			(dbugf :lisp-term "tty ~s~%" (second r))))))))))))
       (cffi:foreign-free input)
       (uos:posix-close slave)
+      (uos:posix-close (term-slave2 *term*))
       (uos:posix-close master)
       ;; We shouldn't have to do this, right?
       ;; (when (typep out-term 'terminal-ansi:terminal-ansi)
