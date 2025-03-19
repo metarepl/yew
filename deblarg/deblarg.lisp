@@ -643,10 +643,6 @@ program that messes with the terminal, we can still type at the debugger."
 ;;;    (Format *debug-io* "Exiting the debugger level ~d~%" *repl-level*)
       (reset-visual))))
 
-(defun in-emacs-p ()
-  "Return true if we're being run under Emacs, like probably in SLIME."
-  (nos:env "EMACS"))
-
 (defvar *saved-debugger-hook* nil
   "The old value of *debugger-hook*, so we can restore it.")
 

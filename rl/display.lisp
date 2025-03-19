@@ -162,7 +162,9 @@ or NIL is there is none."
 ;; XXX this sucks, and is probably the wrong approach
 (defun in-emacs-p ()
   "Return true if we're being run under Emacs, like probably in SLIME."
-  (and (nos:env "EMACS") t))
+  (and (or (nos:env "EMACS")
+           (nos:env "INSIDE_EMACS"))
+       t))
 
 (defun dumb-terminal-p ()
   "Return true if we're in some kind of dumb terminal which we shouldn't expect

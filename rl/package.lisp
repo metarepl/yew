@@ -80,6 +80,7 @@
    #:db-history-store
    #:db-history-store-connection
    #:complete-filename-command
+   #:in-emacs-p
    ;; Things for defining commands
    #:with-external
    #:defmulti
