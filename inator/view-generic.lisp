@@ -32,4 +32,4 @@ in inators.")
 (defgeneric view-raw (thing)
   (:documentation "View the raw data of ‘thing’."))
 
-;; EOF
+;; End
