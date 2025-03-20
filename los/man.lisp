@@ -270,6 +270,7 @@ Return a list of (<entry> <section>), or just ENTRY if something goes wrong."
     (section   manual-section :short-arg #\s :help "Show page from section.")
     (all       boolean :short-arg #\a :help "Show all matching pages.")
     (rehash    boolean :short-arg #\r :help "Re-calculate caches.")
+    (local     boolean :short-arg #\l :help "Use a file as input.")
     (use-pager boolean :short-arg #\p :default t
      :help "True to view the output in the pager.")
     (path string :short-arg #\M
@@ -336,6 +337,7 @@ Return a list of (<entry> <section>), or just ENTRY if something goes wrong."
       ;;#+linux (princ "-Tutf8 " str) ; force fancy text
       (when apropos (format str "-k ~a " apropos))
       (when all     (format str "-a "))
+      (when local   (format str "-l "))
       #+openbsd (format str "-O width=~a " cols)
       (when section (format str "~a " section))
       (when path    (format str "-M ~a " path)))
