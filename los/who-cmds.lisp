@@ -48,12 +48,14 @@
 		      #-linux (default-utmpx-file +UTXDB-LASTLOGIN+))))))
 
 (lish:defcommand uptime
-  ((pretty boolean :short-arg #\p
+  ((process boolean :short-arg #\p
+    :help "True to show uptimes for the process too.")
+   (long boolean :short-arg #\l
     :help "True to show in a long drawn-out format, mostly for gloating.")
    (show-since boolean :short-arg #\s
     :help "True to show the time the system has been up since."))
   "Show how long the system has been running."
-  (print-uptime :pretty pretty :show-since show-since))
+  (print-uptime :pretty long :show-since show-since :process process))
 
 (lish:defcommand w
   ((no-header boolean :short-arg #\h :help "True to omit the header.")
