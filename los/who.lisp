@@ -154,60 +154,88 @@ If FROM-DAYS-P is true, days are the biggest units to break SECONDS into."
        ,@body)))
 
 #+unix
-(defun print-uptime (&key (stream *standard-output*) pretty show-since short)
+(defun process-uptime (&key (pid (nos:current-process-id)))
+  "Return a dtime duration of how long the process has been running. The process
+is given in ‘pid’ which defaults to the current process."
+  (let ((start-time (uos::unix-process-start-time (uos:system-process-info pid)))
+        (ticks-per-second (uos:get-system-info :clk-tck))
+        (system-uptime (nos:get-system-info :uptime)))
+    (make-dtime-as (- system-uptime (/ start-time ticks-per-second)) :seconds)))
+
+#+unix
+(defun print-uptime (&key (stream *standard-output*) pretty show-since short
+                       process)
   (let* ((info (get-system-info '(:uptime :load-averages)))
 	 (uptime (cdr (assoc :uptime info)))
 	 (one (elt (cdr (assoc :load-averages info)) 0))
 	 (five (elt (cdr (assoc :load-averages info)) 1))
 	 (fifteen (elt (cdr (assoc :load-averages info)) 2))
 	 to-string)
-    (when (null stream)
-      (setf stream (make-string-output-stream)
-	    to-string t))
-    (cond
-      (pretty
-       (when (not short)
-	 (write-string "up " stream))
-       ;; @@@ Maybe we could use date-string :format relative?
-       (with-time-units (uptime)
-	 (when (not (zerop millennia))
-	   (format stream "~a millenni~a, " millennia
-		   (if (> millennia 1) "a" "um")))
-	 (when (not (zerop centuries))
-	   (format stream "~a centur~:@p, " centuries))
-	 (when (not (zerop decades))
-	   (format stream "~a decade~:p, " decades))
-	 (when (not (zerop years))
-	   (format stream "~a year~:p, " years))
-	 (when (not (zerop weeks))
-	   (format stream "~a week~:p, " weeks))
-	 (when (not (zerop days))
-	   (format stream "~a day~:p, " days))
-	 (when (not (zerop hours))
-	   (format stream "~a hour~:p, " hours))
-	 (when (not (zerop minutes))
-	   (format stream "~a minute~:p" minutes))
-	 (when (not short)
-	   (terpri stream))))
-      (show-since
-       (format stream "~a~%"
-	       (date-string :time (- (get-universal-time) uptime))))
-      (t
-       (with-time-units (uptime :from-days-p t)
-	 (format stream " ~a up " (format-date "~2,'0d:~2,'0d:~2,'0d"
-					       (:hours :minutes :seconds)))
-	 (when (>= days 1)
-	   (format stream "~d day~:p, " days))
+    (flet ((print-long (uptime &optional (prefix "up "))
+             (when (not short)
+	       (write-string prefix stream))
+             ;; @@@ Maybe we could use date-string :format relative?
+             (with-time-units (uptime)
+	       (when (not (zerop millennia))
+	         (format stream "~a millenni~a, " millennia
+		         (if (> millennia 1) "a" "um")))
+	       (when (not (zerop centuries))
+	         (format stream "~a centur~:@p, " centuries))
+	       (when (not (zerop decades))
+	         (format stream "~a decade~:p, " decades))
+	       (when (not (zerop years))
+	         (format stream "~a year~:p, " years))
+	       (when (not (zerop weeks))
+	         (format stream "~a week~:p, " weeks))
+	       (when (not (zerop days))
+	         (format stream "~a day~:p, " days))
+	       (when (not (zerop hours))
+	         (format stream "~a hour~:p, " hours))
+	       (when (not (zerop minutes))
+	         (format stream "~a minute~:p" minutes))
+	       (when (not short)
+	         (terpri stream)))))
+      (when (null stream)
+        (setf stream (make-string-output-stream)
+	      to-string t))
+      (cond
+        (pretty
+         (print-long uptime)
+         (when process
+           (print-long (dtime-seconds (process-uptime)) "process up ")))
+        (show-since
+         (format stream "~a~:[~; system~]~%"
+	         (date-string :time (- (get-universal-time) uptime))
+                 process)
+         (when process
+           (format stream "~a process~%"
+	           (date-string :time (- (get-universal-time)
+                                         (dtime-seconds (process-uptime)))))))
+        (t
+         (with-time-units (uptime :from-days-p t)
+	   (format stream " ~a up " (format-date "~2,'0d:~2,'0d:~2,'0d"
+					         (:hours :minutes :seconds)))
+	   (when (>= days 1)
+	     (format stream "~d day~:p, " days))
 
-	 (if (>= hours 1)
-	     (format stream "~2,,,'0a:~2,,,'0a,  " hours minutes)
-	     (format stream "~a min~:p,  " minutes))
+	   (if (>= hours 1)
+	       (format stream "~2,,,'0a:~2,,,'0a,  " hours minutes)
+	       (format stream "~a min~:p,  " minutes))
 
-	 (format stream "~d user~:*~p,  " (length (users-logged-in)))
-	 (format stream
-		 "load average: ~4,2f, ~4,2f, ~4,2f~%" one five fifteen))))
-    (when to-string
-      (get-output-stream-string stream))))
+	   (format stream "~d user~:*~p,  " (length (users-logged-in)))
+	   (format stream
+		   "load average: ~4,2f, ~4,2f, ~4,2f~%" one five fifteen))
+         (when process
+           (with-time-units ((dtime-seconds (process-uptime)) :from-days-p t)
+             (format stream "process up ")
+	     (when (>= days 1)
+	       (format stream "~d day~:p " days))
+
+	     (if (>= hours 1)
+	         (format stream "~2,,,'0a:~2,,,'0a~%" hours minutes)
+	         (format stream "~a min~:p~%" minutes))))))
+      (when to-string
+        (get-output-stream-string stream)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; w (or who-what)
