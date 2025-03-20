@@ -519,6 +519,7 @@ OUT-STREAM. See pipe-program. Return an output stream and a process ID."
   (resident-size   0 :type integer)
   percent-cpu
   (nice-level	   0 :type integer)
+  (start-time      0 :type integer)
   usage
   command
   (args #() #|:type vector |#))
@@ -526,41 +527,115 @@ OUT-STREAM. See pipe-program. Return an output stream and a process ID."
 (defvar *system-process-type* 'unix-process
   "Type of system specific process information.")
 
+#+linux
+(progn
+  (define-constant +linux-stat-base+
+      #((pid . "process id")
+        (tcomm . "filename of the executable")
+        (state . #.(s+ "state (R is running, S is sleeping, D is sleeping in"
+                    " an uninterruptible wait, Z is zombie, T is traced or "
+                    "stopped)"))
+        (ppid . "process id of the parent process")
+        (pgrp . "pgrp of the process")
+        (sid . "session id")
+        (tty_nr . "tty the process uses")
+        (tty_pgrp . "pgrp of the tty")
+        (flags . "task flags")
+        (min_flt . "number of minor faults")
+        (cmin_flt . "number of minor faults with child’s")
+        (maj_flt . "number of major faults")
+        (cmaj_flt . "number of major faults with child’s")
+        (utime . "user mode jiffies")
+        (stime . "kernel mode jiffies")
+        (cutime . "user mode jiffies with child’s")
+        (cstime . "kernel mode jiffies with child’s")
+        (priority . "priority level")
+        (nice . "nice level")
+        (num_threads . "number of threads")
+        (it_real_value . "(obsolete, always 0)")
+        (start_time . "time the process started after system boot")
+        (vsize . "virtual memory size")
+        (rss . "resident set memory size")
+        (rsslim . "current limit in bytes on the rss")
+        (start_code . "address above which program text can run")
+        (end_code . "address below which program text can run")
+        (start_stack . "address of the start of the main process stack")
+        (esp . "current value of ESP")
+        (eip . "current value of EIP")
+        (pending . "bitmap of pending signals")
+        (blocked . "bitmap of blocked signals")
+        (sigign . "bitmap of ignored signals")
+        (sigcatch . "bitmap of caught signals")
+        (place_holder1 . #.(s+ "(place holder, used to be the wchan address, "
+                            "use /proc/PID/wchan instead)"))
+        (place_holder2 . "(place holder)")
+        (place_holder3 . "(place holder)")
+        (exit_signal . "signal to send to parent thread on exit")
+        (task_cpu . "which CPU the task is scheduled on")
+        (rt_priority . "realtime priority")
+        (policy . "scheduling policy (man sched_setscheduler)")
+        (blkio_ticks . "time spent waiting for block IO")
+        (gtime . "guest time of the task in jiffies")
+        (cgtime . "guest time of the task children in jiffies")
+        (start_data . "address above which program data+bss is placed")
+        (end_data . "address below which program data+bss is placed")
+        (start_brk . #.(s+ "address above which program heap can be expanded "
+                        "with brk()"))
+        (arg_start . "address above which program command line is placed")
+        (arg_end . "address below which program command line is placed")
+        (env_start . "address above which program environment is placed")
+        (env_end . "address below which program environment is placed")
+        (exit_code . #.(s+ "the thread’s exit_code in the form reported by"
+                        "the waitpid system call")))
+    "Describes the fields in Linux /proc/$PID/stat." 'equalp)
+
+  (define-constant +linux-stat-index+
+      (let ((a (make-array (length +linux-stat-base+))))
+        (loop :for i :from 0
+              :for (name . nil) :across +linux-stat-base+
+              :do (setf (aref a i) (cons name i)))
+        a)
+    "Field index numbers for /proc/$pid/stat" 'equalp)
+
+  (eval-when (:compile-toplevel :load-toplevel :execute)
+    (defun stat-index (name)
+      "Return the index number for /proc/$PID/stat field ‘name’."
+      (cdr (find name +linux-stat-index+ :key #'car)))))
+
 (defun system-process-info (id)
   "Return the system-process-type for the given PID, or NIL if we can't get it
 for some reason, most likely becuase the process doesn't exist anymore."
   #+linux
   (let (proc line pid raw-line open-pos close-pos cmd uid)
     (handler-case
-	(labels
-	    ((pos (p)
-	       "Adusted element in stat line so we can use documented indices."
-	       (elt line (- p 2))))
-	  (with-open-file (stm (s+ "/proc/" id "/stat"))
-	    (setf raw-line (read-line stm)
-		  open-pos (position #\( raw-line)
-		  close-pos (position #\) raw-line :from-end t)
-		  line (split-sequence
-			#\space (subseq raw-line (+ 2 close-pos)))
-		  cmd (subseq raw-line (position #\( raw-line) close-pos)
-		  pid (etypecase id
-			(integer id)
-			(string (parse-integer id)))
-		  uid (file-status-uid (stat (s+ "/proc/" id)))
-		  proc (make-unix-process
-			:id pid
-			:parent-id (parse-integer (pos 3))
-			:group-id (parse-integer (pos 4))
-			:user-id uid
-			:terminal (parse-integer (pos 6))
-			:text-size (parse-integer (pos 22))
-			:resident-size (parse-integer (pos 23))
-			:percent-cpu 0
-			:nice-level (parse-integer (pos 18))
-			:usage nil
-			:command (subseq raw-line (1+ open-pos) close-pos)
-			:args (or (ignore-errors (get-process-command-line pid))
-				  cmd)))))
+      (macrolet ((ff (p)
+                   `(parse-integer (elt line (- ,p 2)))))
+        (with-open-file (stm (s+ "/proc/" id "/stat"))
+	  (setf raw-line (read-line stm)
+		open-pos (position #\( raw-line)
+		close-pos (position #\) raw-line :from-end t)
+		line (split-sequence
+		      #\space (subseq raw-line (+ 2 close-pos)))
+		cmd (subseq raw-line (position #\( raw-line) close-pos)
+		pid (etypecase id
+		      (integer id)
+		      (string (parse-integer id)))
+		uid (file-status-uid (stat (s+ "/proc/" id)))
+		proc (make-unix-process
+		      :id pid
+		      :parent-id (ff #.(stat-index 'ppid))
+		      :group-id (ff #.(stat-index 'pgrp))
+		      :user-id uid
+		      :terminal (ff #.(stat-index 'tty_nr))
+		      :text-size (ff #.(stat-index 'vsize))
+		      :resident-size (ff #.(stat-index 'rss))
+		      :percent-cpu 0
+		      :nice-level (ff #.(stat-index 'nice))
+		      :start-time (ff #.(stat-index 'start_time))
+		      :usage nil
+		      :command (subseq raw-line (1+ open-pos) close-pos)
+		      :args (or (ignore-errors (get-process-command-line pid))
+				cmd)))))
       (file-error () nil))
     proc)
   #-linux
