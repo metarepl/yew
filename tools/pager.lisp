@@ -2595,6 +2595,8 @@ q - Abort")
   (some (_ (funcall _ obj))
 	'(streamp consp stringp pathnamep)))
 
+;; @@@ Make this be generated!
+;; It shoud be possible now with key-definition-category
 (defmethod help ((pager pager))
   (sub-page (output)
     (format output
@@ -2619,6 +2621,8 @@ compatible with 'less', 'vi' and 'emacs'.
   ^E :END			Scroll to the end of the line.
   < g M-<			Go to the beginning of the stream.
   > G M->			Go to the end of the stream.
+  s                             Skip forward
+  S                             Skip backward
 
 [1mSearching[0m
   / ^S				Search forward.
