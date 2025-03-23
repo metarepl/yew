@@ -749,6 +749,7 @@ zero, read until we get an EOF."
 replacements. So far we support:
   %b / %B  Bytes at current postion / Total bytes
   %l / %L  Current line / Maximum line
+  %w       Line bytes in binary mode.
   %p       Percentage line
   %f       File name
   %%       A percent character '%'.
@@ -773,6 +774,7 @@ replacements. So far we support:
 		   (#\p (princ (percentage pager) str))
 		   (#\% (princ #\% str))
 		   (#\f (write-string (stream-name stream) str))
+                   (#\w (princ (line-bytes) str))
 		   (#\&
 		    (when filter-exprs (princ " && " str))
 		    (when keep-expr    (princ " ^^ " str))))))
@@ -2165,7 +2167,7 @@ byte-pos."
 (defun show-info (pager)
   "Show information about the stream."
   (with-slots (seekable) pager
-    (message pager (format-prompt pager "%f %l of %L %b/%B ~:[un~;~]seekable")
+    (message pager (format-prompt pager "%f %l of %L %b/%B %w ~:[un~;~]seekable")
 	     seekable)))
 
 (defun show-detailed-info (pager)
