@@ -149,6 +149,8 @@ The shell command takes any number of file names.
     (#\^                . keep-lines)
     (#\&                . filter-lines)
     (#\*                . filter-more)
+    (#\w                . increase-width)
+    (#\W                . decrease-width)
     ))
 
 (defparameter *escape-keymap* (build-escape-map *normal-keymap*))
@@ -188,9 +190,6 @@ The shell command takes any number of file names.
    (we-opened
     :initarg :we-opened :accessor pager-we-opened :type boolean :initform nil
     :documentation "True if we opened the stream and should close it.")
-   (binary
-    :initarg :binary :accessor pager-binary :initform nil :type boolean
-    :documentation "True for binary mode.")
    (search-string
     :initarg :search-string :accessor pager-search-string :initform nil
     :documentation "If non-nil search for and highlight")
@@ -340,7 +339,10 @@ from theme value (:program :empty-line-indicator :style)")
    ;;  :initform 0 :type fixnum
    ;;  :documentation
    ;;  "The offset of the start of the buffer, so it acts like a ring buffer.")
-   )
+   (custom-width
+    :initarg :custom-width :accessor pager-custom-width
+    :type (or fixnum null) :initform nil
+    :documentation "Customized bytes in a line."))
   (:documentation "Pager for binary data."))
 
 (defvar *pager* nil
@@ -369,7 +371,6 @@ but perhaps reuse some resources."))
 	;; (pager-page-size o) 0
 	(pager-got-eof o) nil
 	;; (pager-seekable o) nil
-	(pager-binary o) nil
 	(pager-search-string o) nil
 	(pager-filter-exprs o) nil
 	(pager-keep-expr o) nil
@@ -1107,15 +1108,11 @@ line : |----||-------||---------||---|
 	      (display-prompt pager)))))))
 
 (defun hex-len ()
-  ;;(- (truncate (* 3/4 (tt-width))) 4)
-  ;;(- (truncate (/ 3/4 (/ 1 (tt-width)))) 4)
-  ;;(- (truncate (/ 3/4 (/ 1 (tt-width)))) 4)
-  (* (line-bytes) 3)
-  )
+  (* (line-bytes) 3))
 
 (defun line-bytes ()
-  ;;(1- (truncate (/ 3/4 (/ 1 (tt-width)) 3))))
-  (truncate (/ 3/4 (/ 1 (tt-width)) 3)))
+  (or (pager-custom-width *pager*)
+      (truncate (tt-width) 4)))
 
 (defun search-bytes (string buffer &key start2 from-end)
   "Return the position of ‘string’ in a byte array ‘buffer’. Respects the
@@ -2046,6 +2043,40 @@ byte-pos."
         (decf byte-pos amount)
         (byte-pos-changed pager)))))
 
+(defmethod increase-width ((pager text-pager))
+  "Increase the display width."
+  (declare (ignore pager))
+  ;; @@@ Don't do anything for now.
+  )
+
+(defmethod increase-width ((pager binary-pager))
+  "Increase the display width."
+  (with-slots (prefix-arg custom-width) pager
+    (when (not custom-width)
+      (setf custom-width (line-bytes)))
+    (let* ((amount (or prefix-arg 1))
+           (new-width (+ custom-width amount)))
+      ;; @@@ we should probably defer to hex-len?
+      (when (< (+ new-width (* new-width 3)) (tt-width))
+        (incf custom-width amount)
+        (resize pager)))))
+
+(defmethod decrease-width ((pager text-pager))
+  "Decrease the display width."
+  (declare (ignore pager))
+  ;; @@@ Don't do anything for now.
+  )
+
+(defmethod decrease-width ((pager binary-pager))
+  "Decrease the display width."
+  (with-slots (prefix-arg custom-width) pager
+    (when (not custom-width)
+      (setf custom-width (line-bytes)))
+    (let ((amount (or prefix-arg 1)))
+      (when (>= (- custom-width amount) 1)
+        (decf custom-width amount)
+        (resize pager)))))
+
 (defmethod search-command ((pager pager))
   "Search forwards for something in the stream."
   (with-slots (search-string) pager
@@ -2598,8 +2629,9 @@ q - Abort")
 ;; @@@ Make this be generated!
 ;; It shoud be possible now with key-definition-category
 (defmethod help ((pager pager))
-  (sub-page (output)
-    (format output
+  (let ((binary-p (getf (pager-options pager) :binary)))
+    (sub-page (output)
+      (format output
 "Hi! You are using Nibby's pager. You seem to have hit '~a' again, which gives a
 summary of commands. Press 'q' to exit this help. The keys are superficially
 compatible with 'less', 'vi' and 'emacs'.
@@ -2643,7 +2675,18 @@ compatible with 'less', 'vi' and 'emacs'.
   M-p				View the previous file.
   M-l                           Show the file list.
 
-[1mMore information[0m
+" output)
+    (when binary-p
+      (write-string
+"[1mBinary mode commands[0m
+  s 				Skip bytes forward.
+  S				Skip bytes backward.
+  w				Increase view width.
+  W				Decrease view width.
+
+" output))
+    (write-string
+"[1mMore information[0m
   ^H :BACKSPACE			Extended help.
   = ^G				Show information about the stream.
   V				Show the pager version.
@@ -2660,7 +2703,7 @@ compatible with 'less', 'vi' and 'emacs'.
     b B                           Binary mode.
 
 Press 'q' to exit this help.
-" output)))
+" output))))
 
 (defun describe-bindings (pager)
   "Show help on pager key commands."
