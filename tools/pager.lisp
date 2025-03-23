@@ -8,7 +8,10 @@
 As you may know, we can only see so much at one time. A paginator is the
 traditional solution, which allows one to scroll through textual output. The
 paginator is a small, and simple program which should start up quickly and be
-able to be conviently used as the last step of an output pipline.
+able to be conviently used as the last step of an output pipline. This pager
+has a binary data mode in case you are so inclined.
+
+Once in the pager press '?' to see a description of the command keys.
 
 SYNOPSIS
   pager files...                                        [shell command]
@@ -190,6 +193,9 @@ The shell command takes any number of file names.
    (we-opened
     :initarg :we-opened :accessor pager-we-opened :type boolean :initform nil
     :documentation "True if we opened the stream and should close it.")
+   (binary
+    :initarg :binary :accessor pager-binary :initform nil :type boolean
+    :documentation "True for binary mode.")
    (search-string
     :initarg :search-string :accessor pager-search-string :initform nil
     :documentation "If non-nil search for and highlight")
@@ -343,6 +349,8 @@ from theme value (:program :empty-line-indicator :style)")
     :initarg :custom-width :accessor pager-custom-width
     :type (or fixnum null) :initform nil
     :documentation "Customized bytes in a line."))
+  (:default-initargs
+   :binary t)
   (:documentation "Pager for binary data."))
 
 (defvar *pager* nil
@@ -371,6 +379,7 @@ but perhaps reuse some resources."))
 	;; (pager-page-size o) 0
 	(pager-got-eof o) nil
 	;; (pager-seekable o) nil
+        (pager-binary o) nil
 	(pager-search-string o) nil
 	(pager-filter-exprs o) nil
 	(pager-keep-expr o) nil
