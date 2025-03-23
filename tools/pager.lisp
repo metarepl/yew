@@ -24,6 +24,7 @@ The shell command takes any number of file names.
 	:result :view-generic :view)
   (:export
    #:*pager-prompt*
+   #:*binary-pager-prompt*
    #:*empty-indicator*
    #:*default-mutate-function*
    #:page
@@ -39,13 +40,6 @@ The shell command takes any number of file names.
    ))
 (in-package :pager)
 
-;; TODO:
-;;  - sub-files for keep & filter ?
-;;  - syntax highlighting
-;;  - big stream issues?
-;;    - direct read for files
-;;    - option to use tmp file for pipe (disk vs mem tradeoff)
-
 (define-constant +digits+ #(#\0 #\1 #\2 #\3 #\4 #\5 #\6 #\7 #\8 #\9)
   "For reading the numeric argument." 'equalp)
 
@@ -60,7 +54,12 @@ The shell command takes any number of file names.
 
 ;; Since *prompt* is taken on some implementations.
 (defvar *pager-prompt* nil
-  "The current default prompt. Supports formatting as done by FORMAT-PROMPT.")
+  "The current default prompt for text mode. Supports formatting as done by
+‘format-prompt’.")
+
+(defvar *binary-pager-prompt* nil
+  "The current default prompt for binary mode. Supports formatting as done by
+‘format-prompt’.")
 
 (defkeymap *help-keymap* ()
   `(
@@ -806,19 +805,19 @@ the primary result printed as a string."
     (tt-move-to (1- (tt-height)) 0)
     (tt-erase-to-eol)
     (tt-normal)
-    ;; (tt-write-span `(,@modeline-style ,(format-prompt pager)))
-    (let ((prompt-string
-	   (symbolic-prompt-to-string
-	    pager
-	    (or *pager-prompt*
-		(typecase pager
-		  (binary-pager *default-binary-pager-prompt*)
-		  (t *default-text-pager-prompt*))))))
-      (tt-write-span `( ; ,@modeline-style
-		       ,@(when (not *pager-prompt*)
-			   modeline-style)
-		       ,(osubseq prompt-string
-				 0 (min (tt-width) (olength prompt-string)))))
+    (let* ((base-prompt
+             (typecase pager
+	       (binary-pager
+                (or *binary-pager-prompt* *default-binary-pager-prompt*))
+	       (t
+                (or *pager-prompt* *default-text-pager-prompt*))))
+           (prompt (symbolic-prompt-to-string pager base-prompt))
+           (custom-prompt-p (or *pager-prompt* *binary-pager-prompt*)))
+      (tt-write-span
+       ;; Only use the modeline-style when it's not a custom prompt.
+       `(,@(when (not custom-prompt-p) modeline-style)
+         ;; Clip to the screen
+	 ,(osubseq prompt 0 (min (tt-width) (olength prompt)))))
       (tt-normal))))
 
 (defun display-message (format-string &rest args)
