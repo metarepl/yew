@@ -106,6 +106,8 @@ The shell command takes any number of file names.
     (#\g		. move-to-top)
     (#\>		. move-to-bottom)
     (#\G		. move-to-bottom)
+    (#\s                . skip-forward)
+    (#\S                . skip-backward)
     (#\/		. search-command)
     (,(ctrl #\R)	. search-backward-command)
     (#\n		. search-next)
@@ -2015,12 +2017,34 @@ byte-pos."
   (with-slots (prefix-arg page-size byte-pos byte-count) pager
     (let ((page-bytes (* page-size (line-bytes))))
       (if prefix-arg
-	  (progn
-	    (go-to-line pager prefix-arg)
-	    (byte-pos-changed pager))
-	  (progn
-	    (setf byte-pos (max 0 (- byte-count page-bytes)))
-	    (byte-pos-changed pager))))))
+	  (go-to-line pager prefix-arg)
+	  (setf byte-pos (max 0 (- byte-count page-bytes))))
+      (byte-pos-changed pager))))
+
+(defmethod skip-forward ((pager text-pager))
+  "Skip forward ‘prefix-arg’ lines."
+  ;; We can't really go by characters, so just go by lines.
+  (next pager))
+
+(defmethod skip-forward ((pager binary-pager))
+  "Seek forward ‘prefix-arg’ or 1 bytes."
+  (with-slots (prefix-arg byte-pos byte-count) pager
+    (let ((amount (or prefix-arg 1)))
+      (when (< (+ byte-pos amount) byte-count)
+        (incf byte-pos amount)
+        (byte-pos-changed pager)))))
+
+(defmethod skip-backward ((pager text-pager))
+  "Skip backward ‘prefix-arg’ lines."
+  (previous pager))
+
+(defmethod skip-backward ((pager binary-pager))
+  "Seek backward ‘prefix-arg’ or 1 bytes."
+  (with-slots (prefix-arg byte-pos byte-count) pager
+    (let ((amount (or prefix-arg 1)))
+      (when (plusp (- byte-pos amount))
+        (decf byte-pos amount)
+        (byte-pos-changed pager)))))
 
 (defmethod search-command ((pager pager))
   "Search forwards for something in the stream."
