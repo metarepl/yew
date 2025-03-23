@@ -654,7 +654,8 @@ zero, read until we get an EOF."
 		 (file-len (file-length stream))
 		 (pos (or (file-position stream)
 			  (clamp byte-pos 0 file-len)))
-		seek-succeeded)
+                 (saved-byte-pos byte-pos)
+		 seek-succeeded)
 	    (when (not seekable)
 	      (error "Unseekable binary streams not implemented yet."))
 	    (when (< (length buffer) read-size)
@@ -681,6 +682,7 @@ zero, read until we get an EOF."
 		   ;; 	 line
 		   ;; 	 (process-line line))
 		   ;; (setf byte-pos (+ buffer-start (length buffer)))
+                   (setf byte-pos (clamp saved-byte-pos 0 (1- file-len)))
 		   ))))
       (end-of-file (c)
 	;; Be quiet about EOFs. Some systems seem to get them more than others.
@@ -1180,7 +1182,8 @@ end."
 	  (hex-len (hex-len))
 	  (printable (make-fat-string-output-stream))
 	  (ranges (search-byte-ranges pager search-string))
-	  (in-search nil))
+	  (in-search nil)
+          (blue-dot (make-fatchar :c #\. :fg :blue)))
       (assert (>= byte-pos buffer-start))
       (loop
 	 :for i :from (- byte-pos buffer-start) :below (length buffer)
@@ -1205,7 +1208,7 @@ end."
 			   (= (display-length (code-char (aref buffer i))) 1))
 		      (make-fatchar :c (code-char (aref buffer i))
 				    :fg (if in-search :red :white))
-		      (make-fatchar :c #\. :fg :blue))
+		      blue-dot)
 		  printable)
 	   (when (>= len hex-len)
 	     ;; (tt-color :white :black)
