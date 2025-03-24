@@ -293,7 +293,7 @@ the first present value in a list of themes."
     :with node
     :for tt :in theme
     :when (setf node (get-node tt item))
-      :return (values (node-value node) t))
+      :do (return-from theme-value (values (node-value node) t)))
   (values nil nil))
 
 (defmethod (setf theme-value) (value (theme theme) item)
