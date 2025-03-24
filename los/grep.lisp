@@ -21,10 +21,6 @@
 (in-package :grep)
 
 (declaim #.`(optimize ,.(getf los-config::*config* :optimization-settings)))
-;; (declaim (optimize (speed 0) (safety 3) (debug 3)
-;; 		   (space 0) (compilation-speed 0)))
-;; (declaim (optimize (speed 3) (safety 0) (debug 0)
-;; 		   (space 2) (compilation-speed 0)))
 
 (define-constant +color-loop+
     '#1=(:red :yellow :blue :green :magenta :cyan :white . #1#)
@@ -133,14 +129,6 @@ removeed."
     :documentation "Text of the line."))
   (:documentation "Result of grepping."))
 
-#|
-(defmethod print-object ((object grep-result) stream)
-  "Print a file-item to ‘stream’."
-  (with-slots (file line-number) object
-    (print-unreadable-object (object stream :type t)
-      (format stream "~a:~a" file line-number))))
-|#
-
 (defun make-grep-result (&rest keys &key file line-number line)
   (declare (ignorable file line-number line))
   (apply #'make-instance 'grep-result keys))
@@ -198,10 +186,12 @@ e.g.
 		   ":")))
       (cond
 	((or *print-readably* *print-escape*)
-	 (call-next-method))
+         (print-unreadable-object (object stream :type t)
+           (with-slots (file line-number) object
+             (format stream "~a:~a" file line-number))))
 	((typep stream '(or terminal:terminal terminal:terminal-stream
 			 fatchar-io:fat-string-output-stream))
-	 (print-object
+         (princ
 	  (span-to-fat-string
 	   `(,(styled-span (theme-value tt '(:program :grep :filename :style))
 			   file)
