@@ -2053,7 +2053,7 @@ byte-pos."
   "Seek backward ‘prefix-arg’ or 1 bytes."
   (with-slots (prefix-arg byte-pos byte-count) pager
     (let ((amount (or prefix-arg 1)))
-      (when (plusp (- byte-pos amount))
+      (when (>= (- byte-pos amount) 0)
         (decf byte-pos amount)
         (byte-pos-changed pager)))))
 
