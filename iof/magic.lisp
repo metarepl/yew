@@ -417,13 +417,45 @@ make ‘file’ be the last argument."
   (ensure-database)
   (funcall *guess-func* thing :buffer))
 
+(defun seekable-p (stream)
+  (handler-case
+      (let* ((pos (file-position stream))
+	     (result (and pos (file-position stream pos))))
+	(and result t))
+    (stream-error ())))
+
+(defmacro with-going-back ((stream) &body body)
+  (with-names (pos t-stream)
+    `(let* ((,t-stream ,stream)
+            (,pos (file-position ,t-stream)))
+       (unwind-protect
+            (progn ,@body)
+         (file-position ,t-stream ,pos)))))
+
 (defmethod guess-content-type ((thing stream))
   "Guess the content type of a stream. The stream will be used up, so if you
 want to read the contents afterwards, it should be seekable or you should
 probably take a copy beforehand."
   (ensure-database)
-  ;; @@@ XXX This could be wrong because it uses up the stream
-  (funcall *guess-func* (slurp thing :element-type '(unsigned-byte 8)) :buffer))
+  ;; @@@ XXX This is still wrong!
+  (cond
+    ((ignore-errors (namestring thing))
+     (guess-content-type (namestring thing)))
+    ((seekable-p thing)
+     (cond
+       ((ignore-errors (let ((pos (file-position thing)))
+                           (prog1 (read-byte thing)
+                             (file-position thing pos))))
+        (with-going-back (thing)
+          (funcall *guess-func* (slurp thing :element-type '(unsigned-byte 8))
+                   :buffer)))
+       (t
+        (with-going-back (thing)
+          ;; probably normal chars won't work??
+          (funcall *guess-func* (slurp thing) :buffer)))))
+    (t
+     (error
+      "We don't know how to guess an unseekable, non-binary, non-file stream."))))
 
 (defun guess-os-file-type (file-name &key device-contents-p)
   "Return the content-type of ‘file-name’ for special operating system file

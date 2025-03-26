@@ -156,12 +156,16 @@ content-type, and ‘viewer-designator’ can something accepted by
      :do (return (make-content-type :name (cdr type) :category (car type)))))
 
 (defun guess-type (thing)
-  (or
-   ;; The OS guessing has to come first or a directory name "foo.org" will be
-   ;; guessed as an org-mode file instead of a directory.
-   (guess-os-file-type thing)
-   (guess-file-name-type thing)
-   (guess-file-type thing)))
+  (typecase thing
+    ((or pathname nos:path-designator)
+     (or
+      ;; The OS guessing has to come first or a directory name "foo.org" will be
+      ;; guessed as an org-mode file instead of a directory.
+      (guess-os-file-type thing)
+      (guess-file-name-type thing)
+      (guess-file-type thing)))
+    (t
+     (guess-content-type thing))))
 
 (define-condition no-viewer-error (simple-error)
   ()
@@ -236,7 +240,8 @@ or a system command, designated by either a string, or a list of
   (view-file (namestring thing)))
 
 (defmethod view ((thing stream))
-  (view-file thing))
+  (unless (ignore-errors (namestring thing))
+    (view-file thing)))
 
 (defvar *view-things* nil
   "List of things we're currently viewing. Dynamically bound in ‘view-things’.")

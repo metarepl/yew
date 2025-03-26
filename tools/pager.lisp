@@ -1652,7 +1652,16 @@ Returns the the open stream or NIL."
 (defun view-file (pager)
   "View the current file with an appropriate viewer."
   (with-slots (stream) pager
-    (view (or (and (stream-file-p stream) (stream-name stream)) stream))))
+    (cond
+      ((or (and (stream-file-p stream) (stream-name stream))
+           (ignore-errors (seekable-p)))
+       ;; (message-pause "stream-file-p ~s pager-seekable ~s seekable-p ~s"
+       ;;                (stream-file-p stream)
+       ;;                (pager-seekable pager)
+       ;;                (ignore-errors (seekable-p)))
+       (view (stream-name stream)))
+      (t
+       (message pager "Can't view a non-file or non-seekable stream.")))))
 
 (defmethod save-file-as ((pager text-pager))
   "Prompt for a file to save the current buffer as."
