@@ -281,7 +281,11 @@ from theme value (:program :empty-line-indicator :style)")
    (color-bytes
     :initarg :color-bytes :accessor pager-color-bytes
     :initform nil :type boolean
-    :documentation "True for color bytes mode."))
+    :documentation "True for color bytes mode.")
+   (custom-width
+    :initarg :custom-width :accessor pager-custom-width
+    :type (or fixnum null) :initform nil
+    :documentation "Customized bytes in a line."))
   (:default-initargs
    :default-keymap *normal-keymap*
    :mutate-function *default-mutate-function*)
@@ -345,10 +349,7 @@ from theme value (:program :empty-line-indicator :style)")
    ;;  :initform 0 :type fixnum
    ;;  :documentation
    ;;  "The offset of the start of the buffer, so it acts like a ring buffer.")
-   (custom-width
-    :initarg :custom-width :accessor pager-custom-width
-    :type (or fixnum null) :initform nil
-    :documentation "Customized bytes in a line."))
+   )
   (:default-initargs
    :binary t)
   (:documentation "Pager for binary data."))
