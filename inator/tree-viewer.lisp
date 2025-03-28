@@ -324,7 +324,9 @@ generating function, so it will be called only the first time."))
     (cond
       ((or (not (atom tree)) (convertible-atom-p tree))
        (let ((node (make-instance type
-				  :object previous ; tree
+				  :object (if (consp previous)
+                                              (car previous)
+                                              previous)
 				  :open (zerop level))))
 	 (setf (node-branches node)
 	       (cond
@@ -338,16 +340,12 @@ generating function, so it will be called only the first time."))
 		  (loop :with n = (rest tree)
 		     :and result
 		     :do (if (consp n)
-			     ;; (push (car n) result)
-			     (push (make-branch (car n)) result)
+			     (push (make-branch (car n) (car n)) result)
 			     (progn
 			       (when n
 				 (push (make-branch n) result))
 			       (return (nreverse result))))
-		     :do (setf n (cdr n)))
-		  ;; (loop :for n :in (rest tree)
-		  ;;    :collect (make-branch n))
-		  )))
+		     :do (setf n (cdr n))))))
 	 node))
       (t ; atom
        (cond
