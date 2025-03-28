@@ -505,7 +505,7 @@ non-image-file, if it can't figure it out."
   (read-image-with-function file-or-stream #'read-image-synopsis-format))
 
 (defgeneric write-image-format (image stream format)
-  (:documentation "Read an image file or stream with specific format."))
+  (:documentation "Write an image file or stream with specific format."))
 
 (defun write-image (image file-or-stream format)
   "Try to write FILE-OR-STREAM as an image. Signal an error if we fail,
