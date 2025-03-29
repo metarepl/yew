@@ -21,21 +21,84 @@ fail()
   exit 1
 }
 
-program_name=${LISH:=lish}
+if [ x`echo -n` = x'-n' ]; then
+  echon ()
+  {
+    echo "$@\c"
+  }
+else
+  echon ()
+  {
+    echo -n "$@"
+  }
+fi
+
+dirname ()
+{
+  file="$1"
+  if [ -z "$file" ] ; then
+    echo "dirname: missing argument" >&2
+    return 0
+  fi
+
+  saved_IFS="$IFS"
+  IFS=/
+  set $file
+  IFS=$saved_IFS
+
+  case "$file" in
+    (/*)
+      relative=0
+      end="$(($# - 2))"
+      ;;
+    *)
+      relative=1
+      end="$(($# - 1))"
+      ;;
+  esac
+
+  if [ $relative -eq 0 ]; then
+    shift
+  fi
+
+  if [ $relative -eq 1 ]; then
+    if [ $end -le 0 ]; then
+      echon .
+    fi
+  else
+    echon /
+  fi
+
+  i=0
+  while [ $i -lt $end ]; do
+    if [ $i -gt 0 ]; then
+      echon /
+    fi
+    echon $1
+    shift
+    i=$(($i + 1))
+  done
+  echo
+  return 1
+}
+
+source_dir=$(dirname $0)
+program_name="${LISH:=lish}"
+program_source="${source_dir}/${LISH:=lish}"
 prefix=${PREFIX:=/usr/local/}
 destination="${PREFIX}/bin/"
 try_sudo=
 
-if [ -z "$program_name" ]; then
+if [ -z "$program_source" ]; then
   fail '$LISH is not set or is empty.'
 fi
-if [ ! -e "$program_name" ]; then
+if [ ! -e "$program_source" ]; then
   fail "$program_name doesn't exist."
 fi
-if [ ! -f "$program_name" ]; then
+if [ ! -f "$program_source" ]; then
   fail "$program_name isn't a regular file."
 fi
-if [ ! -x "$program_name" ]; then
+if [ ! -x "$program_source" ]; then
   fail "$program_name isn't executable."
 fi
 
@@ -76,7 +139,7 @@ if [ -f "${new_name}" ] ; then
 fi
 
 printf "Copying $program_name to $destination..."
-$try_sudo cp "$program_name" "$destination" || \
+$try_sudo cp "$program_source" "$destination" || \
   fail "Couldn't copy $program_name to $destination. Maybe you need root?"
 echo "OK"
 
