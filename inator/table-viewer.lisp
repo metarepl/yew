@@ -14,11 +14,13 @@
    #:table-viewer-table
    #:table-viewer-renderer
    #:table-viewer-recalculate-sizes
+   #:table-viewer-last-sort-direction
    #:table-point
    #:table-point-row
    #:table-point-col
    #:hide-column
    #:set-column-hidden-state
+   #:sort-table-in-direction
    #:view-cell
    #:current-cell
    #:cell-box
@@ -86,7 +88,7 @@ for a range of rows, or a table-point for a specific item,"
     :initform -1 :type fixnum
     :documentation "The cached number of rows of the table data.")
    (last-sort-direction
-    :initarg :last-sort-direction :accessor last-sort-direction
+    :initarg :last-sort-direction :accessor table-viewer-last-sort-direction
     :initform nil :type (or null (member :ascending :descending))
     :documentation
     "The direction of the last sort, or NIL if there wasn't one.")
