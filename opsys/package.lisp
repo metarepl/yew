@@ -117,6 +117,7 @@
    #:file-exists
    #:os-delete-file
    #:os-rename-file
+   #:os-move-file
    #:with-os-file
    #:set-file-time
    #:make-symbolic-link

@@ -43,6 +43,7 @@
 		   (:file "environmental")
 		   (:file "users")
 		   (:file "filesystem1")
+		   (:file "filesystem2")
 		   (:file "memory")
 		   (:file "signals")
 		   (:file "processes")

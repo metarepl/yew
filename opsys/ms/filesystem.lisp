@@ -447,13 +447,13 @@ Doesn't operate on streams."
   (with-wide-string (w-path (safe-namestring path))
     (syscall (%delete-file w-path))))
 
-(defmethod os-rename-file ((from string) (to string))
+(defmethod os-rename-file ((from string) (to string) &key destroy)
   "Rename the file ‘from’ to the file ‘to’. Doesn't monkey with the names,
 which should be a strings. It doesn't operate on streams. CAUTION: If ‘to’
 already exists, it will be replaced, effectively deleting it."
   ;; (syscall (posix-rename (safe-namestring from) (safe-namestring to))))
   ;; (syscall (posix-rename from to))
-  (declare (ignore from to))
+  (declare (ignore from to destroy))
   (missing-implementation 'os-rename-file))
 
 ;; For sahre-mode

@@ -250,8 +250,11 @@ actually exists.")
 (defmethod os-delete-file (path)
   (os-delete-file (os-namestring path)))
 
-(defmethod os-rename-file (from to)
-  (os-rename-file (os-namestring from) (os-namestring to)))
+(defmethod os-rename-file (from to &key destroy)
+  (os-rename-file (os-namestring from) (os-namestring to) :destroy destroy))
+
+(defmethod os-move-file (from to &key destroy)
+  (os-move-file (os-namestring from) (os-namestring to) :destroy destroy))
 
 (defmethod set-file-time ((file pathname) &key access-time modification-time)
   (set-file-time (os-namestring file) :access-time access-time
@@ -506,6 +509,15 @@ if not given.")
 (defosfun without-access-errors (&body body)
   "Evaluate the body while ignoring typical file access error from system
 calls. Returns NIL when there is an error.")
+
+
+;; This is bad since it changes cwd for the whole process not just the
+;; thread. We should really make everything that deals with files respect
+;; something like *current-directory*, maybe by using openat, etc versions of
+;; system calls, if that's even possible with the crap way unix is
+;; designed. *default-pathname-defaults* is too complicated and buggy.
+;;
+;; You should basically try to never use this.
 
 (defmacro in-directory ((dir) &body body)
   "Evaluate the body with the current directory set to DIR."

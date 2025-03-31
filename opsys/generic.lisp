@@ -12,6 +12,7 @@
    #:file-exists
    #:os-delete-file
    #:os-rename-file
+   #:os-move-file
    #:set-file-time
    #:make-symbolic-link
    #:symbolic-link-target
@@ -58,11 +59,16 @@ for long."))
    "Delete a file. Doesn't monkey with the name, which should be a string.
 Doesn't operate on streams."))
 
-(defgeneric os-rename-file (from to)
+(defgeneric os-rename-file (from to &key destroy)
   (:documentation
-   "Rename a file called ‘from’ to be called ‘to’. Doesn't monkey with the names,
-which should be a strings. It doesn't operate on streams. CAUTION: If ‘to’
-already exists, it will be replaced, effectively deleting it."))
+   "Rename a file called ‘from’ to be called ‘to’. CAUTION: If ‘to’ already
+exists and ‘destroy’ is true, it will be replaced, effectively deleting it."))
+
+(defgeneric os-move-file (from to &key destroy)
+  (:documentation
+   "Move or rename the file ‘from’ to the file ‘to’. If ‘to’ is a directory,
+move ‘from’ into it. CAUTION: If ‘to’ already exists and isn't a directory
+and ‘destroy’ is true, it will be replaced effectively deleting it."))
 
 (defgeneric set-file-time (path &key access-time modification-time)
   (:documentation

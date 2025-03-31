@@ -636,6 +636,7 @@ C library function getcwd."
 ;; @@@ This probably should be the system specific part and then read-directory
 ;; and map-directory could be in the generic code, but I'd have to work out
 ;; at least all the symbols mentioned above.
+(eval-when (:compile-toplevel :load-toplevel :execute)
 (defmacro %with-directory-entries ((&key result
 				   ;; dir append-type full omit-hidden errorp
 				   )
@@ -705,7 +706,7 @@ map-directory for more information."
 	 (when (not (null-pointer-p dirp))
 	   (syscall (closedir dirp))))
        (progn
-	 ,@result))))
+	 ,@result)))))
 
 #|
 (defun OLD-read-directory (&key dir append-type full omit-hidden)
@@ -1170,59 +1171,81 @@ according to WHENCE, where WHENCE is one of:~%~{~a~%~}"
   "Rename the file ‘from’ to the file ‘to’. If ‘to’ exists, it will be lost."
   (old-path :string) (new-path :string))
 
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  ;; This is only for use in rename/move
+  (defmacro with-rename-status ((v1 v2) &body body)
+    (let ((e1 (symbolify (s+ v1 "-exists-p")))
+          (d1 (symbolify (s+ v1 "-directory-p")))
+          (e2 (symbolify (s+ v2 "-exists-p")))
+          (d2 (symbolify (s+ v2 "-directory-p"))))
+      `(with-a-statbuf ()
+         (flet ((check-file (file)
+                  "Return exists-p and directory-p."
+                  (cond
+                    ((= -1 (real-stat file *statbuf*))
+                     (when (/= *errno* +ENOENT+)
+                       (error-check -1 "~s" file))
+                     (values nil nil)))
+                  (t
+                   (values t (is-directory
+                              (foreign-slot-value *statbuf*
+                                '(:struct foreign-stat) 'st_mode))))))
+           (multiple-value-bind (,e1 ,d1) (check-file ,v1)
+             (declare (ignorable ,e1 ,d1))
+             (multiple-value-bind (,e2 ,d2) (check-file ,v2)
+               (declare (ignorable ,e2 ,d2))
+               ,@body)))))))
+
 (defmethod os-rename-file ((from string) (to string) &key destroy)
-  (with-a-statbuf ()
-    (flet ((check-file (file)
-             "Return exists-p and directory-p."
-             (cond
-               ((= -1 (real-stat to *statbuf*))
-                (when (/= *errno* +ENOENT+)
-                  (error-check -1 "~s" to))
-                (values nil nil)))
-             (t
-              (values t (is-directory
-                         (foreign-slot-value *statbuf*
-                           '(:struct foreign-stat) 'st_mode))))))
-      (multiple-value-bind (to-exists-p to-directory-p) (check-file to)
-        (multiple-value-bind (from-exists-p from-directory-p) (check-file from)
-          (when (not from-exists-p)
-            (error 'opsys-error
-                   :format-contol "Rename ‘from’ file doesn't exist."))
-          (when to-exists-p
-            (cond
-              (to-directory-p
-               ;; We can't ver
-               (error 'opsys-error
-                      :format-contol "Rename ‘to’ exists and is directory."))
-              ((not destroy)
-               (error 'opsys-error
-                      :format-contol
-                      "Rename ‘to’ file exists, and ‘destroy’ not specified."))))
-          (cond
-            (from-directory-p
-             ;; When ‘from’ is a directory, we have to create an empty
-             ;; directory to rename it to. If ‘to’ exists and is already
-             ;; directory, then we should get an error. If we made an empty
-             ;; directory, but then couldn't rename to it, we try to delete
-             ;; it.
-             (let ((delete-it nil))
-               (unwind-protect
-                 (progn
-                   (make-directory to)
-                   (setf delete-it t)
-                   (syscall (posix-rename from to))
-                   ;; @@@ of course there is a fucking race condition here
-                   (setf delete-it nil))
-                 (when delete-it
-                   (syscall (posix-unlink to))))))
-            (t ;; No directories, and either no ‘to’ or ‘destroy’ specified.
-             (syscall (posix-rename from to)))))))))
+  (with-rename-status (to from)
+    (when (not from-exists-p)
+      (error 'opsys-error
+             :format-contol "Rename ‘from’ file doesn't exist."))
+    (when to-exists-p
+      (cond
+        (to-directory-p
+         ;; We don't destory directories
+         (error 'opsys-error
+                :format-contol "Rename ‘to’ exists and is directory."))
+        ((not destroy)
+         (error 'opsys-error
+                :format-contol
+                "Rename ‘to’ file exists, and ‘destroy’ not specified."))))
+    (cond
+      (from-directory-p
+       ;; When ‘from’ is a directory, we have to create an empty
+       ;; directory to rename it to. If ‘to’ exists and is already
+       ;; directory, then we should get an error. If we made an empty
+       ;; directory, but then couldn't rename to it, we try to delete
+       ;; it.
+       (let ((delete-it nil))
+         (unwind-protect
+              (progn
+                (make-directory to)
+                (setf delete-it t)
+                (syscall (posix-rename from to))
+                ;; @@@ of course there is a fucking race condition here
+                (setf delete-it nil))
+           (when delete-it
+             (syscall (posix-unlink to))))))
+      (t ;; No directories, and either no ‘to’ or ‘destroy’ specified.
+       (syscall (posix-rename from to))))))
 
 (defmethod os-move-file ((from string) (to string) &key destroy)
-  (cond
-    ((directory-p to)
-     (setf to (s+ to "/" from)))
-  (syscall (posix-rename from to)))
+  (with-rename-status (to from)
+    (when (not from-exists-p)
+      (error 'opsys-error
+             :format-contol "Move ‘from’ file doesn't exist."))
+    (when to-exists-p
+      (cond
+        (to-directory-p
+         (setf to (s+ to "/" from)))
+        ((not destroy)
+         (error 'opsys-error
+                :format-contol
+                "Rename ‘to’ file exists, and ‘destroy’ not specified."))
+        (t #| possible overwrite |#)))
+    (syscall (posix-rename from to))))
 
 #+linux
 (defcfun copy-file-range ssize-t
@@ -1377,127 +1400,7 @@ Kewords parameters:
               function.
   ‘flags’     Extra flags passed to open."))
 
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (defmacro with-temporary-thing ((thing-name thing-fd
-				   &key prefix
-				     (length *default-random-length*)
-				     suffix dirp parent
-				     cleanup remove (flags 0))
-				  &body body)
-    #.(format nil *temp-doc*
-	      "an open temporary file or directory"
- "‘thing-name’  A symbol which will be set to the the name.
-  ‘thing-fd’    A symbol which will be set to an open file descriptor.")
-    (with-names (%prefix %suffix %parent %cleanup %dirp parent-fd #|pid|#)
-      (let* ((name (or thing-name (gensym "NAME")))
-	     (fd   (or thing-fd  (gensym "FD")))
-	     (remove-clause
-	       (when remove
-		 ;; @@@ It might be nice to have a restart, but should we really
-		 ;; move doing rm:rmdir in here or on a restart?
-		 `((syscall (posix-unlinkat ,parent-fd ,name
-					    (if ,%dirp +AT-REMOVEDIR+ 0)))))))
-	`(let ((,%prefix (or ,prefix ""))
-	       (,%suffix ,suffix)
-	       (,%parent ,parent)
-	       (,%cleanup ,cleanup)
-	       (,%dirp ,dirp)
-	       ;; (,pid (ash (getpid) 32))
-	       (,parent-fd -1)
-	       (,name)
-	       (,fd -1))
-	   (when (null ,%parent)
-	     (setf ,%parent (if (%path-absolute-p ,%prefix)
-				"/"
-				(uos:current-directory))))
-	   (unwind-protect
-	      (progn
-		(setf ,parent-fd (syscall (posix-open ,%parent
-						      #+linux +O_PATH+
-						      #-linux 0
-						      0)))
-		(multiple-value-setq (,name ,fd)
-		  (random-open ,parent-fd ,%prefix (ash (getpid) 32) #|,pid|#
-			       :dirp ,%dirp
-			       :suffix ,%suffix
-			       :flags ,flags
-			       :random-length ,length))
-		,@body)
-	     (when ,%cleanup
-	       (funcall ,%cleanup ,fd ,parent-fd))
-	     ,@remove-clause
-	     (when (and ,fd (/= ,fd -1))
-	       (syscall (posix-close ,fd)))
-	     (when (/= ,parent-fd -1)
-	       (syscall (posix-close ,parent-fd))))))))
-
-;; @@@ Consider making it easy to openat an os-stream.
-;; @@@ Consider how to use both a name and fd. I guess you could just use
-;; with-temporary-thing directly.
-  (defmacro with-temporary-directory ((dir-var
-				       &key prefix suffix parent as-fd cleanup
-					 (remove t) (flags 0) length)
-				      &body body)
-    #.(format nil *temp-doc*
-	      "a temporary directory created"
-"‘dir-var’   A symbol which will be set to the the name or file descriptor.")
-    `(with-temporary-thing (,@(if as-fd (list nil dir-var) (list dir-var nil))
-			    :prefix ,prefix :suffix ,suffix :parent ,parent
-			    :cleanup ,cleanup :remove ,remove :flags ,flags
-			    :length ,length :dirp t)
-       ,@body))
-
-  (defmacro with-temporary-file ((file-var
-				  &key prefix suffix parent as-fd cleanup
-				    (remove t) (flags 0) length)
-				 &body body)
-    #.(format nil *temp-doc*
-	      "a temporary file"
-"‘file-var’   A symbol which will be set to the the name or file descriptor.")
-    `(with-temporary-thing (,@(if as-fd (list nil file-var) (list file-var nil))
-			    :prefix ,prefix :suffix ,suffix :parent ,parent
-			    :cleanup ,cleanup :remove ,remove :flags ,flags
-			    :length ,length)
-       ,@body)))
-
-(defun mkdtemp (template)
-  "Something like POSIX mkdtemp. Using this has various problems. It's
-recommended to use with-temporary-directory instead."
-  (with-temporary-directory (name :prefix template :remove nil)
-    name))
-
-(defun mkstemp (template)
-  "Something like POSIX mkstemp. Using this has various problems. It's
-recommended to use with-temporary-file instead."
-  (with-temporary-file (name :prefix template :remove nil)
-    name))
-
-(defun mkostemp (template flags)
-  "Something like POSIX mkostemp. Using this has various problems. It's
-recommended to use with-temporary-file instead."
-  (with-temporary-file (name :prefix template :remove nil :flags flags)
-    name))
-
-(defun mkstemps (template suffixlen)
-  "Something like POSIX mkstemps. Using this has various problems. It's
-recommended to use with-temporary-file instead."
-  (let ((end (- (length template) suffixlen)))
-    (with-temporary-file (name :prefix (subseq template 0 (- end 6))
-			       :remove nil
-			       :suffix (subseq template end)
-			       :remove nil)
-      name)))
-
-(defun mkostemps (template suffixlen flags)
-  "Something like POSIX mkostemps. Using this has various problems. It's
-recommended to use with-temporary-file instead."
-  (let ((end (- (length template) suffixlen)))
-    (with-temporary-file (name :prefix (subseq template 0 (- end 6))
-			       :remove nil
-			       :suffix (subseq template end)
-			       :remove nil
-			       :flags flags)
-      name)))
+;; see filesystem2.lisp for with-temporary-thing etc.
 
 ;; what about ioctl defines?
 
