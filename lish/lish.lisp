@@ -1679,6 +1679,7 @@ if we aren't already inside one."
 	       (terminal *terminal*)
 	       ;;(init-file (or *lishrc* *default-lishrc*))
 	       (init-file (pick-an-rc-file))
+               one-shot
 	       prompt
 	       command)
   "Lish is a LIsp SHell.
@@ -1690,6 +1691,7 @@ Arguments:
                    pick-a-terminal-type and so *default-terminal-type*.
   terminal      - A terminal to use. Ignores terminal-name and terminal-type.
   init-file     - File to load on startup or *default-lishrc* if not given.
+  one-shot      - Exit after one command.
   command       - A command to evaluate and exit."
   ;; (let* ((*shell* (make-instance 'shell :debug debug))
   ;; 	 (sh *shell*)		; shorthand
@@ -1860,7 +1862,8 @@ Arguments:
 			(setf eof-count 0)
 			(prog1 (lish-eval sh expr state)
 			  (incf (shell-command-count sh)))))
-		  (setf (read-state-error-count state) 0))
+		  (setf (read-state-error-count state) 0)
+                  (when one-shot (lishity-split)))
 		(abort ()
 		  :report
 		  (lambda (stream)
@@ -1886,9 +1889,10 @@ Arguments:
     (when (shell-exit-flag sh)
       (return-from lish (when (shell-exit-values sh)
 			  (values-list (shell-exit-values sh)))))
-    (format t "*EOF*~%")
-    ;; Well, let's hope that this will clear the EOF on *standard-input*
-    (clear-input *standard-input*))))
+    (when (not one-shot)
+      (format t "*EOF*~%")
+      ;; Well, let's hope that this will clear the EOF on *standard-input*
+      (clear-input *standard-input*)))))
 
 (defvar *standalone* nil
   "True if we are nearly just a shell.") ; [sic]
