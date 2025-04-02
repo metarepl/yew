@@ -52,8 +52,8 @@
 ;; it's worth it to have them use the same code.
 
 (defun get-char-set (pattern &optional (compile t))
-  "Return a symbolic character set parsed from the string PATTERN, starting at
-position START-POS. A symbolic character set is a list consisting of:
+  "Return a symbolic character set parsed from the string ‘pattern’, starting at
+position ‘start-pos’. A symbolic character set is a list consisting of:
  - Characters to match.
  - Character ranges, as a sublist with two character values.
  - Named classes, as a keyword, e.g :digit
@@ -133,25 +133,25 @@ Second value is where the character set ended."
 		(nreverse result)) i)))
 
 (defun match-char-set (set c)
-  "Return true if C is in char-set SET."
+  "Return true if ‘c’ is in char-set ‘set’."
   (labels
       ((do-string ()
-	 (when (glob::char-set-string set)
-	   (find c (glob::char-set-string set))))
+         (when (glob::char-set-string set)
+           (find c (glob::char-set-string set))))
        (do-ranges ()
-	 (when (glob::char-set-ranges set)
-	   (loop :for r :in (glob::char-set-ranges set) :do
-	      (when (and (>= (char-code c) (elt r 0))
-			 (<= (char-code c) (elt r 1)))
-		(return-from do-ranges t)))))
+         (when (glob::char-set-ranges set)
+           (loop :for r :across (glob::char-set-ranges set) :do
+              (when (and (>= (char-code c) (car r))
+                         (<= (char-code c) (cdr r)))
+                (return-from do-ranges t)))))
        (do-classes ()
-	 (when (glob::char-set-classes set)
-	   (loop :for r :in (glob::char-set-classes set) :do
-	      (when (funcall (glob::char-class-function r) c)
-		(return-from do-classes t))))))
+         (when (glob::char-set-classes set)
+           (loop :for r :in (glob::char-set-classes set) :do
+              (when (funcall (glob::char-class-function r) c)
+                (return-from do-classes t))))))
     (if (glob::char-set-inverted set)
-	(not (or (do-string) (do-ranges) (do-classes)))
-	(or (do-string) (do-ranges) (do-classes)))))
+        (not (or (do-string) (do-ranges) (do-classes)))
+        (or (do-string) (do-ranges) (do-classes)))))
 
 (defstruct tset
   set			; head of the set
@@ -163,8 +163,7 @@ Second value is where the character set ended."
   rep			; repitition we're at
   rep-c)		; repitition character
 
-(defun translate-characters (&key set1 set2 files)
-  "Translate characters from ‘set1’ to ‘set2’."
+(defun make-translation-table (set1 set2)
   (let* ((table (make-hash-table :test #'equal :size (length set1)))
 	 (cset1 (get-char-set set1 nil))
 	 (cset2 (get-char-set set2 nil))
@@ -237,7 +236,11 @@ Second value is where the character set ended."
 	   (next e2)
 	   ;; (format t "e1 ~s~%e2 ~s~%" e1 e2)
 	   ))
+    table))
 
+(defun translate-characters (&key set1 set2 files)
+  "Translate characters from ‘set1’ to ‘set2’."
+  (let ((table (make-translation-table set1 set2)))
     ;; (format t "hast-table-count ~s hash-table-size ~s~%"
     ;; 	    (hash-table-count table) (hash-table-size table))
 
@@ -253,4 +256,4 @@ Second value is where the character set ended."
 
 (defalias 'tr 'translate-characters)
 
-;; EOF
+;; End
