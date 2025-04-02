@@ -346,7 +346,7 @@ make ‘file’ be the last argument."
 
 (defun filemagic-mime (file)
   (command-output-string
-   "file" `("--raw" "-b" #+darwin "-I" #+linux "-i") file))
+   "file" `("--raw" "-b" #+darwin "-I" #+(or linux netbsd) "-i") file))
 
 (defun filemagic-description (file)
   (command-output-string "file" `("--raw" "-b") file))
@@ -379,7 +379,7 @@ make ‘file’ be the last argument."
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (d-add-feature :has-libmagic))
 
-#+(or darwin)
+#+(or darwin netbsd)
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (d-add-feature :has-filemagic))
 
