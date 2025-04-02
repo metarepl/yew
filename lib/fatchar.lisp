@@ -11,6 +11,7 @@ specialize.
 Define a TEXT-SPAN as a list representation of a FAT-STRING.
 ")
   (:use :cl :dlib :stretchy :char-util :collections :ochar :ostring :dcolor)
+  (:import-from :dlib #:start #:start-p #:end #:end-p)
   (:export
    #:+default-char+
    #:fatchar
@@ -310,18 +311,6 @@ be copied to the initial elements of the string."
 
 (defmethod ocopy ((collection fat-string))
   (copy-fat-string collection))
-
-(defmacro call-with-start-and-end (func args)
-  "Call func with args and START and END keywords, assume that an environemnt
-that has START and START-P and END and END-P."
-  `(progn
-     (if start-p
-	 (if end-p
-	     (,func ,@args :start start :end end)
-	     (,func ,@args :start start))
-	 (if end-p
-	     (,func ,@args :end end)
-	     (,func ,@args)))))
 
 (defmacro call-with-start-end-test (func args)
   "Call func with args and START, END, TEST, and TEST-NOT keywords. Assume that

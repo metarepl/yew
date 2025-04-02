@@ -62,7 +62,9 @@
    #:interactive-interrupt              ; just a throw tag
 
    ;; sequences
-   ;;#:call-with-start-and-end
+   #:call-with-start-and-end
+   ;; If you want to use the above macro, you'd maybe better do something like:
+   ;; (:import-from :dlib #:start #:start-p #:end #:end-p)
    #:initial-span
    #:split-sequence
    #:split-sequence-if
@@ -504,9 +506,9 @@ the sequence NOT-IN."
   ;; functions that take ‘start’ and ‘end’ keywords.
   ;; @@@ I would like to not have to pass: start start-p end end-p
   ;; but then I would have to export them from here. :(
-  (defmacro %call-with-start-and-end (func args)
-    "Call func with args and START and END keywords, assume that an environemnt
-that has START and START-P and END and END-P."
+  (defmacro call-with-start-and-end (func args)
+    "Call func with args and ‘start’ and ‘end’ keywords, assume that an
+environemnt that has ‘start’ and ‘start-p’ and ‘end’ and ‘end-p’."
     `(if start-p
 	 (if end-p
 	     (,func ,@args :start start :end end)
@@ -519,7 +521,7 @@ that has START and START-P and END and END-P."
 				 (start nil start-p)
 				 (end nil end-p)
 				 test test-not key)
-    (%call-with-start-and-end
+    (call-with-start-and-end
      position-if
      (#'(lambda (c)
 	  (position c bag :test test :test-not test-not))

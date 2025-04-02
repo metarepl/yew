@@ -6,6 +6,8 @@
   (:documentation
    "If you're going to object to strings, these are some strings to object to.")
   (:use :cl)
+  (:import-from :dlib
+   #:call-with-start-and-end #:start #:start-p #:end #:end-p)
   (:export
    #:ostring
    #:ochar		; too much like ochar?
@@ -81,18 +83,6 @@ most likely just calls ochar:osimplify.")
 ;;   (apply #'string-upcase `(,string ,@(when start-p `(:start ,start))
 ;; 	  			       ,@(when end-p `(:end end))))
 ;; but there's some overhead of consing and applying.
-
-(defmacro call-with-start-and-end (func args)
-  "Call func with args and START and END keywords, assume that an environemnt
-that has START and START-P and END and END-P."
-  `(progn
-     (if start-p
-	 (if end-p
-	     (,func ,@args :start start :end end)
-	     (,func ,@args :start start))
-	 (if end-p
-	     (,func ,@args :end end)
-	     (,func ,@args)))))
 
 (defgeneric ostring-upcase (string &key start end)
   (:documentation "")

@@ -22,6 +22,8 @@ foolish implementations in here, in the cause of orthogonality. Especially the
 parts where we rather clownishly dress up hash tables and structs as sequences.
 Also we really need the MOP for stuff.")
       (:use :cl)	; Please don't add any dependencies.
+      (:import-from :dlib
+       #:call-with-start-and-end #:start #:start-p #:end #:end-p)
       (:nicknames :o)) ; too presumptuous, but maybe we could remove the 'o'?
     ))
 
@@ -444,18 +446,6 @@ with."))
 (defmethod oiterator ((collection hash-table) &optional at)
   (make-instance 'hash-table-iterator :location (or at 0)))
 |#
-
-(defmacro call-with-start-and-end (func args)
-  "Call func with args and ‘start’ and ‘end’ keywords, assume that an
-environemnt that has ‘start’ and ‘start-p’ and ‘end’ and ‘end-p’."
-  `(progn
-     (if start-p
-	 (if end-p
-	     (,func ,@args :start start :end end)
-	     (,func ,@args :start start))
-	 (if end-p
-	     (,func ,@args :end end)
-	     (,func ,@args)))))
 
 ;; @@@ There must be a better way to do this??
 (defmacro call-with-start-end-test (func args)

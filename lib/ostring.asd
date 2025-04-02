@@ -10,6 +10,6 @@
     :license            "GPL-3.0-only"
     :source-control	:git
     :long-description   "Objectable strings for the downtrodden masses."
-    :depends-on (:ochar)
+    :depends-on (:ochar :dlib)
     :components
     ((:file "ostring")))
