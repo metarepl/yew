@@ -1162,91 +1162,6 @@ according to WHENCE, where WHENCE is one of:~%~{~a~%~}"
   (fd :int) (iov (:pointer (:struct foreign-iovec))) (iov-count :int)
   (offset off-t))
 
-(defmethod os-delete-file ((path string))
-  "Delete a file."
-  ;; (syscall (posix-unlink (safe-namestring path))))
-  (syscall (posix-unlink path)))
-
-(defcfun ("rename" posix-rename) :int
-  "Rename the file ‘from’ to the file ‘to’. If ‘to’ exists, it will be lost."
-  (old-path :string) (new-path :string))
-
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  ;; This is only for use in rename/move
-  (defmacro with-rename-status ((v1 v2) &body body)
-    (let ((e1 (symbolify (s+ v1 "-exists-p")))
-          (d1 (symbolify (s+ v1 "-directory-p")))
-          (e2 (symbolify (s+ v2 "-exists-p")))
-          (d2 (symbolify (s+ v2 "-directory-p"))))
-      `(with-a-statbuf ()
-         (flet ((check-file (file)
-                  "Return exists-p and directory-p."
-                  (cond
-                    ((= -1 (real-stat file *statbuf*))
-                     (when (/= *errno* +ENOENT+)
-                       (error-check -1 "~s" file))
-                     (values nil nil)))
-                  (t
-                   (values t (is-directory
-                              (foreign-slot-value *statbuf*
-                                '(:struct foreign-stat) 'st_mode))))))
-           (multiple-value-bind (,e1 ,d1) (check-file ,v1)
-             (declare (ignorable ,e1 ,d1))
-             (multiple-value-bind (,e2 ,d2) (check-file ,v2)
-               (declare (ignorable ,e2 ,d2))
-               ,@body)))))))
-
-(defmethod os-rename-file ((from string) (to string) &key destroy)
-  (with-rename-status (to from)
-    (when (not from-exists-p)
-      (error 'opsys-error
-             :format-contol "Rename ‘from’ file doesn't exist."))
-    (when to-exists-p
-      (cond
-        (to-directory-p
-         ;; We don't destory directories
-         (error 'opsys-error
-                :format-contol "Rename ‘to’ exists and is directory."))
-        ((not destroy)
-         (error 'opsys-error
-                :format-contol
-                "Rename ‘to’ file exists, and ‘destroy’ not specified."))))
-    (cond
-      (from-directory-p
-       ;; When ‘from’ is a directory, we have to create an empty
-       ;; directory to rename it to. If ‘to’ exists and is already
-       ;; directory, then we should get an error. If we made an empty
-       ;; directory, but then couldn't rename to it, we try to delete
-       ;; it.
-       (let ((delete-it nil))
-         (unwind-protect
-              (progn
-                (make-directory to)
-                (setf delete-it t)
-                (syscall (posix-rename from to))
-                ;; @@@ of course there is a fucking race condition here
-                (setf delete-it nil))
-           (when delete-it
-             (syscall (posix-unlink to))))))
-      (t ;; No directories, and either no ‘to’ or ‘destroy’ specified.
-       (syscall (posix-rename from to))))))
-
-(defmethod os-move-file ((from string) (to string) &key destroy)
-  (with-rename-status (to from)
-    (when (not from-exists-p)
-      (error 'opsys-error
-             :format-contol "Move ‘from’ file doesn't exist."))
-    (when to-exists-p
-      (cond
-        (to-directory-p
-         (setf to (s+ to "/" from)))
-        ((not destroy)
-         (error 'opsys-error
-                :format-contol
-                "Rename ‘to’ file exists, and ‘destroy’ not specified."))
-        (t #| possible overwrite |#)))
-    (syscall (posix-rename from to))))
-
 #+linux
 (defcfun copy-file-range ssize-t
   "Perform an in-kernel copy between two file descriptors. Copy ‘len’ bytes
@@ -2503,6 +2418,91 @@ If linkpath is absolute, then new-dir-fd is ignored."
 (defmethod make-symbolic-link ((from string) (to string))
   "Make a symbolic link from FROM to TO."
   (syscall (real-symlink to from)))
+
+(defmethod os-delete-file ((path string))
+  "Delete a file."
+  ;; (syscall (posix-unlink (safe-namestring path))))
+  (syscall (posix-unlink path)))
+
+(defcfun ("rename" posix-rename) :int
+  "Rename the file ‘from’ to the file ‘to’. If ‘to’ exists, it will be lost."
+  (old-path :string) (new-path :string))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  ;; This is only for use in rename/move
+  (defmacro with-rename-status ((v1 v2) &body body)
+    (let ((e1 (symbolify (s+ v1 "-exists-p")))
+          (d1 (symbolify (s+ v1 "-directory-p")))
+          (e2 (symbolify (s+ v2 "-exists-p")))
+          (d2 (symbolify (s+ v2 "-directory-p"))))
+      `(with-a-statbuf ()
+         (flet ((check-file (file)
+                  "Return exists-p and directory-p."
+                  (cond
+                    ((= -1 (real-stat file *statbuf*))
+                     (when (/= *errno* +ENOENT+)
+                       (error-check -1 "~s" file))
+                     (values nil nil))
+                    (t
+                     (values t (is-directory
+                                (foreign-slot-value *statbuf*
+                                  '(:struct foreign-stat) 'st_mode)))))))
+           (multiple-value-bind (,e1 ,d1) (check-file ,v1)
+             (declare (ignorable ,e1 ,d1))
+             (multiple-value-bind (,e2 ,d2) (check-file ,v2)
+               (declare (ignorable ,e2 ,d2))
+               ,@body)))))))
+
+(defmethod os-rename-file ((from string) (to string) &key destroy)
+  (with-rename-status (to from)
+    (when (not from-exists-p)
+      (error 'opsys-error
+             :format-contol "Rename ‘from’ file doesn't exist."))
+    (when to-exists-p
+      (cond
+        (to-directory-p
+         ;; We don't destory directories
+         (error 'opsys-error
+                :format-contol "Rename ‘to’ exists and is directory."))
+        ((not destroy)
+         (error 'opsys-error
+                :format-contol
+                "Rename ‘to’ file exists, and ‘destroy’ not specified."))))
+    (cond
+      (from-directory-p
+       ;; When ‘from’ is a directory, we have to create an empty
+       ;; directory to rename it to. If ‘to’ exists and is already
+       ;; directory, then we should get an error. If we made an empty
+       ;; directory, but then couldn't rename to it, we try to delete
+       ;; it.
+       (let ((delete-it nil))
+         (unwind-protect
+              (progn
+                (make-directory to)
+                (setf delete-it t)
+                (syscall (posix-rename from to))
+                ;; @@@ of course there is a fucking race condition here
+                (setf delete-it nil))
+           (when delete-it
+             (syscall (posix-unlink to))))))
+      (t ;; No directories, and either no ‘to’ or ‘destroy’ specified.
+       (syscall (posix-rename from to))))))
+
+(defmethod os-move-file ((from string) (to string) &key destroy)
+  (with-rename-status (to from)
+    (when (not from-exists-p)
+      (error 'opsys-error
+             :format-contol "Move ‘from’ file doesn't exist."))
+    (when to-exists-p
+      (cond
+        (to-directory-p
+         (setf to (s+ to "/" from)))
+        ((not destroy)
+         (error 'opsys-error
+                :format-contol
+                "Rename ‘to’ file exists, and ‘destroy’ not specified."))
+        (t #| possible overwrite |#)))
+    (syscall (posix-rename from to))))
 
 ;; File locking? : fcntl F_GETLK / F_GETLK F_SETLKW
 
