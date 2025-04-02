@@ -66,9 +66,6 @@
     :initarg :increment :accessor image-inator-increment
     :initform 20 :type fixnum
     :documentation "Unit for operations.")
-   (file-name
-    :initarg :file-name :accessor image-inator-file-name :initform nil
-    :documentation "The file name, if we know it.")
    (file-format
     :initarg :file-format :accessor image-inator-file-format :initform nil
     :documentation "The file image format, if we know it.")
@@ -464,7 +461,8 @@ the first time it fails to identify the image."
       )))
 
 (defun visit-file (o file)
-  (with-slots (file-list file-index image file-name file-format) o
+  (with-slots (file-list file-index image file-format
+               (file-name file-inator::file-name)) o
     (let ((old-image image))
       (setf file-name file)
       (with-image-error-handling (file-name)
@@ -499,7 +497,8 @@ the first time it fails to identify the image."
 
 #|
 (defmethod next-file ((o image-inator))
-  (with-slots (file-list file-index image file-name file-format) o
+  (with-slots (file-list file-index image file-format
+               (file-name file-inator::file-name)) o
     (let ((image-in nil)
 	  (format-in nil)
 	  (first-time t)
@@ -529,7 +528,8 @@ the first time it fails to identify the image."
 	  (reset-image o))))))
 
 (defmethod previous-file ((o image-inator))
-  (with-slots (file-list file-index image file-name file-format) o
+  (with-slots (file-list file-index image file-format
+               (file-name file-inator::file-name)) o
     (flet ((prev ()
 	     (if (> file-index 0)
 		 (decf file-index)
@@ -762,7 +762,7 @@ Some useful functions or macros are:
 
 (defmethod open-file (o)
   "Open a file."
-  (with-slots (image file-name file-format) o
+  (with-slots (image file-format (file-name file-inator::file-name)) o
     (tt-move-to 0 (1- (tt-height)))
     (tt-erase-to-eol)
     (tt-cursor-on)
@@ -783,7 +783,7 @@ Some useful functions or macros are:
       (tt-cursor-off))))
 
 (defmethod save-file (o)
-  (with-slots (image file-name file-format) o
+  (with-slots (image file-format (file-name file-inator::file-name)) o
     (cond
       (file-name
        (write-image image file-name file-format)
@@ -792,7 +792,7 @@ Some useful functions or macros are:
        (save-file-as o)))))
 
 (defmethod save-file-as (o)
-  (with-slots (image file-name file-format) o
+  (with-slots (image file-format (file-name file-inator::file-name)) o
     (prog* ((file-name (prompt o "Save as: ")))
        (when (nos:file-exists file-name)
 	 (unless (fui:popup-y-or-n-p
@@ -811,8 +811,8 @@ Some useful functions or macros are:
 
 (defun image-info-table (o)
   "Return a table with information about the current image."
-  (with-slots (image x y zoom subimage file-name file-format file-index
-	       file-list) o
+  (with-slots (image x y zoom subimage file-format file-index
+	       file-list (file-name file-inator::file-name)) o
     (let ((si (oelt (image-subimages image) subimage)))
       (table:make-table-from
        `(("File Name" ,file-name)
@@ -1464,15 +1464,16 @@ Some useful functions or macros are:
 	     value *terminal*)))
 
 (defun view-image (image-designator &key file-list type own-window use-full
-				      debug)
-  "View an image. The IMAGE-DESIGNATOR can be a file name, a stream, an
+				      debug bg-color)
+  "View an image. The ‘image-designator’ can be a file name, a stream, an
 object of class IMAGE:IMAGE, or an array of (unsigned-byte 8).
 Key arguments:
-  FILE-LIST   - A list of file names to view
-  TYPE        - The type of image viewer to use
-  OWN-WINDOW  - True to view the image in a new window, otherwise try to view
-                it in the current window.
-  USE-FULL    - True to use full block characters in the character based viewer."
+  ‘file-list’   - A list of file names to view
+  ‘type’        - The type of image viewer to use
+  ‘own-window’  - True to view the image in a new window, otherwise try to view
+                  it in the current window.
+  ‘use-full’    - True to use full block characters in the character viewer.
+  ‘bg-color’    - Bacground color for the window."
   (with-terminal ()
     (let* ((inator-type (or type (pick-image-inator)))
 	   image format *image-viewer*)
@@ -1486,7 +1487,8 @@ Key arguments:
 			       :file-list file-list
 			       :own-window own-window
 			       :debug debug
-			       :use-half-block (not use-full)))
+			       :use-half-block (not use-full)
+                               :bg-color bg-color))
 	 ;; (clear-image *image-viewer*)
 	 ;; (reset-image *image-viewer*)
 	 )
@@ -1548,8 +1550,9 @@ Key arguments:
 
 (register-image-inator 'image-inator 1)
 
-(defun view-images (files &rest args &key type own-window use-full debug)
-  (declare (ignorable type own-window use-full debug))
+(defun view-images (files &rest args &key type own-window use-full debug
+                                       bg-color)
+  (declare (ignorable type own-window use-full debug bg-color))
   ;; (format t "type = ~s~%" type)
   (if (not files)
       (apply #'view-image *standard-input* args)
@@ -1570,6 +1573,7 @@ Key arguments:
     :help "True to use it's own window if the backend supports it.")
    (use-full boolean :short-arg #\f
     :help "True to use full blocks.")
+   ;; (bg-color color :short-arg #\b :help "Background color.")
    (debug boolean :short-arg #\d :help "Invoke the debugger on error.")
    ;;(images pathname :repeating t :help "Image to view.")
    )
