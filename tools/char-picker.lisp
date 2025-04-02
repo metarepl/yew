@@ -107,15 +107,19 @@ character.
 			     (aref *letters* l)
 			     #\?)
 			 (+ start l))
-	 (cond
-	   ((setf cc (code-char i))
-	    (setf name (or (char-name cc) ""))
-	    (write-special-char (displayable-char cc
-						  :all-control t
-						  :show-meta nil)))
-	   ;; Not a recognized char in this encoding, i.e. code-char is nil
-	   (t
-	    (setf name (span-to-fat-string '(:red "Not a character")))))
+         (when (setf cc (code-char i))
+	   (setf name (or (char-name cc) ""))
+	   (write-special-char (displayable-char cc
+						 :all-control t
+						 :show-meta nil)))
+         (with-muffled-notes
+           ;; scbl thinks this is unreachable because it doesn't return a
+           ;; nil code-char for anything less than char-code-limit, but
+           ;; other implementations can. But I don't trust that it won't
+           ;; change it's mind, so I'm prejudiced to leave this in.
+           (when (not cc)
+	     ;; Not a recognized char in this encoding, i.e. code-char is nil
+	     (setf name (span-to-fat-string '(:red "Not a character")))))
 	 (tt-move-to-col 20)
 	 (if (and scanner cc
 		  (setf (values ss-pos ss-end)
