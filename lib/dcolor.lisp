@@ -459,18 +459,19 @@ the ‘value’."))
 			  (to-color-model (eql :gray8)))
   (make-color :gray8
 	      :value
-	      (/ (+ (component-to-8bit (color-component color :red))
-		    (component-to-8bit (color-component color :green))
-		    (component-to-8bit (color-component color :blue))) 3)))
+              (component-to-8bit
+	       (/ (+ (component-to-8bit (color-component color :red))
+		     (component-to-8bit (color-component color :green))
+		     (component-to-8bit (color-component color :blue))) 3))))
 
 (defmethod convert-color (color
 			  (from-color-model (eql :rgb8))
 			  (to-color-model (eql :gray8)))
   (make-color :gray8 :value
-	      (/ (+ (color-component color :red)
-		    (color-component color :green)
-		    (color-component color :blue))
-		 3)))
+              (round (+ (color-component color :red)
+		        (color-component color :green)
+		        (color-component color :blue))
+	             3)))
 
 (defmethod convert-color (color
 			  (from-color-model (eql :gray8))
