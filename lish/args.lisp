@@ -627,9 +627,8 @@ ARG-* class, it defaults to the generic ARGUMENT class."
 	     a)))
 
   (defun make-argument-list (arglist &optional compile-time)
-    "Take an ARGLIST from DEFCOMMAND and turn it into a list of argument
+    "Take an ‘arglist’ from ‘defcommand’ and turn it into a list of argument
 objects, like in the command object."
-;;;  (declare (type list arglist))
     (when (not (listp arglist))
       (error "Command argument list must be a list."))
     (loop :for a :in arglist :collect (make-argument a compile-time))))
@@ -729,92 +728,37 @@ See the documentation for ‘lish:argument’.
   (or (and (slot-boundp arg 'short-arg) (arg-short-arg arg))
       (and (slot-boundp arg 'long-arg) (arg-long-arg arg))))
 
-;; They must be keyworded if there are any flagged arguments.
-(defun args-keyworded (args)
-  "Check if an argument must be keyworded."
-  ;; (loop :for a :in args :do
-  ;;    (when (arg-has-flag a)
-  ;;      (return-from args-keyworded t)))
-  ;; nil)
-  (declare (ignore args))
-  ;; HOW ABOUT THIS:
-  t)
-
-;; Thankfully this is nowhere near as hairy as posix-to-lisp-args.
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (defun command-to-lisp-args (command-args &key pass-keys-as)
-    "Return a Lisp argument list for the given Lish argument list."
-    (let ((mandatories
-	   (loop :for a :in command-args
-	      :if (not (arg-optional a))
-	      :collect a))
-	  (optionals
-	   (loop :for a :in command-args
-	      :if (arg-optional a)
-	      :collect a))
-	  ;; (repeating
-	  ;;  (loop :for a :in command-args
-	  ;;     :if (arg-repeating a)
-	  ;;     :collect a))
-	  ;;(keyworded (or (args-keyworded command-args) pass-keys-as))
-	  ;; (keyworded t)
+(defun command-to-lisp-args (command-args &key pass-keys-as)
+  "Return a Lisp argument list for the given Lish argument list."
+  (let ((mandatories
+	  (loop :for a :in command-args
+	        :if (not (arg-optional a))
+	        :collect a))
+	(optionals
+	  (loop :for a :in command-args
+	        :if (arg-optional a)
+	        :collect a))
 	  (new-list '()))
-      ;; Mandatory arguments
-      ;; (loop :for a :in mandatories :do
-      ;; 	 (push (symbolify (arg-name a)) new-list))
-      ;; This is augmented here to allow for (mostly theoretical) paralellism
-      ;; in the let above.
-      ;; HOW ABOUT NOT!!:
-      ;; (setf keyworded (or keyworded
-      ;; 			  (and optionals repeating
-      ;; 			       (and (not (equal optionals repeating))
-      ;; 				    (= (length optionals) 1)))
-      ;; 			  (> (length repeating) 1)))
-      ;; (if keyworded
-	  (progn
-	    ;; Put in a rest argument to catch all the keys.
-	    (when pass-keys-as
-	      (push '&rest new-list)
-	      (push pass-keys-as new-list))
-	    (push '&key new-list)
-	    ;; Mandatory arguments
-	    (loop :for a :in mandatories :do
-	       (push (symbolify (arg-name a)) new-list))
-	    (loop :for a :in optionals :do
-	       (push
-		(if (arg-default a)
-		    (if (arg-use-supplied-flag a)
-			(list (symbolify (arg-name a)) (arg-default a)
-			      (symbolify (s+ (arg-name a) "-supplied-p")))
-			(list (symbolify (arg-name a)) (arg-default a)))
-		    (if (arg-use-supplied-flag a)
-			;; The default is NIL then.
-			(list (symbolify (arg-name a)) 'NIL
-			      (symbolify (s+ (arg-name a) "-supplied-p")))
-			(symbolify (arg-name a))))
-		new-list)))
-	  #|
-	  (cond
-	    ;; If both optional and repeating, do repeating (i.e. &rest)
-	    (repeating
-	     (push '&rest new-list)
-	     ;; Must be only one repeating, else it would be keyworded.
-	     (push (symbolify (arg-name (first repeating))) new-list))
-	    (optionals
-	     (push '&optional new-list)
-	     (loop :for a :in optionals :do
-		(push
-		 (if (arg-default a)
-		     (if (arg-use-supplied-flag a)
-			 (list (symbolify (arg-name a)) (arg-default a)
-			       (symbolify (s+ (arg-name a) "-supplied-p")))
-			 (list (symbolify (arg-name a)) (arg-default a)))
-		     (if (arg-use-supplied-flag a)
-			 ;; The default is NIL then.
-			 (list (symbolify (arg-name a)) NIL
-			       (symbolify (s+ (arg-name a) "-supplied-p")))
-			 (symbolify (arg-name a))))
-		 new-list))))) |#
-      (nreverse new-list))))
+    ;; Put in a rest argument to catch all the keys.
+    (when pass-keys-as
+      (push '&rest new-list)
+      (push pass-keys-as new-list))
+    (push '&key new-list)
+    ;; Mandatory arguments
+    (loop :for a :in mandatories :do
+      (push (symbolify (arg-name a)) new-list))
+    (loop :for a :in optionals :do
+      (push (if (arg-default a)
+	        (if (arg-use-supplied-flag a)
+		    (list (symbolify (arg-name a)) (arg-default a)
+			  (symbolify (s+ (arg-name a) "-supplied-p")))
+		    (list (symbolify (arg-name a)) (arg-default a)))
+	        (if (arg-use-supplied-flag a)
+		    ;; The default is NIL then.
+		    (list (symbolify (arg-name a)) 'NIL
+			  (symbolify (s+ (arg-name a) "-supplied-p")))
+		    (symbolify (arg-name a))))
+	    new-list))
+    (nreverse new-list)))
 
-;; EOF
+;; End
