@@ -1350,10 +1350,12 @@ Return the list."
   (with-unique-names (head tail)
     `(let* ((,head (list nil)) ;; or actually just before the head
             (,tail ,head))
+       (declare (type list ,head ,tail))
        ;; This could be macrolet, but is there a good reason?
        (flet ((,collector (thing)
                 (rplacd ,tail (setf ,tail (list thing)))
                 thing))
+         (declare (inline ,collector))
          ,@body
          (cdr ,head)))))
 
@@ -1364,11 +1366,13 @@ to the list. Return the list."
   (with-unique-names (head tail)
     `(let* ((,head (list nil)) ;; or actually just before the head
             (,tail ,head))
+       (declare (type list ,head ,tail))
        ;; This could be macrolet, but is there a good reason?
        (flet ((,collector (thing)
                 (rplacd ,tail (setf ,tail (list thing)))
 		(setf ,var (cdr ,head))
                 thing))
+         (declare (inline ,collector))
          ,@body
          ,var))))
 
@@ -1376,7 +1380,7 @@ to the list. Return the list."
   "Define a function for each ‘var’ named ‘collect-<var>’, which when called
 with a value in the ‘body’, adds it to the end of a list and sets ‘var’
 to the list. Return the lists as multiple values."
-  (let (head-names tail-names var-defs collectors)
+  (let (head-names tail-names decl-names var-defs collectors collector-names)
     (labels ((new-name (tag v) (symbolify (s+ tag "-" v "-" (gensym))))
 	     (new-head-name (v) (new-name "head" v))
 	     (new-tail-name (v) (new-name "tail" v))
@@ -1384,6 +1388,9 @@ to the list. Return the lists as multiple values."
 	     (tail-name (v) (cdr (assoc v tail-names))))
     (setf head-names (loop :for v :in vars :collect `(,v . ,(new-head-name v)))
 	  tail-names (loop :for v :in vars :collect `(,v . ,(new-tail-name v)))
+          decl-names (loop :for v :in vars
+                           :collect (head-name v)
+                           :collect (tail-name v))
 	  var-defs   (loop :for v :in vars
 		       :collect `(,(head-name v) (list nil))
 		       :collect `(,(tail-name v) ,(head-name v)))
@@ -1393,9 +1400,13 @@ to the list. Return the lists as multiple values."
 			  (rplacd ,(tail-name v)
 				  (setf ,(tail-name v) (list thing)))
 			  (setf ,v (cdr ,(head-name v)))
-			  thing)))
+			  thing))
+          collector-names (loop :for v :in vars :collect
+                            (symbolify (s+ "collect-" v))))
       `(let* (,@var-defs)
+         (declare (type list ,@decl-names))
 	 (flet (,@collectors)
+           (declare (inline ,@collector-names))
            ,@body
            (values ,@vars))))))
 
