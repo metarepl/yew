@@ -102,6 +102,7 @@ Dictionary completion:
    #:complete-directory
    #:*filename-completion-value-funcs*
    #:*filename-completion-value-allowed*
+   #:*filename-completion-quote-function*
    ;; dictionary
    #:*dictionary*
    #:*default-word-file*
@@ -1073,11 +1074,19 @@ defaults to the current package. Return how many symbols there were."
   "A boolean function of a single character or a string specifiying what
 characters are allowed in the variable expansion.")
 
+(defvar *filename-completion-quote-function* nil
+  "Function to quote file names in completion.")
+
 (defun expand-things (s)
   "Do string expansion on ‘s’."
   (expand-tilde (expand-variables s
 		  :value-funcs *filename-completion-value-funcs*
 		  :allowed *filename-completion-value-allowed*)))
+
+(defun maybe-quote (string)
+  (if *filename-completion-quote-function*
+      (funcall *filename-completion-quote-function* string)
+      string))
 
 (defun filename-completion (word &optional extra-test)
   "Return the first completion for ‘word’ in the current directory's files ~
@@ -1102,7 +1111,8 @@ characters are allowed in the variable expansion.")
 			    (safe-read-directory :full t :dir dir-part
 						 :omit-hidden (not hidden))
 			    (safe-read-directory :full t
-						 :omit-hidden (not hidden)))))
+						 :omit-hidden (not hidden))))
+	 result-path)
     (when (> (length file-part) 0)
       (loop :for f :in dir-list
 	 :do
@@ -1120,23 +1130,24 @@ characters are allowed in the variable expansion.")
 	   ;;(dbug "~%match-len = ~a entry = ~s" match-len (dir-entry-name f))
 	   )))
     ;;(dbug "~&match = ~a match-sub = ~a~%" match (subseq match 0 match-len))
+    (setf result-path
+	  (and match
+	       (let* ((match-sub (maybe-quote (subseq match 0 match-len)))
+		      (result-path
+			;; If it had a directory part, put it back on.
+			(if (> (length dir-part) 0)
+			    (if (and (= (length dir-part) 1)
+				     (char= (char dir-part 0)
+					    nos:*directory-separator*))
+				;; If it's root directory, just put a separator.
+				(s+ nos:*directory-separator* match-sub)
+				(path-append dir-part-path match-sub))
+			    match-sub)))
+		 (if (and full-match (directory-p (expand-things result-path)))
+		     (s+ result-path nos:*directory-separator*)
+		     result-path))))
     (make-completion-result
-     :completion
-     (and match
-	  (let* ((match-sub (subseq match 0 match-len))
-		 (result-path
-		  ;; If it had a directory part, put it back on.
-		  (if (> (length dir-part) 0)
-		      (if (and (= (length dir-part) 1)
-			       (char= (char dir-part 0)
-				      nos:*directory-separator*))
-			  ;; If it's the root directory, just put a separator.
-			  (s+ nos:*directory-separator* match-sub)
-			  (path-append dir-part-path match-sub))
-		      match-sub)))
-	    (if (and full-match (directory-p (expand-things result-path)))
-		(s+ result-path nos:*directory-separator*)
-		result-path)))
+     :completion result-path
      :unique full-match)))
 
 (defun filename-completion-list (w &optional extra-test)
