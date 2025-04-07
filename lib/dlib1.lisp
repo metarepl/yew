@@ -2406,12 +2406,24 @@ the right package."
 the right package, and the FACILITY is activated."
   (when (not (typep facility '(or symbol list)))
     (error "You probably forgot the facility."))
-  `(when (and #| dlib:*dbug* |# dlib:*dbug-facility*
-	      (or
-	       (member ,facility *dbug-facility*)
-	       (member :all *dbug-facility*)))
-     (funcall #'format *dbug-output* ,fmt ,@args)
-     (finish-output *dbug-output*)))
+  (with-names (format)
+    `(when (and #| dlib:*dbug* |# dlib:*dbug-facility*
+             (or (member ,facility *dbug-facility*)
+                 (member :all *dbug-facility*)))
+       (let ((,format ,fmt))
+         (typecase ,format
+           (string
+            (funcall #'format *dbug-output* ,fmt ,@args))
+           (keyword ;; special thingys
+            (case ,format
+              (:marker (format *dbug-output* "~v{-~}~%" 75 t))
+              (:clear (format *dbug-output* "~c[2J~[H" #\escape #\escape))
+              (t
+               (format *dbug-output* "dbugf: Unknown keyword ~s~%" ,format))))
+           (t
+            (format *dbug-output* "dbugf: Unknown special type ~s ~s~%"
+                    (type-of ,format) ,format))))
+       (finish-output *dbug-output*))))
 
 (defmacro if-dbugf ((facility) &body body)
   "Evaluate BODY when debugging is turned on and maybe we're in
