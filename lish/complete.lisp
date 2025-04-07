@@ -10,9 +10,12 @@
 ;;   (
 
 (defun complete-env-var (str all)
-  ;; (complete-string-sequence
-  ;;  str all (mapcar #'(lambda (x) (string (car x))) (nos:environment))))
-  (complete-list str (length str) all
+  (complete-environment-variable str (length str) all))
+
+(defun complete-environment-variable (context position all-p &key parsed-exp)
+  "Completion function for environment variables."
+  (declare (ignore parsed-exp))
+  (complete-list context position all-p
 		 (append
 		  (fake-var-list)
 		  (mapcar #'(lambda (x) (string (car x))) (nos:environment)))))
