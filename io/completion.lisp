@@ -9,15 +9,26 @@ an expansion or the the set of possible expansaion for a string. It is
 typically used to find and insert endings for a prefix string that the user
 has input, but it could provide other kinds of expansions.
 
-Completion functions are called with line of context and a position where
-completion was requested. The are asked to return one completion, or all
-completions. When asked for one completion, they return a completion and a
-position where to insert it. Text should be replaced from the starting and
-result position. This allows completion functions to look at whatever they
-want to, and replace whatever they want to, even prior to the starting
-point. When asked for all completions, they return a sequence of strings and
-a count which is the length of the sequence. Completion functions return a
-completion-result structure.
+Completion functions are called like:
+
+  (completion-function context position all-p) => completion-result
+
+with a line of ‘context’ and a ‘position’ index into it indicating where
+completion was requested from. If ‘all-p’ is true, all completions should be
+returned, otherwise just one completion, which may be partial.
+
+The completion function should return a completion-result object with the
+appropriate slots set. When asked for one completion, ‘completion’ should be
+an object and ‘insert-position’ which should be an position in the given
+‘context’ where to insert it. Text should be replaced from the starting
+‘insert-position’ to the given ‘position’. This allows completion functions to
+look at whatever they want to, and replace whatever they want to, even prior
+to the starting point. ‘unique’ should be set true if the completion is the
+full sole unique completion.
+
+When asked for all completions, the ‘completion’ slot should be a sequence of
+objects and ‘count’ should be set to the length of the sequence. ‘prefix’ may
+be set to some informative text to be output before the list is displayed.
 
 A small set of completion functions are provided for :
   Symbols:                  ‘complete-symbol’
@@ -1069,7 +1080,7 @@ characters are allowed in the variable expansion.")
 		  :allowed *filename-completion-value-allowed*)))
 
 (defun filename-completion (word &optional extra-test)
-  "Return the first completion for WORD in the current directory's files ~
+  "Return the first completion for ‘word’ in the current directory's files ~
  or nil if none was found. The second value is true if the first value ~
  matches a full filename."
   (let* (pos
