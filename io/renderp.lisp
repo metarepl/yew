@@ -7,7 +7,7 @@
   (:use :cl )
   (:export
    #:define-draw-line
-   #:draw-rectangle
+   #:define-draw-rectangle
    #:define-draw-circle
    ))
 (in-package :renderp)
@@ -85,35 +85,44 @@ DRAW-FUNCTION takes:
 
 ;; @@@ This assumes coordinates must be fixnums. It should probably let the
 ;; drawing function decide.
-(defun draw-rectangle (start-x start-y end-x end-y &key stroke fill)
-  (let* ((top    (max 0 (min end-y start-y)))
-	 ;; (bottom (min (max end-yy start-y) (aa-buffer-height buf)))
-	 (bottom (max end-y start-y))
-	 (left   (max 0 (min end-x start-x)))
-	 ;; (right  (min (max end-x start-x) (aa-buffer-width buf)))
-	 (right  (max end-x start-x))
-	 (width  (- right left))
-	 (height (- bottom top)))
-    (cond
-      (fill
-       (loop :with i fixnum = 0
-	  :for y :from top :below bottom :do
-	  (loop :with j fixnum = 0
-	     :for x :from left :below right :do
-	     (if (or (= i 0) (= j 0) (= (1+ j) width) (= (1+ i) height))
-		 (when stroke
-		   (funcall stroke x y))
-		 (funcall fill x y))
-	     (incf j))
-	  (incf i)))
-      (stroke
-       (loop :for x :from left :below right :do
-	  (funcall stroke x 0))
-       (loop :for y :from top :below bottom :do
-	  (funcall stroke 0 y)
-	  (funcall stroke (1- right) y))
-       (loop :for x :from left :below right :do
-	  (funcall stroke x (1- height)))))))
+(defmacro define-draw-rectangle (name stroke-function fill-function)
+  (let ((stroke-it (if (eq stroke-function t)
+		     '(funcall stroke-function) `(,stroke-function)))
+        (fill-it (if (eq fill-function t)
+		     '(funcall fill-function) `(,fill-function))))
+    `(defun ,name (start-x start-y end-x end-y
+                   &key stroke fill
+                     ,@(when (eq (eq stroke-function t) '(stroke-function)))
+                     ,@(when (eq (eq fill-function t) '(fill-function))))
+       (let* ((top    (max 0 (min end-y start-y)))
+	      ;; (bottom (min (max end-yy start-y) (aa-buffer-height buf)))
+	      (bottom (max end-y start-y))
+	      (left   (max 0 (min end-x start-x)))
+	      ;; (right  (min (max end-x start-x) (aa-buffer-width buf)))
+	      (right  (max end-x start-x))
+	      (width  (- right left))
+	      (height (- bottom top)))
+         (cond
+           (fill
+            (loop :with i fixnum = 0
+	          :for y :from top :below bottom :do
+	             (loop :with j fixnum = 0
+	                   :for x :from left :below right :do
+	                      (if (or (= i 0) (= j 0)
+                                      (= (1+ j) width) (= (1+ i) height))
+		                  (when stroke
+		                    (,@stroke-it x y stroke))
+		                  (,@fill-it x y fill))
+	                      (incf j))
+	             (incf i)))
+           (stroke
+            (loop :for x :from left :below right :do
+	             (,@stroke-it x 0 stroke))
+            (loop :for y :from top :below bottom :do
+	             (,@stroke-it 0 y stroke)
+	             (,@stroke-it (1- right) y stroke))
+            (loop :for x :from left :below right :do
+	             (,@stroke-it x (1- height) stroke))))))))
 
 ;; General formula for unit circle at zero of radius r:
 ;; r² = x² + y²
