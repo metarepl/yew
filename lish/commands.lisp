@@ -240,42 +240,6 @@ without invoking the normal command."
 ;; pre-defined command, and the fact that things defined in the shell are
 ;; considered "built-in" and listed in help that way.
 
-;;
-;; I would wish that defcommand could provide enough documentation to make a
-;; man page, or an info page, or a CLHS like page.
-;;
-;; We should make it easy to indicate man page sections and info links.
-;; We should accept some kind of markdown for doc strings.
-;; We should automatically generate any sections possible.
-;;
-;; Man pages have:
-;;   NAME		name - Less than one line summary
-;;   SYNOPSIS		(should be automatically generated, as in help)
-;;   DESCRIPTION	Pretty much the normal docstring.
-;;   OPTIONS		List options and describe in detail. Generate from
-;;			option docstrings?
-;;   EXAMPLES		very useful
-;;   FILES		<perhaps not so useful / optional>
-;;   ENVIRONMENT	<perhaps not so useful / optional>
-;;   DIAGNOSTICS	populated by gleaning errors?
-;;   BUGS		Of course we don't need this ;)
-;;   AUTHOR		Gleaned from package author
-;;   SEE ALSO		this is useful in CLHS, so...
-;;
-;; Info pages have:
-;;   Up, Prev, Next links
-;;   Menu sub links
-;; 
-;; CLHS pages have:
-;;   Summary  (type, name, args, and return values)
-;;   Arguments and Values
-;;   Description
-;;   Examples
-;;   Exceptional Situations
-;;   Side Effects
-;;   Affected By
-;;   See Also
-;;   Notes
 
 ;; @@@ :KEYS-AS is the deprecated name for :ARGS-AS. :ARGS-AS makes more sense
 ;; now that we don't have any non-keyword arguments.
@@ -376,18 +340,20 @@ without invoking the normal command."
 
 (defmacro defcommand (name (&rest arglist) &body body)
   "Define a command for the shell.
-NAME is the name it is invoked by.
-ARGLIST is a shell argument list, which has the form:
+‘name’ is the name it is invoked by.
+‘arglist’ is a shell argument list, which has the form:
   ([(name type [initargs...])...])
-where initargs are initializing keyword arguments for calling make-instance
-of ARG-<type>.
-BODY is the body of the function it calls.
-BODY recognizes some special keywords:
-  :ACCEPTS  followed by a single indicator or list of indicators that can be
-            types or keywords to indicate what the command accepts from a shell
-            pipeline.
-  :ARGS-AS  followed by a symbol which will be a list of the keywords and values
-            given to the command function. :KEYS-AS is a deprecated synonym."
+where initargs are initializing keyword arguments for calling MAKE-INSTANCE
+of ARG-<type>. ‘body’ is the body of the function it calls, which recognizes
+some special keywords:
+  ‘:accepts’  A single indicator or list of indicators that can be types
+              or keywords to indicate what the command accepts from a
+              shell pipeline.
+  ‘:args-as’  A symbol which will be a list of the keywords and values given to
+              the command function. :keys-as is a deprecated synonym.
+  ‘:no-help’  A boolean to turn off the automaically generated --help option.
+The command function defined is called ‘!name’ and has keyword arguments for
+everthing in ‘arglist’."
   `(%defcommand ,name shell-command t (,@arglist) ,@body))
 
 (defclass builtin-command (internal-command)
@@ -429,6 +395,25 @@ mining command data."))
 ;;   (setf (slot-value o 'program-name)
 ;; 	(slot-value o 'command-name))
 ;;   )
+
+(defun command-doc (name &optional doc)
+  "Provide more documentation for command named ‘name’. ‘doc’ is a list of
+((section-name . \"text\") ...).
+This provides documentation beyond what is in ‘defcommand’, and can be used to
+generate a man page or other style documentation. Section names should probably
+be keywords. Sections named NAME, SYNOPSIS, DESCRIPTION, and OPTIONS can usually
+be generated from what's provided to ‘defcommand’, so addtional sections are
+typically EXAMPLES, FILES, ENVIRONMENT, EXCEPTIONS, AFFECTED BY, BUGS, AUTHOR,
+NOTES, and SEE ALSO.
+
+The ‘text’ of the section should allow some formatting and styling, which isn't
+decided yet.
+
+Omitting the ‘doc’ returns the current documentation if any."
+  (if doc
+      (setf (get (command-function-name name) 'command-doc)
+            doc)
+      (get (command-function-name name) 'command-doc)))
 
 (defmacro defexternal (name (&rest arglist) &body body)
   "Define an external command for the shell. NAME is the name it is invoked by
