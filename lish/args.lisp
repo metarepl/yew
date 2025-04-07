@@ -620,6 +620,13 @@ ARG-* class, it defaults to the generic ARGUMENT class."
       (when (symbolp name)
 	(setf name (string-downcase name)))
       (setf a (append (list :name name :type type) (cddr a)))
+
+      ;; Get rid of stuff that isn't relavant at compile time for building
+      ;; the function lambda list, because it might need to be evaluated.
+      (when compile-time
+        (map nil (_ (remf a _)) '(:prompt :help :completion-function :short-arg
+                                  :long-arg :old-long-arg :pattern :override
+                                  :flattenable-p)))
       (apply #'make-instance
 	     (if compile-time
 		 'argument
