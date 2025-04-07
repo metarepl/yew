@@ -107,6 +107,10 @@
     :initform t :type boolean
     :documentation
     "True to use unicode half block to get double vertical resolution.")
+   (use-ascii
+    :initarg :use-ascii :accessor image-inator-use-ascii
+    :type boolean :initform nil
+    :documentation "True to use ASCII characters instead of color.")
    (use-serial-map
     :initarg :use-serial-map :accessor use-serial-map
     :initform nil :type boolean
@@ -122,6 +126,14 @@
 
 (defvar *image-viewer* nil
   "The current image viewer.")
+
+(defmethod initialize-instance
+    :after ((o image-inator) &rest initargs &key &allow-other-keys)
+  "Initialize a image-inator."
+  (declare (ignore initargs))
+  ;; Force use-half-block off when use-ascii is on.
+  (when (and (slot-boundp o 'use-ascii) (slot-value o 'use-ascii))
+    (setf (slot-value o 'use-half-block) nil)))
 
 (defgeneric image-inator-usable-p (type)
   (:documentation "Return true if an image-inator of TYPE can be used.")
@@ -1078,6 +1090,24 @@ Some useful functions or macros are:
 			(truncate b (* step step))))
   (tt-write-char #\space))
 
+;; This is generated from (show-pcf::make-ascii-color-table "9x15-ISO8859-1.pcf")
+(defparameter *ascii-gray*
+  #.(s+ "            ``'`'`'`'`'`'`'`................\"\"\"\"\"\"\"\"^^-,^-,^"
+        "__:_:_:_~~!~!~!~\\\\></\\><;;;;;;;;||)(|)(|xxvr+xvrYY=Y=Y=Yii?i?i?il"
+        "lTL7lTLuutc*utc}}{nf][XzzwV1zwVoojFCojFsskhK4skmmZ20%mZeeaUP83eyyA&#"
+        "yA&qqpdbSNHWWOED96W55555555RRMRMRMRBB$B$B$BggggggggQQQQQQQQ@@@@"))
+
+(declaim (inline set-pixel-ascii))
+(defun set-pixel-ascii (r g b step)
+  (tt-write-char
+   (aref *ascii-gray*
+         (aref (convert-color-to
+                (vector :rgb8
+			(truncate r (* step step))
+			(truncate g (* step step))
+			(truncate b (* step step)))
+                :gray8) 1))))
+
 (defun output-image (x y zoom image subimage view-width view-height
 		     mover setter buffer bg-color)
   (declare (type fixnum x y) (type float zoom)
@@ -1315,7 +1345,7 @@ Some useful functions or macros are:
 	     (tt-write-char #\newline))))
 	(tt-color :default :default)))))
 
-(defun print-image (file &key zoom width height errorp use-full)
+(defun print-image (file &key zoom width height errorp use-full ascii)
   (let ((t-width (with-terminal () (tt-width)))
 	;;(t-height (tt-height))
 	(bg-color (lookup-color :black)))
@@ -1355,17 +1385,25 @@ Some useful functions or macros are:
 						  (image-width image)))
 					)))))
 	    (declare (ignorable *show-progress*))
-	    (if use-full
-		(output-image 0 0 our-zoom image 0
-			      view-width
-			      view-height
-			      #'print-mover
-			      #'set-pixel-fg nil bg-color)
-		(output-image-half 0 0 our-zoom image 0
-			      view-width
-			      view-height
-			      #'print-mover
-			      #'set-pixel-half nil bg-color))))))))
+	    (cond
+              (ascii
+	       (output-image 0 0 our-zoom image 0
+			     view-width
+			     view-height
+			     #'print-mover
+			     #'set-pixel-ascii nil bg-color))
+              (use-full
+	       (output-image 0 0 our-zoom image 0
+			     view-width
+			     view-height
+			     #'print-mover
+			     #'set-pixel-fg nil bg-color))
+              (t
+	       (output-image-half 0 0 our-zoom image 0
+			          view-width
+			          view-height
+			          #'print-mover
+			          #'set-pixel-half nil bg-color)))))))))
 
 (defun put-image-at (image &key (x 0) (y 0) (zoom 1.0) (subimage 0)
                              (bg #(:rgb8 0 0 0)))
@@ -1378,7 +1416,7 @@ Some useful functions or macros are:
 
 (defun show-image (inator)
   (with-slots (x y zoom message file-index file-list image subimage looping
-	       show-mode-line use-half-block buffer bg-color) inator
+	       show-mode-line use-half-block use-ascii buffer bg-color) inator
     (declare (type fixnum x y) (type float zoom))
     (tt-home)
     ;; (when (not looping)
@@ -1386,13 +1424,19 @@ Some useful functions or macros are:
     (when (not looping)
       (tt-erase-below))
     (when image
-      (if use-half-block
-	  (output-image-half
-	   x y zoom image subimage (width inator) (height inator)
-	   #'term-mover #'set-pixel-half buffer bg-color)
-	  (output-image
-	   x y zoom image subimage (width inator) (height inator)
-	   #'term-mover #'set-pixel-bg buffer bg-color)))
+      (cond
+        (use-half-block
+	 (output-image-half
+	  x y zoom image subimage (width inator) (height inator)
+	  #'term-mover #'set-pixel-half buffer bg-color))
+        (use-ascii
+	 (output-image
+	  x y zoom image subimage (width inator) (height inator)
+	  #'term-mover #'set-pixel-ascii buffer bg-color))
+        (t
+	 (output-image
+	  x y zoom image subimage (width inator) (height inator)
+	  #'term-mover #'set-pixel-bg buffer bg-color))))
     (tt-move-to (1- (height inator)) 0)
     (cond
       (show-mode-line
@@ -1463,17 +1507,18 @@ Some useful functions or macros are:
 					  :terminal-crunch)))
 	     value *terminal*)))
 
-(defun view-image (image-designator &key file-list type own-window use-full
+(defun view-image (image-designator &key file-list type own-window use-full ascii
 				      debug bg-color)
   "View an image. The ‘image-designator’ can be a file name, a stream, an
 object of class IMAGE:IMAGE, or an array of (unsigned-byte 8).
 Key arguments:
-  ‘file-list’   - A list of file names to view
-  ‘type’        - The type of image viewer to use
-  ‘own-window’  - True to view the image in a new window, otherwise try to view
-                  it in the current window.
-  ‘use-full’    - True to use full block characters in the character viewer.
-  ‘bg-color’    - Bacground color for the window."
+  ‘file-list’  - A list of file names to view
+  ‘type’       - The type of image viewer to use
+  ‘own-window’ - True to view the image in a new window, otherwise try to view
+                 it in the current window.
+  ‘use-full’   - True to use full block characters in the character based viewer.
+  ‘bg-color’   - Bacground color for the window.
+  ‘ascii’      - True to use ASCII characters instead of color."
   (with-terminal ()
     (let* ((inator-type (or type (pick-image-inator)))
 	   image format *image-viewer*)
@@ -1488,7 +1533,8 @@ Key arguments:
 			       :own-window own-window
 			       :debug debug
 			       :use-half-block (not use-full)
-                               :bg-color bg-color))
+                               :bg-color bg-color
+                               :use-ascii ascii))
 	 ;; (clear-image *image-viewer*)
 	 ;; (reset-image *image-viewer*)
 	 )
@@ -1501,7 +1547,8 @@ Key arguments:
 			      :file-format format
 			      :own-window own-window
 			      :debug debug
-			      :use-half-block (not use-full)))
+			      :use-half-block (not use-full)
+                              :use-ascii ascii))
 	 ;; (clear-image *image-viewer*)
 	 ;; (reset-image *image-viewer*)
 	 )
@@ -1513,7 +1560,8 @@ Key arguments:
 					     (list image-designator))
 			      :own-window own-window
 			      :debug debug
-			      :use-half-block (not use-full))))
+			      :use-half-block (not use-full)
+                              :use-ascii ascii)))
 	((array (unsigned-byte 8) *) ;; presumably encoded
 	 (flexi-streams:with-input-from-sequence
 	     (str image-designator)
@@ -1525,7 +1573,8 @@ Key arguments:
 			      :file-list file-list
 			      :own-window own-window
 			      :debug debug
-			      :use-half-block (not use-full))))
+			      :use-half-block (not use-full)
+                              :use-ascii ascii)))
 	(null
 	 (when (not file-list)
 	   (error "Must provide an image or a file-list."))
@@ -1535,7 +1584,8 @@ Key arguments:
 			       :file-list file-list
 			       :own-window own-window
 			       :debug debug
-			       :use-half-block (not use-full)))))
+			       :use-half-block (not use-full)
+                               :use-ascii ascii))))
       (set-auto-looping image)
       (unwind-protect
         (progn
@@ -1550,9 +1600,9 @@ Key arguments:
 
 (register-image-inator 'image-inator 1)
 
-(defun view-images (files &rest args &key type own-window use-full debug
-                                       bg-color)
-  (declare (ignorable type own-window use-full debug bg-color))
+(defun view-images (files &rest args &key type own-window use-full ascii
+                                       bg-color debug)
+  (declare (ignorable type own-window use-full ascii bg-color debug))
   ;; (format t "type = ~s~%" type)
   (if (not files)
       (apply #'view-image *standard-input* args)
@@ -1573,7 +1623,9 @@ Key arguments:
     :help "True to use it's own window if the backend supports it.")
    (use-full boolean :short-arg #\f
     :help "True to use full blocks.")
-   ;; (bg-color color :short-arg #\b :help "Background color.")
+   (bg-color color :short-arg #\b :help "Background color.")
+   (ascii boolean :short-arg #\a
+    :help "Use ASCII instead of color.")
    (debug boolean :short-arg #\d :help "Invoke the debugger on error.")
    ;;(images pathname :repeating t :help "Image to view.")
    )
@@ -1589,6 +1641,7 @@ Key arguments:
 				:key (_ (symbol-name (cdr _)))))
 	       :own-window own-window
 	       :use-full use-full
+	       :ascii ascii
 	       :debug debug))
 
 #+lish
@@ -1597,6 +1650,8 @@ Key arguments:
    ;; @@@ take this out until args are fixed
    (use-full boolean :short-arg #\f
     :help "True to use full blocks.")
+   (ascii boolean :short-arg #\a
+    :help "Use ASCII instead of color.")
    ;;(images pathname :repeating t :help "Image to view.")
    )
   :accepts (:sequence :stream image:image)
@@ -1606,10 +1661,11 @@ Key arguments:
 		   (and lish:*input* (list lish:*input*))
 		   (list *standard-input*))
 	       :type 'image-inator
-	       :use-full use-full))
+	       :use-full use-full
+               :ascii ascii))
 
-(defun cat-images (files &rest args &key zoom width height errorp use-full)
-  (declare (ignorable zoom width height errorp use-full))
+(defun cat-images (files &rest args &key zoom width height errorp use-full ascii)
+  (declare (ignorable zoom width height errorp use-full ascii))
   (flet ((print-it (f)
 	   (apply #'print-image f args)))
     (typecase files
@@ -1630,6 +1686,8 @@ Key arguments:
     :help "Height to scale image to. Defaults to the appropriate height for ~
            the width.")
    (use-full boolean :short-arg #\f
+    :help "True to use full blocks.")
+   (ascii boolean :short-arg #\a
     :help "True to use full blocks."))
   :accepts (:sequence :stream)
   "Print an image as terminal talk."
@@ -1638,6 +1696,7 @@ Key arguments:
    :width width
    :height height
    :zoom (when zoom (/ zoom 100))
-   :use-full use-full))
+   :use-full use-full
+   :ascii ascii))
 
-;; EOF
+;; End
