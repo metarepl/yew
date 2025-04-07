@@ -1623,7 +1623,7 @@ Key arguments:
     :help "True to use it's own window if the backend supports it.")
    (use-full boolean :short-arg #\f
     :help "True to use full blocks.")
-   (bg-color color :short-arg #\b :help "Background color.")
+   ;; (bg-color color :short-arg #\b :help "Background color.")
    (ascii boolean :short-arg #\a
     :help "Use ASCII instead of color.")
    (debug boolean :short-arg #\d :help "Invoke the debugger on error.")
