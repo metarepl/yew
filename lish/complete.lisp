@@ -416,19 +416,24 @@ position not to quote."
 		  (char= _ #\_)
 		  (position _ *fake-var-single-chars*))))
 	 ;; Try not to quote the $ in vars, but do quote them in file names.
-	 (exceptions
-	   (with-collecting ()
-	     (let ((i 0))
-	       (omapn (_ (when (oposition _ *quote-needing-chars*)
-			   (collect i))
-			 (incf i))
-		      word))))
+	 ;; @@@ This isn't right, because we have to check what's actually
+	 ;; in the file name vs what we got in ‘word’.
+	 ;; (exceptions
+	 ;;   (with-collecting ()
+	 ;;     (let ((i 0))
+	 ;;       (omapn (_ (when (oposition _ *quote-needing-chars*)
+	 ;; 		   (collect i))
+	 ;; 		 (incf i))
+	 ;; 	      word))))
+	 (*filename-completion-quote-function* #'quotify)
 	 (result (funcall func (de-quotify word) position all)))
     (when (and result (completion-result-completion result)
 	       (ostringp (completion-result-completion result)))
       (setf (completion-result-completion result)
-	    (quotify (completion-result-completion result)
-		     :exceptions exceptions)))
+	    ;; (quotify (completion-result-completion result)
+	    ;; 	     :exceptions exceptions)
+	    (completion-result-completion result)
+	    ))
     result))
 
 (defun shell-complete-filename (word position all &key parsed-exp)
