@@ -211,7 +211,7 @@ called with the shell as an argument and should return the string."
   :help "String to print when prompting for more input."
   :default "- ")	; @@@ maybe we need sub-prompt-char & sub-prompt-func?
 
-(defoption redraw-rate () number
+(defoption redraw-rate (:omit-setter t) number
   :help "Seconds between redrawing the display. NIL to only redraw between
 events."
   :default nil)
