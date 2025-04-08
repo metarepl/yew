@@ -2427,8 +2427,8 @@ the right package, and the FACILITY is activated."
             (funcall #'format *dbug-output* ,fmt ,@args))
            (keyword ;; special thingys
             (case ,format
-              (:marker (format *dbug-output* "~v{-~}~%" 75 t))
-              (:clear (format *dbug-output* "~c[2J~[H" #\escape #\escape))
+              (:marker (format *dbug-output* "~v{-~}~%" 75 '(t)))
+              (:clear (format *dbug-output* "~c[2J~c[H" #\escape #\escape))
               (t
                (format *dbug-output* "dbugf: Unknown keyword ~s~%" ,format))))
            (t
