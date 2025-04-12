@@ -818,7 +818,7 @@ This can be quicker for large tables.")
     (when (not (table-point-col point))
       (setf (table-point-col point) 0))))
 
-(defun search-table (o string &optional (direction :forward))
+(defun search-table (o string &key (direction :forward) (case-mode :ignore))
   "Search the table starting at point for the string and return the point
 at which it's found or NIL if it's not found."
   (declare (ignore direction)) ; @@@
@@ -828,7 +828,10 @@ at which it's found or NIL if it's not found."
 				     :row
 				     (min (1+ (table-point-row point))
 					  (1- (table-length o)))))
-	   (sub-table (table-subseq table (table-point-row result))))
+	   (sub-table (table-subseq table (table-point-row result)))
+           (test-func (case case-mode
+                        (:ignore #'char-equal)
+                        (t #'char=))))
       (omapn
        (lambda (row)
 	 (setf (table-point-col result) 0)
@@ -837,7 +840,8 @@ at which it's found or NIL if it's not found."
 	    (when (search string
 			  (typecase col
 			    (string col)
-			    (t (princ-to-string col))))
+			    (t (princ-to-string col)))
+                          :test test-func)
 	      (return-from search-table result))
 	    (incf (table-point-col result)))
 	  row)
@@ -861,7 +865,7 @@ at which it's found or NIL if it's not found."
       (tt-finish-output)
       (setf search-string search)
       (when search
-	(if (setf result (search-table o search direction))
+	(if (setf result (search-table o search :direction direction))
 	    (progn
 	      (setf (table-point-row point) (table-point-row result)
 		    (table-point-col point) (table-point-col result))
