@@ -2412,6 +2412,8 @@ the right package."
      (funcall #'format *dbug-output* ,fmt ,@args)
      (finish-output *dbug-output*)))
 
+(defconstant +esc+ (code-char 27))
+
 (defmacro dbugf (facility fmt &rest args)
   "Print a debugging message when debugging is turned on and maybe we're in
 the right package, and the FACILITY is activated."
@@ -2428,7 +2430,7 @@ the right package, and the FACILITY is activated."
            (keyword ;; special thingys
             (case ,format
               (:marker (format *dbug-output* "~v{-~}~%" 75 '(t)))
-              (:clear (format *dbug-output* "~c[2J~c[H" #\escape #\escape))
+              (:clear (format *dbug-output* "~c[2J~c[H" +esc+ +esc+))
               (t
                (format *dbug-output* "dbugf: Unknown keyword ~s~%" ,format))))
            (t
