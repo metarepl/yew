@@ -217,15 +217,15 @@ e.g.
 to subsequent lines from SOURCE and returns the LINE or NIL at the end. SOURCE
 can be a pathname designator, a stream, or a list of lines, or a list of
 GREP-RESULTS."
-    (with-unique-names (src stream thunk nl-func l #|result|# line-count)
-      `(let ((,src ,source) ,nl-func #|,result|# (,line-count 0))
+    (with-unique-names (src stream thunk next-line-func l #|result|# line-count)
+      `(let ((,src ,source) ,next-line-func #|,result|# (,line-count 0))
 	 (declare (type fixnum ,line-count))
-	 (labels ((get-result (r) (funcall ,nl-func r))
+	 (labels ((get-result (r) (funcall ,next-line-func r))
 		  (,thunk () ,@body))
 	   (etypecase ,src
 	     ((or stream string pathname)
 	      (with-open-file-or-stream (,stream ,src)
-		(setf ,nl-func
+		(setf ,next-line-func
 		      (lambda (r)
 			(setf
 			 (grep-result-file r) ,filename
@@ -234,31 +234,32 @@ GREP-RESULTS."
 		(,thunk)))
 	     (list
 	      (let ((,l ,src))
-		(if (and (plusp (length ,src)) (typep (first ,src) 'grep-result))
-		    (progn
-		      (setf ,nl-func
-			    (lambda (r)
-			      (let ((nr (pop ,l)))
-				(when nr
-				  (setf
-				   (grep-result-file r)
-				   (grep-result-file nr)
-				   (grep-result-line-number r)
-				   (grep-result-line-number nr)
-				   (grep-result-line r)
-				   (grep-result-line nr))))))
+                (cond
+                  ((and (car ,src) (typep (first ,src) 'grep-result))
+		   (setf ,next-line-func
+			 (lambda (r)
+			   (let ((nr (pop ,l)))
+			     (when nr
+			       (setf
+				(grep-result-file r)
+				(grep-result-file nr)
+				(grep-result-line-number r)
+				(grep-result-line-number nr)
+				(grep-result-line r)
+				(grep-result-line nr))))))
 		      (,thunk))
-		    (progn
-		      (setf ,nl-func
-			    (lambda (r)
-			      (let ((nr (princ-to-string (pop ,l))))
-				(when nr
-				  (setf
-				   (grep-result-file r) ,filename
-				   (grep-result-line-number r)
-				   (incf ,line-count)
-				   (grep-result-line r) nr)))))
-		      (,thunk)))))))))))
+		  (t
+		   (setf ,next-line-func
+			 (lambda (r)
+			   (let* ((nr (pop ,l))
+                                  (nrs (princ-to-string nr)))
+			     (when nr
+			       (setf
+				(grep-result-file r) ,filename
+				(grep-result-line-number r)
+				(incf ,line-count)
+				(grep-result-line r) nrs)))))
+		   (,thunk)))))))))))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (define-constant +grep-args-doc+
