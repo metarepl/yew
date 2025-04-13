@@ -1028,7 +1028,8 @@ become keyword arguments, in a way specified in the command's arglist."
 	(boolean-value   t)
 	possible-flags
 	#| (optionals '()) |#
-	has-rest-arg)
+	has-rest-arg
+        has-help-arg)
 
     ;; Pre-set some things
     (loop :for a :in (command-arglist command)
@@ -1065,6 +1066,8 @@ become keyword arguments, in a way specified in the command's arglist."
 		 (loop :for arg :in (command-arglist command) :do
 		    ;; @@@ have to deal with repeating?
 		    (when (equalp (subseq a 2) (arg-long-arg arg))
+                      (when (equalp (arg-long-arg arg) "help")
+                        (setf has-help-arg t))
 		      (if (eq (arg-type arg) 'boolean)
 			  (progn
 			    (dbugf :lish-arg "boolean long arg ~s~%" arg)
@@ -1139,7 +1142,8 @@ become keyword arguments, in a way specified in the command's arglist."
 		      ;; (arg-repeating arg)
 		      ))
 	 (if (not (plusp (length old-list)))
-	     (error "Missing mandatory argument: ~a." (arg-name arg))
+             (unless has-help-arg
+	       (error "Missing mandatory argument: ~a." (arg-name arg)))
 	     (progn
 	       (dbugf :lish-arg "found mandatory arg ~a~%" arg)
 	       ;; (move-arg old-list new-mandatories 0 arg))
@@ -1160,7 +1164,7 @@ become keyword arguments, in a way specified in the command's arglist."
 			       :nconc
 			       (let ((xx (convert-and-flatten-arg arg x)))
 				 (if (listp xx) xx (list xx))))))
-		       (when (zerop snip-len)
+		       (when (and (zerop snip-len) (not has-help-arg))
 			 ;; Really it's not this one missing, it's the next one.
 			 (error "Missing mandatory argument: ~a."
 				(arg-name (nth (1+ arglist-index)
