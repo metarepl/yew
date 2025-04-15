@@ -1664,12 +1664,12 @@ suspend ^Z and quit ^\, and setting sub-process jobs control signals."
   (defmacro with-shell (() &body body)
     "Evaluate the body as a non-interactive shell command, making a new shell
 if we aren't already inside one."
+    ;; @@@ How can we avoid the code duplication? The thunk trick won't work
+    ;; here because it's two different sets of bindings we have to be inside.
     `(if *shell*
-	 ;; @@@ How can we avoid the code duplication? I don't think the thunk
-	 ;; trick will work here?
 	 (with-input (nil)
 	   (with-output (nil)
-	     (progn ,@body)))
+	     ,@body))
 	 (with-new-shell ()
 	   (with-shell-command ()
 	     ,@body)))))
