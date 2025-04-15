@@ -380,6 +380,8 @@ Keyword arguments:
 	 ;;(*standard-input* *terminal*)
 	 (*completion-count* 0)
 	 (*history-context* history-context)
+         (saved-entry-hook *entry-hook*)
+         (*entry-hook* nil)             ; Don't pass to sub-edits, e.g. debugger
 	 terminal-state)
     (when quit-value
       (setf (slot-value e 'quit-value) quit-value))
@@ -424,7 +426,7 @@ Keyword arguments:
        ;; (history-add nil)		; @@@@@@@ This is bad.
        ;; (history-next)
 
-       (run-hooks *entry-hook* e)
+       (run-hooks saved-entry-hook e)
 
        ;; Set the prompt
        (setf (prompt-string e) prompt
