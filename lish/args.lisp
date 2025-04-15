@@ -205,6 +205,10 @@
     "The default choices are unknown."
     nil))
 
+#|──────────────────────────────────────────────────────────────────────────┤#
+ │ Argument classes
+ ╰|#
+
 (defclass arg-boolean (argument) () (:documentation "A true or false value."))
 (define-constant +true-strings+ '("T" "TRUE" "YES" "ON" "1"))
 (define-constant +false-strings+ '("NIL" "FALSE" "NO" "OFF" "0"))
@@ -279,9 +283,15 @@
 (defclass arg-keyword (argument) () (:documentation "A Lisp keyword."))
 (defmethod convert-arg ((arg arg-keyword) (value string) &optional quoted)
   (declare (ignore quoted))
-  (if (char/= (char arg 0) #\:)
-      (intern (string-upcase (subseq value 1)) (find-package :keyword))
-      value))
+  (intern (string-upcase (if (char= (char value 0) #\:)
+                             (subseq value 1)
+                             value))
+          (find-package :keyword)))
+
+(defmethod argument-choices ((arg arg-keyword))
+  (with-collecting ()
+    (do-symbols (s :keyword)
+      (collect s))))
 
 (defclass arg-object (argument) () (:documentation "A Lisp object."))
 (defmethod convert-arg ((arg arg-object) (value string) &optional quoted)
