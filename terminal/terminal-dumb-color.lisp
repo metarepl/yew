@@ -62,8 +62,6 @@
   ;; or a bunch of other bullcrap from the environment, but for now,
   ;; just try to respect FORCE_COLOR turning it off,
   ;; and assume we do have full color.
-  (dbugf :pupu "terminal-colors dumb-color ~s~%"
-         (terminal-ansi::cached-color-count tty))
   (let ((fc (nos:env "FORCE_COLOR")))
     (cond
       ((and (stringp fc)
