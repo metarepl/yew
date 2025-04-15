@@ -44,8 +44,6 @@ for relatively simple output.")
    ))
 (in-package :grout)
 
-(declaim (optimize (debug 2)))
-
 (defparameter *colors*
   #(:black :red :green :yellow :blue :magenta :cyan :white nil :default))
 
@@ -192,28 +190,36 @@ fatchar:span-to-fat-string.")
 ;; Perhaps make a terminal subclass that supresses color? Or just switch
 ;; to a non-color theme?
 
-;; If you need a specific one, just make it yourself.
-(defun make-grout (&optional (stream *standard-output* stream-provided))
-  "Return an appropriate grout instance. Try to figure out what kind to make
-from the STREAM. STREAM defaults to *STANDARD-OUTPUT*."
+(defun grout-type-for-stream (stream stream-provided)
+  "Return what type of grout to make for ‘stream’. If ‘stream-provided’ is true
+we were given an explicit argument. Returns two values: the type and the stream
+to use."
   (cond
     ((shell-output-accepts-grotty)
-     (make-instance 'grout-ansi-stream :stream stream))
+     (values 'grout-ansi-stream stream))
     ;; Use the current *terminal*?
     ((and (not stream-provided) *terminal*
 	  ;; crunch seems a bad choice for now
 	  (and (not (string= (type-of *terminal*) :terminal-crunch))))
-     (make-instance 'grout-generic-term :stream *terminal*))
+     (values 'grout-generic-term *terminal*))
     ((and stream-provided (typep stream 'terminal))
-     (make-instance 'grout-generic-term :stream stream))
+     (values 'grout-generic-term stream))
     ((has-terminal-attributes stream)
-     (make-instance 'grout-generic-term :stream stream))
+     (values 'grout-generic-term stream))
     ((and (nos:environment-variable "EMACS")
 	  (find-package :slime))
      ;; @@@ should really test the stream
-     (make-instance 'grout-slime :stream stream))
+     (values 'grout-slime stream))
     (t
-     (make-instance 'grout-dumb :stream stream))))
+     (values 'grout-dumb stream))))
+
+;; If you need a specific one, just make it yourself.
+(defun make-grout (&optional (stream *standard-output* stream-provided))
+  "Return an appropriate grout instance. Try to figure out what kind to make
+from the ‘stream’. ‘stream’ defaults to *STANDARD-OUTPUT*."
+  (multiple-value-bind (type stream)
+      (grout-type-for-stream stream stream-provided)
+    (make-instance type :stream stream)))
 
 (defmacro with-grout ((&optional (var '*grout*) (stream nil stream-provided))
 		      &body body)
