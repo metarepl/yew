@@ -15,8 +15,8 @@
   (:use :cl :cffi :dlib :collections :dlib-misc :terminal :char-util
         :unicode :opsys :dgray :ochar :ostring :fatchar :dcolor :ansi
         :terminal-dumb :terminal-crunch
-	#+unix :opsys-unix
-	#+windows :opsys-ms)
+        #+unix :opsys-unix
+        #+windows :opsys-ms)
   (:export
    #:terminal-ansi-stream
    #:terminal-ansi
@@ -71,7 +71,7 @@ it yet.")
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defclass terminal-ansi-stream (terminal-stream terminal-dumb-stream-mixin
-						terminal-color-mixin)
+                                terminal-color-mixin)
   ((cost-stream
     :initarg :cost-stream :accessor terminal-ansi-stream-cost-stream
     :initform nil
@@ -135,9 +135,9 @@ require terminal driver support."))
     :initform nil :type boolean
     :documentation "True to avoid any terminal querying."))
   (:default-initargs
-    :file-descriptor		nil
-    :device-name		*default-device-name*
-    :output-stream		nil
+    :file-descriptor            nil
+    :device-name                *default-device-name*
+    :output-stream              nil
   )
   (:documentation "What we need to know about terminal device."))
 
@@ -149,9 +149,9 @@ require terminal driver support."))
   "Get the window size from the kernel and store it in tty."
   (when (terminal-file-descriptor tty)
     (multiple-value-bind (cols rows)
-	(get-window-size (terminal-file-descriptor tty))
+        (get-window-size (terminal-file-descriptor tty))
       (setf (slot-value tty 'terminal::window-rows) rows
-	    (slot-value tty 'terminal::window-columns) cols)
+            (slot-value tty 'terminal::window-columns) cols)
       (values rows cols))))
 
 (defmethod terminal-size ((tty terminal-ansi))
@@ -163,9 +163,9 @@ require terminal driver support."))
 ordered-collection of which the first element is the height and the second
 element is the width."
   (let ((rows (oelt size 0))
-	(cols (oelt size 1)))
+        (cols (oelt size 1)))
     (setf (slot-value tty 'terminal::window-rows) rows
-	  (slot-value tty 'terminal::window-columns) cols)
+          (slot-value tty 'terminal::window-columns) cols)
     (terminal-escape-sequence tty "t" 8 rows cols)))
 
 (defun add-typeahead (tty thing)
@@ -190,13 +190,13 @@ element is the width."
       (set-terminal-mode fd :raw t)
       (setf ta (slurp-terminal fd :timeout 1))
       (when (and ta (> (length ta) 0))
-	;; (log-message e "ta[~a]=~w" (length ta) ta)
-	;; (if (typeahead tty)
-	;; 	  (setf (typeahead tty) (s+ (typeahead tty) ta))
-	;; 	  (setf (typeahead tty) ta
-	;; 		(typeahead-pos tty) 0)))))
-	(loop :for i :from (1- (length ta)) :downto 0 :do
-	   (add-typeahead tty (aref ta i)))))))
+        ;; (log-message e "ta[~a]=~w" (length ta) ta)
+        ;; (if (typeahead tty)
+        ;;        (setf (typeahead tty) (s+ (typeahead tty) ta))
+        ;;        (setf (typeahead tty) ta
+        ;;              (typeahead-pos tty) 0)))))
+        (loop :for i :from (1- (length ta)) :downto 0 :do
+           (add-typeahead tty (aref ta i)))))))
 
 #|
 (defmethod terminal-get-cursor-position ((tty terminal-ansi))
@@ -205,20 +205,20 @@ two values ROW and COLUMN."
   (terminal-finish-output tty) ;; I think this is a rare necessary one.
   (eat-typeahead tty)
   (let ((row 1) (col 1) sep
-	(result (terminal-report tty #\R "~c[6n" #\escape)))
+        (result (terminal-report tty #\R "~c[6n" #\escape)))
     ;;(dbugf :crunch "curs pos result = ~s~%" (coerce result 'list))
     (when (and result (>= (length result) 5)
-	       (setf sep (position #\; result))
-	       (< sep (1- (length result))))
+               (setf sep (position #\; result))
+               (< sep (1- (length result))))
       (setf row (parse-integer (subseq result 2 sep) :junk-allowed t)
-	    col (parse-integer (subseq result (1+ sep) (length result))
-			       :junk-allowed t)))
+            col (parse-integer (subseq result (1+ sep) (length result))
+                               :junk-allowed t)))
     #| @@@ temporarily get rid of this error |#
     (if (or (not row) (not col))
-	;; Probabbly because there was other I/O going on.
-	(values 0 0)
-	;;(error "terminal reporting failed"))
-	(values (1- row) (1- col)))))
+        ;; Probabbly because there was other I/O going on.
+        (values 0 0)
+        ;;(error "terminal reporting failed"))
+        (values (1- row) (1- col)))))
 |#
 
 (defun parse-cursor-position (string)
@@ -226,19 +226,19 @@ two values ROW and COLUMN."
   (let ((row 1) (col 1) sep)
     (declare (type (or fixnum null) row col sep))
     (when (or (char/= (char string 0) #\escape)
-	      (char/= (char string 1) #\[))
+              (char/= (char string 1) #\[))
       (error "Malformed cursor position response."))
     (when (and string (>= (length string) 5)
-	       (setf sep (position #\; string))
-	       (< sep (1- (length string))))
+               (setf sep (position #\; string))
+               (< sep (1- (length string))))
       (setf row (parse-integer (subseq string 2 sep) :junk-allowed t)
-	    col (parse-integer (subseq string (1+ sep) (length string))
-			       :junk-allowed t)))
+            col (parse-integer (subseq string (1+ sep) (length string))
+                               :junk-allowed t)))
     (if (or (not row) (not col))
-	;; Probabbly because there was other I/O going on.
-	;; (values 0 0)
-	(error "Terminal cursor position reporting failed.")
-	(values (1- row) (1- col)))))
+        ;; Probabbly because there was other I/O going on.
+        ;; (values 0 0)
+        (error "Terminal cursor position reporting failed.")
+        (values (1- row) (1- col)))))
 
 (defparameter *cursor-position-query* (s+ #\escape "[6n"))
 (declaim (type string *cursor-position-query*))
@@ -250,25 +250,25 @@ the typeahead."
     (typecase end-tag
       (character
        (setf end (position end-tag result)
-	     tag-len 1))
+             tag-len 1))
       (string
        (setf end (search end-tag result)
-	     tag-len (length end-tag)))
+             tag-len (length end-tag)))
       (function
        ;; (setf end (position-if end-tag result)
-       ;; 	     tag-len 1))
+       ;;            tag-len 1))
        (setf (values end tag-len) (funcall end-tag result))
        ))
     (when (> (length result) (+ end tag-len))
       (add-typeahead tty (subseq result (+ end tag-len))))
     (if omit-tag-p
-	;; (subseq result 0 (1+ (- end tag-len)))
-	;; (subseq result 0 (1+ end)))))
-	(subseq result 0 end)
-	(subseq result 0 (+ end tag-len)))))
+        ;; (subseq result 0 (1+ (- end tag-len)))
+        ;; (subseq result 0 (1+ end)))))
+        (subseq result 0 end)
+        (subseq result 0 (+ end tag-len)))))
 
 (defun ansi-terminal-query (tty query end-tag &key buffer-size omit-tag-p
-						timeout (errorp t))
+                                                timeout (errorp t))
   (when (and (typep tty 'terminal-ansi) (no-query tty))
     (return-from ansi-terminal-query ""))
   (terminal-finish-output tty)
@@ -276,57 +276,57 @@ the typeahead."
   ;; (uos:syscall (uos:tcflush (terminal-file-descriptor tty) uos::+TCIFLUSH+))
   (handler-bind
       ((terminal-read-timeout
-	#'(lambda (c)
-	    (if errorp
-		(signal c)
-		(return-from ansi-terminal-query nil)))))
+        #'(lambda (c)
+            (if errorp
+                (signal c)
+                (return-from ansi-terminal-query nil)))))
     (with-immediate (tty)
       (handle-excess tty (terminal-query (terminal-file-descriptor tty)
-					 query
-					 end-tag
-					 :buffer-size buffer-size
-					 :timeout timeout)
-		     end-tag
-		     :omit-tag-p omit-tag-p))))
+                                         query
+                                         end-tag
+                                         :buffer-size buffer-size
+                                         :timeout timeout)
+                     end-tag
+                     :omit-tag-p omit-tag-p))))
 
 (defun query-parameters (s &key end-tag (offset 3) (tty *terminal*) timeout
-			     (errorp t))
+                             (errorp t))
   (let ((response
-	 (ansi-terminal-query tty (s+ +csi+ s)
-			      (or end-tag (char s (1- (length s))))
-			      #| :omit-tag-p t |#
-			      :timeout timeout
-			      :errorp errorp)))
+         (ansi-terminal-query tty (s+ +csi+ s)
+                              (or end-tag (char s (1- (length s))))
+                              #| :omit-tag-p t |#
+                              :timeout timeout
+                              :errorp errorp)))
     (if (or (not response) (zerop (length response)))
-	'(nil nil nil)
-	(mapcar (_ (ignore-errors (parse-integer _)))
-		(split-sequence
-		 #\;
-		 (coerce (subseq response offset
-				 (1- (length response)))
-			 'string))))))
+        '(nil nil nil)
+        (mapcar (_ (ignore-errors (parse-integer _)))
+                (split-sequence
+                 #\;
+                 (coerce (subseq response offset
+                                 (1- (length response)))
+                         'string))))))
 
 (defun query-string (s &key end-tag (offset 3) (ending 2) (lead-in +csi+)
-			 (tty *terminal*) timeout (errorp t))
+                         (tty *terminal*) timeout (errorp t))
   (restart-case
   ;; (restart-case
       (let ((response
-	     (ansi-terminal-query tty (s+ lead-in s)
-				  (or end-tag (char s (1- (length s))))
-				  :omit-tag-p t :timeout timeout
-				  :errorp errorp)))
-	(if (zerop (length response))
-	    '()
-	    (coerce (subseq response offset
-			    (- (length response) ending)
-			    )
-		    'string)))
+             (ansi-terminal-query tty (s+ lead-in s)
+                                  (or end-tag (char s (1- (length s))))
+                                  :omit-tag-p t :timeout timeout
+                                  :errorp errorp)))
+        (if (zerop (length response))
+            '()
+            (coerce (subseq response offset
+                            (- (length response) ending)
+                            )
+                    'string)))
     ;; (use-value (value)
     ;;   :interactive
     ;;   (lambda (value)
-    ;; 	(format *query-io* "~&Value (string): ")
-    ;; 	(finish-output *query-io*)
-    ;; 	(list 'value (read-line *query-io*)))
+    ;;  (format *query-io* "~&Value (string): ")
+    ;;  (finish-output *query-io*)
+    ;;  (list 'value (read-line *query-io*)))
     ;;   :report "Return a value."
     ;;   ;; (return-from query-string value)
     ;;   value
@@ -342,28 +342,28 @@ the typeahead."
        :for i :from 0 :below (length string) :by 2
        :do
        (setf x (parse-integer (subseq string i (+ i 2))
-			      :radix 16 :junk-allowed t))
+                              :radix 16 :junk-allowed t))
        (if x
-	   (princ (code-char x) stream)
-	   (loop-finish)))))
+           (princ (code-char x) stream)
+           (loop-finish)))))
 
 (defun encode-hex-string (string)
   (with-output-to-string (out)
     (loop :for c :across (string-to-utf8-bytes string)
-	  :do (format out "~x" c))))
+          :do (format out "~x" c))))
 
 (defun query-terminfo (name &key (tty *terminal*) (type 'string))
   (labels ((hex-string-to-integer (str)
-	     (when str
-	       (ignore-errors
-		 (parse-integer (decode-hex-string str)))))
-	   (try-string (str)
-	     ;; #\esc #\P
-	     ;; #\+ #\q
-	     ;; <hex> 544E
-	     ;; #\esc #\\
-	     (query-string (s+ "+q" (encode-hex-string str) +st+)
-			   :lead-in +dcs+ :offset 5 :tty tty)))
+             (when str
+               (ignore-errors
+                 (parse-integer (decode-hex-string str)))))
+           (try-string (str)
+             ;; #\esc #\P
+             ;; #\+ #\q
+             ;; <hex> 544E
+             ;; #\esc #\\
+             (query-string (s+ "+q" (encode-hex-string str) +st+)
+                           :lead-in +dcs+ :offset 5 :tty tty)))
     ;; esc p 1 + r <Pt> ST
     ;; esc p 0 + r <Pt> ST  -- for invalid requests
     ;; "Co" or "colors"
@@ -381,11 +381,11 @@ the typeahead."
 two values ROW and COLUMN."
   ;; (terminal-ansi::eat-typeahead tty)
   (let ((result (ansi-terminal-query tty *cursor-position-query* #\R
-				     :buffer-size 12)))
+                                     :buffer-size 12)))
     (cond
       ((or (not result) (zerop (length result)))
        (when (and (typep tty 'terminal-ansi) (not (no-query tty)))
-	 (warn "Getting cursor position failed"))
+         (warn "Getting cursor position failed"))
        (values 0 0))
       (t
        (parse-cursor-position result)))))
@@ -422,34 +422,34 @@ two values ROW and COLUMN."
 (defun restore-signals (tty)
   (when (previous-siggy tty)
     (loop :for (signal . action) :in (previous-siggy tty)
-	  :do (set-signal-action signal action))))
+          :do (set-signal-action signal action))))
 
 (defmethod terminal-start ((tty terminal-ansi))
   "Set up the terminal for reading a character at a time without echoing."
-  (with-slots ((file-descriptor	   terminal::file-descriptor)
-	       (device-name   	   terminal::device-name)
-	       (output-stream 	   terminal::output-stream)
-	       saved-mode) tty
+  (with-slots ((file-descriptor    terminal::file-descriptor)
+               (device-name        terminal::device-name)
+               (output-stream      terminal::output-stream)
+               saved-mode) tty
     (when (not file-descriptor)
       ;; (format t "[terminal-open ~s]~%" device-name)
       (setf file-descriptor (open-terminal (or device-name
-					       *default-device-name*)
-					   :input)))
+                                               *default-device-name*)
+                                           :input)))
     ;; (dbug "terminal-ansi open in~%")
     (setf saved-mode (get-terminal-mode file-descriptor))
     (dbugf :terminal-ansi "saving terminal modes ~s ~s~%" tty saved-mode)
     (when (or (terminal-mode-line saved-mode)
-	      (terminal-mode-echo saved-mode))
+              (terminal-mode-echo saved-mode))
       (set-terminal-mode file-descriptor :line nil :echo nil))
     (when (not output-stream)
       (setf output-stream (open-terminal
-			   (or device-name *default-device-name*)
-			   :output))
+                           (or device-name *default-device-name*)
+                           :output))
       (dbugf :terminal-ansi "terminal-ansi open out ~s~%" output-stream)
       ;; @@@ Why do we have to do this?
       #+ccl (setf (stream-external-format output-stream)
-		  (ccl:make-external-format :character-encoding :utf-8
-					    :domain :file))
+                  (ccl:make-external-format :character-encoding :utf-8
+                                            :domain :file))
       )
     (terminal-get-size tty)
     ;; @@@ This isn't great to have here, since it might be unecessary to do the
@@ -463,13 +463,13 @@ two values ROW and COLUMN."
 (defmethod terminal-end ((tty terminal-ansi) &optional state)
   "Put the terminal back to the way it was before we called terminal-start."
     (when (or state (and (slot-boundp tty 'saved-mode)
-			 (slot-value tty 'saved-mode)))
+                         (slot-value tty 'saved-mode)))
       ;; (dbugf :terminal-ansi "restoring terminal modes for ~s~%~
       ;;                        state = ~s~%~
       ;;                        saved-mode = ~s~%"
-      ;; 	   tty state (saved-mode tty))
+      ;;           tty state (saved-mode tty))
       (set-terminal-mode (terminal-file-descriptor tty)
-			 :mode (or state (saved-mode tty))))
+                         :mode (or state (saved-mode tty))))
     #+unix (restore-signals tty))
 
 (defmethod terminal-done ((tty terminal-ansi) &optional state)
@@ -489,8 +489,8 @@ two values ROW and COLUMN."
   (with-slots ((file-descriptor terminal::file-descriptor)) tty
     (let ((current-mode (get-terminal-mode file-descriptor)))
       (when (or (terminal-mode-line current-mode)
-		(terminal-mode-echo current-mode))
-	(set-terminal-mode file-descriptor :line nil :echo nil))
+                (terminal-mode-echo current-mode))
+        (set-terminal-mode file-descriptor :line nil :echo nil))
       (terminal-get-size tty)
       ;; Return the terminal's saved state.
       ;; (saved-mode tty)
@@ -505,28 +505,28 @@ know."
 
 (defun test-modes ()
   (labels ((get-mode ()
-	     (get-terminal-mode (terminal-file-descriptor *terminal*)))
-	   (show-mode (s)
-	     (format t "~a ~s~%" s (get-mode))))
+             (get-terminal-mode (terminal-file-descriptor *terminal*)))
+           (show-mode (s)
+             (format t "~a ~s~%" s (get-mode))))
     (let ((start-mode (get-mode))
-	  first-mode second-mode)
+          first-mode second-mode)
       (show-mode "starting mode")
       (with-terminal ()
-	(show-mode "in first terminal")
-	(setf first-mode (get-mode))
-	(with-terminal ()
-	  (show-mode "in second terminal")
-	  (setf second-mode (get-mode))
-	  (with-terminal ()
-	    (show-mode "in third terminal"))
-	  (when (not (equalp second-mode (get-mode)))
-	    (format t "BUG: second mode not restored~%")))
-	(show-mode "back from second terminal")
-	(when (not (equalp first-mode (get-mode)))
-	  (format t "BUG: first mode not restored~%")))
+        (show-mode "in first terminal")
+        (setf first-mode (get-mode))
+        (with-terminal ()
+          (show-mode "in second terminal")
+          (setf second-mode (get-mode))
+          (with-terminal ()
+            (show-mode "in third terminal"))
+          (when (not (equalp second-mode (get-mode)))
+            (format t "BUG: second mode not restored~%")))
+        (show-mode "back from second terminal")
+        (when (not (equalp first-mode (get-mode)))
+          (format t "BUG: first mode not restored~%")))
       (show-mode "ending mode")
       (when (not (equalp start-mode (get-mode)))
-	(format t "BUG: Start mode != ending mode~%")))))
+        (format t "BUG: Start mode != ending mode~%")))))
 
 (defparameter *acs-table* nil
   "Hash table of unicode character to ACS character.")
@@ -613,29 +613,29 @@ know."
 (defmacro define-updater (name multiplier)
   "Define a column updater with a character multiplier."
   (let ((one multiplier)
-	(two (* 2 multiplier)))
+        (two (* 2 multiplier)))
     `(defun ,name (tty char)
        "Update the column in TTY for CHAR."
        (with-accessors ((fake-column terminal-fake-column)) tty
-	 (let ((c (osimplify char)))
-	   (cond
-	     ((graphic-char-p c)
-	      (incf fake-column
-		    (cond
-		      ((zero-width-char-p c) 0)
-		      ((combining-char-p c) 0)
-		      ((double-wide-char-p c) ,two)
-		      (t ,one))))	;normal case
-	     (t
-	      (case c
-		(#\return
-		 (setf fake-column 0))
-		(#\tab
-		 (incf fake-column
-		       (* (- (1+ (logior 7 fake-column)) fake-column)
-			  ,multiplier)))
-		(otherwise
-		 (setf fake-column 0)))))))))) ;; some non-graphic control char?
+         (let ((c (osimplify char)))
+           (cond
+             ((graphic-char-p c)
+              (incf fake-column
+                    (cond
+                      ((zero-width-char-p c) 0)
+                      ((combining-char-p c) 0)
+                      ((double-wide-char-p c) ,two)
+                      (t ,one))))       ;normal case
+             (t
+              (case c
+                (#\return
+                 (setf fake-column 0))
+                (#\tab
+                 (incf fake-column
+                       (* (- (1+ (logior 7 fake-column)) fake-column)
+                          ,multiplier)))
+                (otherwise
+                 (setf fake-column 0)))))))))) ;; some non-graphic control char?
 
 (define-updater update-column-for-single-char 1)
 (define-updater update-column-for-double-char 2)
@@ -646,45 +646,45 @@ know."
 (defun slower-updater (tty char)
   "Update the column in ‘tty’ for ‘char’."
   (let ((one *char-multiplier*)
-	(two (* 2 *char-multiplier*)))
+        (two (* 2 *char-multiplier*)))
     (with-accessors ((fake-column terminal-fake-column)) tty
       (let ((c (osimplify char)))
-	(cond
-	  ((graphic-char-p c)
-	   (incf fake-column
-		 (cond
-		   ((zero-width-char-p c) 0)
-		   ((combining-char-p c) 0)
-		   ((double-wide-char-p c) two)
-		   (t one))))		; normal case
-	  (t
-	   (case c
-	     (#\return
-	      (setf fake-column 0))
-	     (#\tab
-	      (incf fake-column
-		    (* (- (1+ (logior 7 fake-column)) fake-column)
-		       *char-multiplier*)))
-	     (otherwise
-	      (setf fake-column 0))))))))) ;; some non-graphic control char?
+        (cond
+          ((graphic-char-p c)
+           (incf fake-column
+                 (cond
+                   ((zero-width-char-p c) 0)
+                   ((combining-char-p c) 0)
+                   ((double-wide-char-p c) two)
+                   (t one))))           ; normal case
+          (t
+           (case c
+             (#\return
+              (setf fake-column 0))
+             (#\tab
+              (incf fake-column
+                    (* (- (1+ (logior 7 fake-column)) fake-column)
+                       *char-multiplier*)))
+             (otherwise
+              (setf fake-column 0))))))))) ;; some non-graphic control char?
 
 (defmacro define-update-column (name double-width-p)
   "Define a column updater called ‘name’ for double width characters if
 ‘double-width-p’ is true."
   (let ((updater (if double-width-p
-		     'update-column-for-double-char
-		     'update-column-for-single-char)))
+                     'update-column-for-double-char
+                     'update-column-for-single-char)))
     `(defun ,name (tty thing &key start end)
        "Update the column for ‘thing’ in ‘tty’. If ‘thing’ is a string, ‘start’
 and ‘end’ are the range of character considered."
        (etypecase thing
-	 ((or character ocharacter) (,updater tty thing))
-	 ((or string ostring)
-	  (loop
-	     :with the-end = (or end (olength thing))
-	     :and the-start = (or start 0)
-	     :for i :from the-start :below the-end
-	     :do (,updater tty (ochar thing i))))))))
+         ((or character ocharacter) (,updater tty thing))
+         ((or string ostring)
+          (loop
+             :with the-end = (or end (olength thing))
+             :and the-start = (or start 0)
+             :for i :from the-start :below the-end
+             :do (,updater tty (ochar thing i))))))))
 
 ;; (define-update-column update-column nil)
 (define-update-column update-column-double t)
@@ -713,11 +713,11 @@ and ‘end’ are the range of character considered."
 Only replace in START and END range."
   (if (or start end)
       (loop :with replacement
-	 :for i :from (or start 0) :below (or end (length string))
-	 :do
-	 (setf replacement (gethash (char string i) *acs-table*))
-	 (when replacement
-	   (setf (char string i) replacement)))
+         :for i :from (or start 0) :below (or end (length string))
+         :do
+         (setf replacement (gethash (char string i) *acs-table*))
+         (when replacement
+           (setf (char string i) replacement)))
       ;; Assuming this could be faster:
       (map 'string (_ (or (gethash _ *acs-table*) _)) string)))
 
@@ -728,7 +728,7 @@ Only replace in START and END range."
   "Output a formatted string to the terminal, without doing any content
 processing."
   ;; (let ((string (apply #'format nil fmt args))
-  ;; 	(stream (terminal-output-stream tty)))
+  ;;    (stream (terminal-output-stream tty)))
   ;;   (write-string string stream)))
   (apply #'format (terminal-output-stream tty) fmt args))
 
@@ -736,7 +736,7 @@ processing."
   "Output a formatted string to the terminal, without doing any content
 processing."
   ;; (let ((string (apply #'format nil fmt args))
-  ;; 	(stream (terminal-output-stream tty)))
+  ;;    (stream (terminal-output-stream tty)))
   ;;   (write-string string stream)))
   (apply #'format (terminal-output-stream tty) fmt args))
 
@@ -744,7 +744,7 @@ processing."
   "Output a formatted string to the terminal, without doing any content
 processing."
   ;; (let ((string (apply #'format nil fmt args))
-  ;; 	(stream (terminal-output-stream tty)))
+  ;;    (stream (terminal-output-stream tty)))
   ;;   (write-string string stream)))
   (apply #'format (terminal-output-stream tty) fmt args))
 
@@ -804,22 +804,22 @@ TTY is a terminal, in case you didn't know."
   (with-names (borked result)
     `(let (,result ,borked)
        (loop :do
-	  (setf ,borked nil)
-	  (handler-case
-	      (setf ,result (progn ,@body))
-	    (opsys-resumed ()
-	      (terminal-start ,tty) (terminal-finish-output ,tty)
-	      (setf ,borked t))
-	    (opsys-resized ()
-	      (dbugf :terminal "events enabled ~s~%"
-		     (terminal-events-enabled ,tty))
-	      (terminal-get-size ,tty)
-	      (when (and (find :resize (terminal-events-enabled ,tty))
-			 *allow-resize*)
-		(dbugf :terminal "terminal-ansi resize event is enabled~%")
-		(throw 'resize-event :resize))
-	      (setf ,borked t)))
-	  :while ,borked)
+          (setf ,borked nil)
+          (handler-case
+              (setf ,result (progn ,@body))
+            (opsys-resumed ()
+              (terminal-start ,tty) (terminal-finish-output ,tty)
+              (setf ,borked t))
+            (opsys-resized ()
+              (dbugf :terminal "events enabled ~s~%"
+                     (terminal-events-enabled ,tty))
+              (terminal-get-size ,tty)
+              (when (and (find :resize (terminal-events-enabled ,tty))
+                         *allow-resize*)
+                (dbugf :terminal "terminal-ansi resize event is enabled~%")
+                (throw 'resize-event :resize))
+              (setf ,borked t)))
+          :while ,borked)
        ,result)))
 
 (defparameter *report-interruptable* nil
@@ -829,12 +829,12 @@ TTY is a terminal, in case you didn't know."
   (with-names (mode)
     `(let ((,mode (get-terminal-mode ,tty)))
        (unwind-protect
-	    (progn
-	      (set-terminal-mode ,tty
-				 :raw (not *report-interruptable*)
-				 :echo nil)
-	      ,@body)
-	 (set-terminal-mode ,tty :mode ,mode)))))
+            (progn
+              (set-terminal-mode ,tty
+                                 :raw (not *report-interruptable*)
+                                 :echo nil)
+              ,@body)
+         (set-terminal-mode ,tty :mode ,mode)))))
 
 (defparameter *report-timeout* 0.05
   "How long to wait for the terminal to send back characters when reporting.")
@@ -846,22 +846,22 @@ TTY is a terminal, in case you didn't know."
 Report parameters are returned as values. Report is assumed to be in the form:
 #\escape #\[ { p1 { ; pn } } end-char"
   (let ((fd (terminal-file-descriptor tty))
-	(q (apply #'format nil fmt args)))
+        (q (apply #'format nil fmt args)))
     (let ((str (with-raw (fd)
-		 ;;(posix-write fd qq (length q))
-		 ;;(terminal-write-string tty q) (terminal-finish-output tty)
-		 (write-terminal-string fd q)
-		 (terminal-finish-output tty)
-		 (with-interrupts-handled (tty)
-		   (with-nonblocking-io (fd)
-		     (read-until fd end-char
-				 ;;:timeout 1
-				 ;; :timeout 0.05
-				 :timeout *report-timeout*
-				 ))))))
+                 ;;(posix-write fd qq (length q))
+                 ;;(terminal-write-string tty q) (terminal-finish-output tty)
+                 (write-terminal-string fd q)
+                 (terminal-finish-output tty)
+                 (with-interrupts-handled (tty)
+                   (with-nonblocking-io (fd)
+                     (read-until fd end-char
+                                 ;;:timeout 1
+                                 ;; :timeout 0.05
+                                 :timeout *report-timeout*
+                                 ))))))
       #| @@@ temporarily get rid of this error
       (when (null str)
-	(error "Terminal failed to report \"~a\"." fmt))
+        (error "Terminal failed to report \"~a\"." fmt))
       |#
       str)))
 |#
@@ -871,30 +871,30 @@ Report parameters are returned as values. Report is assumed to be in the form:
   (when (not (and (and start (zerop start)) (and end (zerop end))))
     (let ((stream (terminal-output-stream tty)))
       (when (and (translate-alternate-characters tty)
-		 (stringp str))
-	(translate-acs-chars str :start start :end end))
+                 (stringp str))
+        (translate-acs-chars str :start start :end end))
       (apply func `(,str ,stream
-			 ,@(and start `(:start ,start))
-			 ,@(and end `(:end ,end))))
+                         ,@(and start `(:start ,start))
+                         ,@(and end `(:end ,end))))
       ;;(write-string str stream :start start :end end)
       (update-column tty str :start start :end end))))
 
 ;; (defmethod terminal-write-string ((tty terminal-ansi-stream) str
-;; 				  &key start end)
+;;                                &key start end)
 (defmethod terminal-write-string ((tty terminal-ansi-stream) (str string)
-				  &key start end)
+                                  &key start end)
   "Output a string to the terminal. Flush output if it contains a newline,
 i.e. the terminal is 'line buffered'."
   ;; (dbug "start ~s end ~s~%" start end)
   (%write-string/line tty str #'write-string start end)
   (when (and (line-buffered-p tty)
-	     (apply #'position `(#\newline ,str
-					   ,@(and start `(:start ,start))
-					   ,@(and end `(:end ,end)))))
+             (apply #'position `(#\newline ,str
+                                           ,@(and start `(:start ,start))
+                                           ,@(and end `(:end ,end)))))
     (finish-output (terminal-output-stream tty))))
 
 (defmethod terminal-write-line ((tty terminal-ansi-stream) str
-				&key start end)
+                                &key start end)
   "Output a string to the terminal, followed by a newline."
   (%write-string/line tty str #'write-line start end)
   (update-column tty #\newline)
@@ -906,10 +906,10 @@ i.e. the terminal is 'line buffered'."
 i.e. the terminal is 'line buffered'."
   (let ((stream (terminal-output-stream tty)))
     (when (and (translate-alternate-characters tty)
-	       (characterp char))
+               (characterp char))
       (let ((replacement (gethash char *acs-table*)))
-	(when replacement
-	  (setf char replacement))))
+        (when replacement
+          (setf char replacement))))
     (write-char char stream)
     (update-column tty char)
     (when (and (line-buffered-p tty) (eql char #\newline))
@@ -971,50 +971,50 @@ i.e. the terminal is 'line buffered'."
 i.e. the terminal is 'line buffered'."
   (let ((stream (terminal-output-stream tty)))
     (with-slots ((cc fatchar::c)
-		 (fg fatchar::fg)
-		 (bg fatchar::bg)
-		 (line fatchar::line)
-		 (attrs fatchar::attrs)) char
+                 (fg fatchar::fg)
+                 (bg fatchar::bg)
+                 (line fatchar::line)
+                 (attrs fatchar::attrs)) char
       ;; We still do this dumb replacing, just in case.
       (when (and (translate-alternate-characters tty)
-		 (characterp cc))
-	(let ((replacement (gethash cc *acs-table*)))
-	  (when replacement
-	    (setf cc replacement))))
+                 (characterp cc))
+        (let ((replacement (gethash cc *acs-table*)))
+          (when replacement
+            (setf cc replacement))))
 
       (if (or fg bg attrs)
-	  (progn
-	    (when (or fg bg)
-	      ;; When we haven't queried the terminal for the colors yet,
-	      ;; we have to do it now, so it won't be in the middle of the
-	      ;; color sequence.
-	      (when (not (cached-color-count tty))
-		(terminal-colors tty))
+          (progn
+            (when (or fg bg)
+              ;; When we haven't queried the terminal for the colors yet,
+              ;; we have to do it now, so it won't be in the middle of the
+              ;; color sequence.
+              (when (not (cached-color-count tty))
+                (terminal-colors tty))
 
-	      (write-string +intro+ stream)
-	      (write-char #\; stream)
-	      (%terminal-color tty fg bg :unwrapped t))
-	    (when attrs
-	      (when (not (or fg bg))
-		(write-string +intro+ stream))
-	      (loop :with n
-		 :for a :in attrs :do
-		 (when (setf n (assoc a *attributes*))
-		   (terminal-raw-format tty ";~d" (cdr n)))))
-	    (write-char #\m stream))
-	  (write-string +zero-effect+ stream))
+              (write-string +intro+ stream)
+              (write-char #\; stream)
+              (%terminal-color tty fg bg :unwrapped t))
+            (when attrs
+              (when (not (or fg bg))
+                (write-string +intro+ stream))
+              (loop :with n
+                 :for a :in attrs :do
+                 (when (setf n (assoc a *attributes*))
+                   (terminal-raw-format tty ";~d" (cdr n)))))
+            (write-char #\m stream))
+          (write-string +zero-effect+ stream))
       (if (zerop line)
-	  (typecase cc
-	    (string
-	     (write-string cc stream))
-	    (character
-	     (write-char cc stream)))
-	  (write-char (line-char line) stream))
+          (typecase cc
+            (string
+             (write-string cc stream))
+            (character
+             (write-char cc stream)))
+          (write-char (line-char line) stream))
       (update-column tty cc)
       (when (and (line-buffered-p tty) (eql cc #\newline))
-	(finish-output stream))
+        (finish-output stream))
       (when reset
-	(write-string +zero-effect+ stream)))))
+        (write-string +zero-effect+ stream)))))
 
 ;; We have to have this since otherwise the plain char version ends up being
 ;; more specific.
@@ -1028,55 +1028,55 @@ i.e. the terminal is 'line buffered'."
   "Write a fat string STR to TTY from START to END. Return true if there was a
 newline in it."
   (when (and (not (and (and start (zerop start)) (and end (zerop end))))
-	     (fat-string-string str))
+             (fat-string-string str))
     (let ((stream (terminal-output-stream tty))
-	  (fs (fat-string-string str))
-	  (translate (translate-alternate-characters tty))
-	  had-newline replacement)
+          (fs (fat-string-string str))
+          (translate (translate-alternate-characters tty))
+          had-newline replacement)
       (loop
-	 :with i = (or start 0)
-	 :and our-end = (or end (length fs))
-	 :and c :and last-c
-	 :while (< i our-end)
-	 :do
-	 (setf c (aref fs i))
-	 (with-slots ((cc fatchar::c)
-		      (line fatchar::line)) c
-	   (if (and last-c (same-effects c last-c))
-	       (if (zerop line)
-		   (if (and translate
-			    (setf replacement (gethash cc *acs-table*)))
-		       (write-char replacement stream)
-		       (write-char cc stream))
-		   (write-char (line-char line) stream))
-	       (progn
-		 (%terminal-write-char tty c :reset nil)))
-	   (setf last-c c)
-	   (when (char= cc #\newline)
-	     (setf had-newline t))
-	   (update-column tty cc))
-	 (incf i))
+         :with i = (or start 0)
+         :and our-end = (or end (length fs))
+         :and c :and last-c
+         :while (< i our-end)
+         :do
+         (setf c (aref fs i))
+         (with-slots ((cc fatchar::c)
+                      (line fatchar::line)) c
+           (if (and last-c (same-effects c last-c))
+               (if (zerop line)
+                   (if (and translate
+                            (setf replacement (gethash cc *acs-table*)))
+                       (write-char replacement stream)
+                       (write-char cc stream))
+                   (write-char (line-char line) stream))
+               (progn
+                 (%terminal-write-char tty c :reset nil)))
+           (setf last-c c)
+           (when (char= cc #\newline)
+             (setf had-newline t))
+           (update-column tty cc))
+         (incf i))
       (write-string +zero-effect+ stream)
       had-newline)))
 
 ;; We have to have this because otherwise the plain string version ends up being
 ;; more specific. Same for the other duplicated color-mixin methods.
 (defmethod terminal-write-string ((tty terminal-ansi-stream) (str fat-string)
-				  &key start end)
+                                  &key start end)
   "Output a string to the terminal. Flush output if it contains a newline,
 i.e. the terminal is 'line buffered'."
   (when (and (%write-fat-string tty str start end) (line-buffered-p tty))
     (finish-output (terminal-output-stream tty))))
 
 (defmethod terminal-write-string ((tty terminal-color-mixin) (str fat-string)
-				  &key start end)
+                                  &key start end)
   "Output a string to the terminal. Flush output if it contains a newline,
 i.e. the terminal is 'line buffered'."
   (when (and (%write-fat-string tty str start end) (line-buffered-p tty))
     (finish-output (terminal-output-stream tty))))
 
 (defmethod terminal-write-line ((tty terminal-ansi-stream) (str fat-string)
-				&key start end)
+                                &key start end)
   "Output a string to the terminal, followed by a newline."
   (%write-fat-string tty str start end)
   (write-char #\newline (terminal-output-stream tty))
@@ -1084,7 +1084,7 @@ i.e. the terminal is 'line buffered'."
     (finish-output (terminal-output-stream tty))))
 
 (defmethod terminal-write-line ((tty terminal-color-mixin) (str fat-string)
-				&key start end)
+                                &key start end)
   "Output a string to the terminal, followed by a newline."
   (%write-fat-string tty str start end)
   (write-char #\newline (terminal-output-stream tty))
@@ -1101,7 +1101,7 @@ i.e. the terminal is 'line buffered'."
 
 (defmethod terminal-fresh-line ((tty terminal-ansi))
   (when (not (zerop (second (multiple-value-list
-			     (terminal-get-cursor-position tty)))))
+                             (terminal-get-cursor-position tty)))))
     (terminal-write-char tty #\newline)
     t))
 
@@ -1176,11 +1176,11 @@ i.e. the terminal is 'line buffered'."
        :finally (when (line-buffered-p tty) (finish-output stream)))))
 
 (defmethod terminal-scroll-screen-up ((tty terminal-ansi-stream)
-				      &optional (n 1))
+                                      &optional (n 1))
   (terminal-escape-sequence tty "S" n))
 
 (defmethod terminal-scroll-screen-down ((tty terminal-ansi-stream)
-					&optional (n 1))
+                                        &optional (n 1))
   (terminal-escape-sequence tty "T" n))
 
 (defmethod terminal-erase-to-eol ((tty terminal-ansi-stream))
@@ -1240,21 +1240,21 @@ i.e. the terminal is 'line buffered'."
 (defmethod terminal-window-foreground ((tty terminal-ansi))
   "Get the default foreground color for text."
   (let ((qq (query-string (s+ "10;?" +st+) :lead-in +osc+ :offset 5 :tty tty
-			  :ending 0
-			  :end-tag #'typical-report-ending
-			  :timeout *report-timeout*
-			  :errorp nil
-			  )))
+                          :ending 0
+                          :end-tag #'typical-report-ending
+                          :timeout *report-timeout*
+                          :errorp nil
+                          )))
     (and qq (xcolor-to-color qq))))
 
 (defmethod terminal-window-background ((tty terminal-ansi))
   "Get the default background color for text."
   (let ((qq (query-string (s+ "11;?" +st+) :lead-in +osc+ :offset 5 :tty tty
-			  :ending 0
-			  :end-tag #'typical-report-ending
-			  :timeout *report-timeout*
-			  :errorp nil
-			  )))
+                          :ending 0
+                          :end-tag #'typical-report-ending
+                          :timeout *report-timeout*
+                          :errorp nil
+                          )))
     (and qq (xcolor-to-color qq))))
 
 (defun set-foreground-color (tty color)
@@ -1262,7 +1262,7 @@ i.e. the terminal is 'line buffered'."
   (cond
     ((known-color-p color)
      (terminal-raw-format tty "~a10;~a~a"
-			  +osc+ (color-to-xcolor (lookup-color color)) +st+))
+                          +osc+ (color-to-xcolor (lookup-color color)) +st+))
     ((or (null color) (eq color :default))
      (terminal-raw-format tty "~a110~a" +osc+ +st+))
     (t
@@ -1273,7 +1273,7 @@ i.e. the terminal is 'line buffered'."
   (cond
     ((known-color-p color)
      (terminal-raw-format tty "~a11;~a~a"
-			  +osc+ (color-to-xcolor (lookup-color color)) +st+))
+                          +osc+ (color-to-xcolor (lookup-color color)) +st+))
     ((or (null color) (eq color :default))
      (terminal-raw-format tty "~a111~a" +osc+ +st+))
     (t
@@ -1401,10 +1401,10 @@ for the foreground, or :bg for the background."
   "Show how the 16 color mapping works by filling the screen with a color
 cube slice."
   (let* ((rows (- (tt-height) 1))
-	 (cols (tt-width))
-	 (blue-step (/ 255.0 rows))
-	 (red-green-step (/ 255.0 cols))
-	 (r 0.0) (g 0.0) (b 0.0))
+         (cols (tt-width))
+         (blue-step (/ 255.0 rows))
+         (red-green-step (/ 255.0 cols))
+         (r 0.0) (g 0.0) (b 0.0))
     (format t "~c[2J~c[H" #\esc #\esc)
     (loop :for row :from 0 :below rows
        :do
@@ -1413,14 +1413,14 @@ cube slice."
           (format t "~c[~am" #\escape
                   (nearest-16-string
                    (make-color :rgb8
-			       :red (truncate r)
-			       :blue (truncate b)
-			       :green (truncate g))
+                               :red (truncate r)
+                               :blue (truncate b)
+                               :green (truncate g))
                    :fg))
-	  ;; (write-char #\space)
-	  (write-char (code-char #x2588))
-	  (incf r red-green-step)
-	  (decf g red-green-step))
+          ;; (write-char #\space)
+          (write-char (code-char #x2588))
+          (incf r red-green-step)
+          (decf g red-green-step))
        (incf b blue-step))
     (format t "~c[m" #\escape)
     (finish-output)))
@@ -1434,7 +1434,7 @@ just output the parameters, not the escape codes intro and suffix."
   (let ((ncolors (terminal-colors tty)) did-intro did-one)
     (labels ((output (fmt &rest args)
                (when (and (not unwrapped) (not did-intro))
-	         (terminal-raw-format tty +csi+)
+                 (terminal-raw-format tty +csi+)
                  (setf did-intro t))
                (when did-one
                  (terminal-raw-format tty ";"))
@@ -1442,35 +1442,35 @@ just output the parameters, not the escape codes intro and suffix."
                (setf did-one t))
              (normalize-color (c which)
                "Convert a keyword color to an integer or a dcolor."
-	       (if (keywordp c)
+               (if (keywordp c)
                    (or (position c *colors*)
-	               (lookup-color c)
+                       (lookup-color c)
                        (error "~aground ~a is not a known color."
                               (if (eq which :fg) "Fore" "Back") c))
                    c))
              (do-structured-color (color fg-p)
                (case ncolors
                  ((#.(* 256 256 256) 256 88)
-	          (let ((c (convert-color-to color :rgb8)))
-	            (case ncolors
-	              (#.(* 256 256 256)
-	               (output "~a;2;~d;~d;~d"
+                  (let ((c (convert-color-to color :rgb8)))
+                    (case ncolors
+                      (#.(* 256 256 256)
+                       (output "~a;2;~d;~d;~d"
                                (if fg-p "38" "48")
-			       (color-component c :red)
-			       (color-component c :green)
-			       (color-component c :blue)))
-	              (256
-	               (output "~a;5;~d"
+                               (color-component c :red)
+                               (color-component c :green)
+                               (color-component c :blue)))
+                      (256
+                       (output "~a;5;~d"
                                (if fg-p "38" "48")
-			       (get-nearest-xterm-color-index c)))
-	              (88
-	               (output "~a;5;~d"
+                               (get-nearest-xterm-color-index c)))
+                      (88
+                       (output "~a;5;~d"
                                (if fg-p "38" "48")
-			       (get-nearest-xterm-color-index c))))))
+                               (get-nearest-xterm-color-index c))))))
                  (16
                   (output (nearest-16-string color (if fg-p :fg :bg))))
-	         (0 #| (error "Zero colors? Really?") |#)
-	         (otherwise #| what? |#)))
+                 (0 #| (error "Zero colors? Really?") |#)
+                 (otherwise #| what? |#)))
              (do-color (color which)
                (let ((c (normalize-color color which)))
                  (typecase c
@@ -1489,93 +1489,93 @@ just output the parameters, not the escape codes intro and suffix."
   (let (ncolors did-intro did-one)
     (when fg
       (let ((keyword-p (keywordp fg))
-	    (nfg fg)
-	    fg-pos structured-fg-p)
-	(when (and keyword-p
-		   (not (setf fg-pos (position fg *colors*))))
-	  (setf nfg (lookup-color fg)
-		structured-fg-p (structured-color-p nfg)))
-	(when (not keyword-p)
-	  (setf structured-fg-p (structured-color-p nfg)))
-	(when (not (or fg-pos structured-fg-p))
-	  (error "Forground ~a is not a known color." fg))
-	(when (not unwrapped)
-	  (terminal-raw-format tty +csi+)
-	  (setf did-intro t))
-	(when structured-fg-p
-	  (setf ncolors (terminal-colors tty))
-	  (case ncolors
-	    (#.(* 256 256 256)
-	     (let ((c (convert-color-to nfg :rgb8)))
-	       (terminal-raw-format tty "38;2;~d;~d;~d"
-				    (color-component c :red)
-				    (color-component c :green)
-				    (color-component c :blue))
-	       (setf did-one t)))
-	    (256
-	     (let ((c (convert-color-to nfg :rgb8)))
-	       (terminal-raw-format tty "38;5;~d"
-				    (get-nearest-xterm-color-index c))
-	       (setf did-one t)))
-	    (88
-	     (let ((c (convert-color-to nfg :rgb8)))
-	       (terminal-raw-format tty "38;5;~d"
-				    (get-nearest-xterm-color-index c))
-	       (setf did-one t)))
-	    (16
+            (nfg fg)
+            fg-pos structured-fg-p)
+        (when (and keyword-p
+                   (not (setf fg-pos (position fg *colors*))))
+          (setf nfg (lookup-color fg)
+                structured-fg-p (structured-color-p nfg)))
+        (when (not keyword-p)
+          (setf structured-fg-p (structured-color-p nfg)))
+        (when (not (or fg-pos structured-fg-p))
+          (error "Forground ~a is not a known color." fg))
+        (when (not unwrapped)
+          (terminal-raw-format tty +csi+)
+          (setf did-intro t))
+        (when structured-fg-p
+          (setf ncolors (terminal-colors tty))
+          (case ncolors
+            (#.(* 256 256 256)
+             (let ((c (convert-color-to nfg :rgb8)))
+               (terminal-raw-format tty "38;2;~d;~d;~d"
+                                    (color-component c :red)
+                                    (color-component c :green)
+                                    (color-component c :blue))
+               (setf did-one t)))
+            (256
+             (let ((c (convert-color-to nfg :rgb8)))
+               (terminal-raw-format tty "38;5;~d"
+                                    (get-nearest-xterm-color-index c))
+               (setf did-one t)))
+            (88
+             (let ((c (convert-color-to nfg :rgb8)))
+               (terminal-raw-format tty "38;5;~d"
+                                    (get-nearest-xterm-color-index c))
+               (setf did-one t)))
+            (16
              (terminal-raw-format tty (nearest-16-string nfg :fg))
-	     (setf did-one t))
-	    (0)
-	    (otherwise #| what? |#)))
-	(when (and fg fg-pos)
-	  (terminal-raw-format tty "~d" (+ 30 fg-pos))
-	  (setf did-one t))))
+             (setf did-one t))
+            (0)
+            (otherwise #| what? |#)))
+        (when (and fg fg-pos)
+          (terminal-raw-format tty "~d" (+ 30 fg-pos))
+          (setf did-one t))))
     (when bg
       (let ((keyword-p (keywordp bg))
-	    (nbg bg)
-	    bg-pos structured-bg-p)
-	(when (and keyword-p
-		   (not (setf bg-pos (position bg *colors*))))
-	  (setf nbg (lookup-color bg)
-		structured-bg-p (structured-color-p nbg)))
-	(when (not keyword-p)
-	  (setf structured-bg-p (structured-color-p nbg)))
-	(when (not (or bg-pos structured-bg-p))
-	  (error "Background ~a is not a known color." bg))
-	(when (and (not unwrapped) (not did-intro))
-	  (terminal-raw-format tty +csi+))
-	(when structured-bg-p
-	  (when (null ncolors)
-	    (setf ncolors (terminal-colors tty)))
-	  (when did-one (write-char #\; (terminal-output-stream tty)))
-	  (case ncolors
-	    (#.(* 256 256 256)
-	     (let ((c (convert-color-to nbg :rgb8)))
-	       (terminal-raw-format tty "48;2;~d;~d;~d"
-				    (color-component c :red)
-				    (color-component c :green)
-				    (color-component c :blue))
-	       (setf did-one t)))
-	    (256
-	     (let ((c (convert-color-to nbg :rgb8)))
-	       (terminal-raw-format tty "48;5;~d"
-				    (get-nearest-xterm-color-index c))
-	       (setf did-one t)))
-	    (88
-	     (let ((c (convert-color-to nbg :rgb8)))
-	       (terminal-raw-format tty "48;5;~d"
-				    (get-nearest-xterm-color-index c))
-	       (setf did-one t)))
-	    (16
-	       (terminal-raw-format tty (nearest-16-string nbg :bg))
-	       (setf did-one t))
-	    (0)
-	    (otherwise
-	     )))
-	(when (and bg bg-pos)
-	  (if did-one (write-char #\; (terminal-output-stream tty)))
-	  (terminal-raw-format tty "~d" (+ 40 bg-pos))
-	  (setf did-one t))))
+            (nbg bg)
+            bg-pos structured-bg-p)
+        (when (and keyword-p
+                   (not (setf bg-pos (position bg *colors*))))
+          (setf nbg (lookup-color bg)
+                structured-bg-p (structured-color-p nbg)))
+        (when (not keyword-p)
+          (setf structured-bg-p (structured-color-p nbg)))
+        (when (not (or bg-pos structured-bg-p))
+          (error "Background ~a is not a known color." bg))
+        (when (and (not unwrapped) (not did-intro))
+          (terminal-raw-format tty +csi+))
+        (when structured-bg-p
+          (when (null ncolors)
+            (setf ncolors (terminal-colors tty)))
+          (when did-one (write-char #\; (terminal-output-stream tty)))
+          (case ncolors
+            (#.(* 256 256 256)
+             (let ((c (convert-color-to nbg :rgb8)))
+               (terminal-raw-format tty "48;2;~d;~d;~d"
+                                    (color-component c :red)
+                                    (color-component c :green)
+                                    (color-component c :blue))
+               (setf did-one t)))
+            (256
+             (let ((c (convert-color-to nbg :rgb8)))
+               (terminal-raw-format tty "48;5;~d"
+                                    (get-nearest-xterm-color-index c))
+               (setf did-one t)))
+            (88
+             (let ((c (convert-color-to nbg :rgb8)))
+               (terminal-raw-format tty "48;5;~d"
+                                    (get-nearest-xterm-color-index c))
+               (setf did-one t)))
+            (16
+               (terminal-raw-format tty (nearest-16-string nbg :bg))
+               (setf did-one t))
+            (0)
+            (otherwise
+             )))
+        (when (and bg bg-pos)
+          (if did-one (write-char #\; (terminal-output-stream tty)))
+          (terminal-raw-format tty "~d" (+ 40 bg-pos))
+          (setf did-one t))))
     (when (and (not unwrapped) did-one)
       (terminal-raw-format tty "m"))))
 |#
@@ -1604,7 +1604,7 @@ just output the parameters, not the escape codes intro and suffix."
     (83   40602 :screen)
     (84       0 :tmux)
     (85      95 :rxvt)
-    (#x434c 420 :lisp-term)		; joining the junk
+    (#x434c 420 :lisp-term)             ; joining the junk
     )
   "Data for terminal emualtors.")
 
@@ -1612,37 +1612,37 @@ just output the parameters, not the escape codes intro and suffix."
   "Try to guess what terminal emulator we're running under."
   (or (emulator tty)
       (setf (emulator tty)
-	    (destructuring-bind (type firmware rom &rest rest)
-		(query-parameters ">0c" :tty tty :timeout 0.05 :errorp nil)
-	      (declare (ignore rom rest))
-	      (let ((e (find type *emulators* :key #'car)))
-		(if e
-		    ;; If there's more than one with the type
-		    (if (> (count type *emulators* :key #'car) 1)
-			(let (ee)
-			  (if (setf ee (find-if
-					(_ (equal `(,type ,firmware)
-						  `(,(first _) ,(second _))))
-					*emulators*))
-			      ;; Pick a firmware that matches
-			      (make-emulator :type type
-					     :firmware firmware
-					     :name (third ee))
-			      ;; otherwise, use the first one
-			      (make-emulator :type type
-					     :firmware firmware
-					     :name (third e))))
-			(make-emulator :type type
-				       :firmware firmware
-				       :name (third e)))
-		    (let ((device-attributes
-			   (query-parameters "0c" :tty tty :timeout 0.05
-					     :errorp nil)))
-		      (if (eql 6 (car device-attributes))
-			  ;; "suckless" terminal which doesn't do >0c
-			  ;; also fbterm which actuall does have colors
-			  (make-emulator :name :st :type 6 :firmware #x20)
-			  (make-emulator :name :unknown)))))))))
+            (destructuring-bind (type firmware rom &rest rest)
+                (query-parameters ">0c" :tty tty :timeout 0.05 :errorp nil)
+              (declare (ignore rom rest))
+              (let ((e (find type *emulators* :key #'car)))
+                (if e
+                    ;; If there's more than one with the type
+                    (if (> (count type *emulators* :key #'car) 1)
+                        (let (ee)
+                          (if (setf ee (find-if
+                                        (_ (equal `(,type ,firmware)
+                                                  `(,(first _) ,(second _))))
+                                        *emulators*))
+                              ;; Pick a firmware that matches
+                              (make-emulator :type type
+                                             :firmware firmware
+                                             :name (third ee))
+                              ;; otherwise, use the first one
+                              (make-emulator :type type
+                                             :firmware firmware
+                                             :name (third e))))
+                        (make-emulator :type type
+                                       :firmware firmware
+                                       :name (third e)))
+                    (let ((device-attributes
+                           (query-parameters "0c" :tty tty :timeout 0.05
+                                             :errorp nil)))
+                      (if (eql 6 (car device-attributes))
+                          ;; "suckless" terminal which doesn't do >0c
+                          ;; also fbterm which actuall does have colors
+                          (make-emulator :name :st :type 6 :firmware #x20)
+                          (make-emulator :name :unknown)))))))))
 
 (defun guess-full-color-p (&optional (tty *terminal*))
   "Try to guess whether TTY supports full 24-bit RGB color."
@@ -1657,12 +1657,12 @@ just output the parameters, not the escape codes intro and suffix."
        ;; @@@ This is wrong for tmux, screen, and others, because it depends
        ;; on the underlying terminal. How can we figure it out?
        nil)
-      (:rxvt	         nil)
-      (:ctx	         t)
-      (:st	         t)		; Is this true? It has no versions?
+      (:rxvt             nil)
+      (:ctx              t)
+      (:st               t)             ; Is this true? It has no versions?
       (:lisp-term        t)
-      (:iterm            t)		; assume newer versions
-      (:terminal.app     nil)		; still no
+      (:iterm            t)             ; assume newer versions
+      (:terminal.app     nil)           ; still no
       (otherwise nil))))
 
 (defmethod terminal-colors ((tty terminal-ansi-stream))
@@ -1676,7 +1676,7 @@ just output the parameters, not the escape codes intro and suffix."
             (cond
               ((let ((fc (nos:env "FORCE_COLOR")))
                  (or (equal fc "0")
-	             (string-equal fc "false")))
+                     (string-equal fc "false")))
                0)
               (t ;; Assume the most, because so what.
                (* 256 256 256))))))
@@ -1684,13 +1684,13 @@ just output the parameters, not the escape codes intro and suffix."
 (defmethod terminal-colors ((tty terminal-ansi))
   #|
   (labels ((hex-string-to-integer (str)
-	     (when str
-	       (ignore-errors
-		 (parse-integer (decode-hex-string str)))))
-	   (try-string (str)
-	     (hex-string-to-integer
-	      (query-string (s+ "+q" str +st+) :lead-in +dcs+ :offset 5
-			    :tty *terminal*))))
+             (when str
+               (ignore-errors
+                 (parse-integer (decode-hex-string str)))))
+           (try-string (str)
+             (hex-string-to-integer
+              (query-string (s+ "+q" str +st+) :lead-in +dcs+ :offset 5
+                            :tty *terminal*))))
     ;; esc p 1 + r <Pt> ST
     ;; esc p 0 + r <Pt> ST  -- for invalid requests
     ;; "Co" or "colors"
@@ -1698,59 +1698,59 @@ just output the parameters, not the escape codes intro and suffix."
   |#
   (or (cached-color-count tty)
       (setf (cached-color-count tty)
-	    (let ((e (guess-emulator tty)))
-	      (cond
-		;; ((setf r (or (try-string "RGB") (try-string "colors")
-		;; 	     (try-string "Co")))
-		;;  r)
-		((guess-full-color-p tty)
-		 (* 256 256 256))
-		((and #| (not (eq (emulator-name e) :unknown)) |#
-		      (eq (emulator-name e) :rxvt))
-		 ;; Special case for rxvt which doesn't report correctly.
-		 256)
-		((query-string (s+ "4;256;?" #\bel) :lead-in +osc+ :ending 1
-			       :tty tty :errorp nil :timeout *report-timeout*)
-		 ;; Has at least 256 colors:
-		 256)
-		((query-string (s+ "4;88;?" #\bel) :lead-in +osc+ :ending 1
-			       :tty tty :errorp nil :timeout *report-timeout*)
-		 ;; Has at least 88 colors:
-		 88)
-		((ppcre:scan "(\\A|\\z|;)22(\\A|\\z|;)"
-			     (query-string "0c" :ending 1 :tty tty
-					   :errorp nil
-					   :timeout *report-timeout*))
-		 ;; Has at least 16 colors:
-		 16)
-		((eq (emulator-name e) :tmux)
-		 ;; This is stupid and wrong. But how else can we guess?
-		 (cond
-		   ((equal (nos:env "COLORTERM") "truecolor")
-		    ;; not really "true" color
-		    ;; (* 256 256 256)
-		    256)
-		   ((equal (nos:env "COLOR_TERM") "true")
-		    16)
-		   (t 0)))
-		(t 0))))))
+            (let ((e (guess-emulator tty)))
+              (cond
+                ;; ((setf r (or (try-string "RGB") (try-string "colors")
+                ;;           (try-string "Co")))
+                ;;  r)
+                ((guess-full-color-p tty)
+                 (* 256 256 256))
+                ((and #| (not (eq (emulator-name e) :unknown)) |#
+                      (eq (emulator-name e) :rxvt))
+                 ;; Special case for rxvt which doesn't report correctly.
+                 256)
+                ((query-string (s+ "4;256;?" #\bel) :lead-in +osc+ :ending 1
+                               :tty tty :errorp nil :timeout *report-timeout*)
+                 ;; Has at least 256 colors:
+                 256)
+                ((query-string (s+ "4;88;?" #\bel) :lead-in +osc+ :ending 1
+                               :tty tty :errorp nil :timeout *report-timeout*)
+                 ;; Has at least 88 colors:
+                 88)
+                ((ppcre:scan "(\\A|\\z|;)22(\\A|\\z|;)"
+                             (query-string "0c" :ending 1 :tty tty
+                                           :errorp nil
+                                           :timeout *report-timeout*))
+                 ;; Has at least 16 colors:
+                 16)
+                ((eq (emulator-name e) :tmux)
+                 ;; This is stupid and wrong. But how else can we guess?
+                 (cond
+                   ((equal (nos:env "COLORTERM") "truecolor")
+                    ;; not really "true" color
+                    ;; (* 256 256 256)
+                    256)
+                   ((equal (nos:env "COLOR_TERM") "true")
+                    16)
+                   (t 0)))
+                (t 0))))))
 
 ;; 256 color? ^[[ 38;5;color <-fg 48;5;color <- bg
 ;; set color tab = ^[] Ps ; Pt BEL
 ;;;  4; color-number ; #rrggbb ala XParseColor
 
 (defmethod terminal-beep ((tty terminal-ansi-stream))
-  (terminal-write-char tty #\bel))		; Not #\bell!!
+  (terminal-write-char tty #\bel))              ; Not #\bell!!
 
 (defmethod terminal-set-scrolling-region ((tty terminal-ansi-stream)
-					  &optional start end)
+                                          &optional start end)
   (if (and start end)
       (if (or (< start 0) (> end (1- (terminal-window-rows tty))))
-	  (progn
-	    (cerror "Just try it anyway."
-		    "The scrolling region doesn't fit in the screen.")
-	    (terminal-escape-sequence tty "r" (1+ start) (1+ end)))
-	  (terminal-escape-sequence tty "r" (1+ start) (1+ end)))
+          (progn
+            (cerror "Just try it anyway."
+                    "The scrolling region doesn't fit in the screen.")
+            (terminal-escape-sequence tty "r" (1+ start) (1+ end)))
+          (terminal-escape-sequence tty "r" (1+ start) (1+ end)))
       (terminal-escape-sequence tty "r")))
 
 (defun write-attributes (attributes stream)
@@ -1760,18 +1760,18 @@ just output the parameters, not the escape codes intro and suffix."
     (etypecase attributes
       (list
        (loop :with n :and first = t
-	     :for a :in attributes :do
-		(when (setf n (assoc a *attributes*))
-		  (if first
+             :for a :in attributes :do
+                (when (setf n (assoc a *attributes*))
+                  (if first
                       (setf first nil)
                       (write-char #\; stream))
-		  (format stream "~d" (cdr n))
-		  (setf did-one t))))
+                  (format stream "~d" (cdr n))
+                  (setf did-one t))))
       (keyword
        (let ((n (assoc attributes *attributes*)))
-	 (when n
-	   (princ (cdr n) stream)
-	   (setf did-one t)))))
+         (when n
+           (princ (cdr n) stream)
+           (setf did-one t)))))
     did-one))
 
 (defmethod terminal-set-attributes ((tty terminal-color-mixin) attributes)
@@ -1784,22 +1784,22 @@ Attributes are usually keywords."
   nil)
 
 (defmethod terminal-set-attribute ((tty terminal-color-mixin) attribute
-				   &optional (state t))
+                                   &optional (state t))
   "Turn the given ‘attribute’ on or off, according to the boolean ‘state’."
   (with-slots ((stream terminal::output-stream)) tty
     (let ((param
-	    (cdr (assoc attribute (if state *attributes* *attributes-off*)))))
+            (cdr (assoc attribute (if state *attributes* *attributes-off*)))))
       (when param
-	(terminal-escape-sequence tty "m" param))))
+        (terminal-escape-sequence tty "m" param))))
   nil)
 
 (defmethod terminal-set-rendition ((tty terminal-color-mixin) fatchar)
   "Set the colors and attributes given in the fatchar."
   (with-slots ((stream terminal::output-stream)) tty
     (write-string +csi+ stream)
-    (write-string "0;" stream)		; @@@ sometims useless extra ';'
+    (write-string "0;" stream)          ; @@@ sometims useless extra ';'
     (when (write-attributes (fatchar-attrs fatchar) stream)
-      (write-char #\; stream))		; @@@ sometims useless extra ';'
+      (write-char #\; stream))          ; @@@ sometims useless extra ';'
     (%terminal-color tty (fatchar-fg fatchar) (fatchar-bg fatchar) :unwrapped t)
     (write-char #\m stream))
   nil)
@@ -1807,10 +1807,10 @@ Attributes are usually keywords."
 (defmethod terminal-finish-output ((tty terminal-ansi-stream))
   ;; (when (maybe-refer-to :cl-user :*duh*)
   ;;   (with-new-terminal (:ansi
-  ;; 			*terminal*
-  ;; 			:device-name (nos:file-handle-terminal-name
-  ;; 				      (nos:stream-system-handle *debug-io*))
-  ;; 			:output-stream (make-broadcast-stream *debug-io*))
+  ;;                    *terminal*
+  ;;                    :device-name (nos:file-handle-terminal-name
+  ;;                                  (nos:stream-system-handle *debug-io*))
+  ;;                    :output-stream (make-broadcast-stream *debug-io*))
   ;;     (symbol-call :deblarg :debugger-backtrace 20))
   ;;   ;; (cerror "Nah" "Crap")
   ;;   )
@@ -1818,50 +1818,50 @@ Attributes are usually keywords."
 
 ; (defmethod terminal-get-row ((tty terminal-ansi))
 ;   (let ((string (format nil "~a[R" #\escape))
-; 	(stream (terminal-output-stream tty)))
+;       (stream (terminal-output-stream tty)))
 ;     (write-string string stream)
 ;     (finish-output stream)
 ;   (with-foreign-object (c :unsigned-char)
 ;     (let ((status (posix-read (terminal-file-descriptor tty) c 1)))
 ;       (cond
-; 	((< status 0)
-; 	 (error "Read error ~d~%" status))
-; 	((= status 0)
-; 	 nil)
-; 	((= status 1)
-; 	 (code-char (mem-ref c :unsigned-char)))))))
+;       ((< status 0)
+;        (error "Read error ~d~%" status))
+;       ((= status 0)
+;        nil)
+;       ((= status 1)
+;        (code-char (mem-ref c :unsigned-char)))))))
 
 (defun get-char (tty &key timeout)
   (with-slots (typeahead
-	       (file-descriptor terminal::file-descriptor)) tty
+               (file-descriptor terminal::file-descriptor)) tty
     (when typeahead
       (return-from get-char
-	(pop typeahead)))
+        (pop typeahead)))
     (let (result)
       (labels ((read-it ()
-		 (or
-		  (read-terminal-byte file-descriptor :timeout timeout)
-		  (return-from get-char nil)))
-	       (set-it (x)
-		 (setf result x)))
-	(with-interrupts-handled (tty)
-	  (with-terminal-signals ()
-	    (unicode::%get-utf8b-char read-it set-it)))
-	result))))
+                 (or
+                  (read-terminal-byte file-descriptor :timeout timeout)
+                  (return-from get-char nil)))
+               (set-it (x)
+                 (setf result x)))
+        (with-interrupts-handled (tty)
+          (with-terminal-signals ()
+            (unicode::%get-utf8b-char read-it set-it)))
+        result))))
 
 (defun raw-get-char (tty &key timeout)
   "Like get-char, but without UTF8b processing."
   (with-slots (typeahead
-	       (file-descriptor terminal::file-descriptor)) tty
+               (file-descriptor terminal::file-descriptor)) tty
     (when typeahead
       (return-from raw-get-char
-	;; try to convert it to an integer character code
-	(if (characterp (car typeahead))
-	    (char-code (pop typeahead))
-	    (pop typeahead))))
+        ;; try to convert it to an integer character code
+        (if (characterp (car typeahead))
+            (char-code (pop typeahead))
+            (pop typeahead))))
     (with-interrupts-handled (tty)
       (with-terminal-signals ()
-	(read-terminal-byte file-descriptor :timeout timeout)))))
+        (read-terminal-byte file-descriptor :timeout timeout)))))
 
 (defmethod terminal-get-char ((tty terminal-ansi))
   "Read a character from the terminal."
@@ -1873,59 +1873,59 @@ Attributes are usually keywords."
   "Return a keyword of SYMBOL prefixed by modifiers determined in PARAMS."
   (if (second params)
       (intern (format nil "~:[~;S-~]~:[~;A-~]~:[~;C-~]~:[~;M-~]~@:(~a~)"
-		      (logtest (1- (second params)) (ash 1 0))
-		      (logtest (1- (second params)) (ash 1 1))
-		      (logtest (1- (second params)) (ash 1 2))
-		      (logtest (1- (second params)) (ash 1 3))
-		      (symbol-name symbol)) :keyword)
+                      (logtest (1- (second params)) (ash 1 0))
+                      (logtest (1- (second params)) (ash 1 1))
+                      (logtest (1- (second params)) (ash 1 2))
+                      (logtest (1- (second params)) (ash 1 3))
+                      (symbol-name symbol)) :keyword)
       symbol))
 
 (defun get-mouse-event (tty)
   "Read a mouse event from TTY. Return a sublcass of tt-mouse-event."
   (block nil
     (flet ((next ()
-	     (or (raw-get-char tty :timeout 1) (return :mouse-error))))
+             (or (raw-get-char tty :timeout 1) (return :mouse-error))))
       (with-slots (mouse-down) tty
-	(let (cb cx cy button button-change motion-bit motion modifiers)
-	  (setf cb (next)
-		cx (1- (- (next) 32))	; terminal coords start at 1
-		cy (1- (- (next) 32)))
-	  (when (not (zerop (logand cb #b0100000))) (setf button-change t))
-	  (when (not (zerop (logand cb #b1000000))) (setf motion-bit t))
-	  (case (logand cb #b11)
-	    (0 (setf button (if (and button-change motion-bit)
-				:button-4 :button-1)
-		     mouse-down t))
-	    (1 (setf button (if (and button-change motion-bit)
-				:button-5 :button-2)
-		     mouse-down t))
-	    (2 (setf button :button-3 mouse-down t))
-	    (3 (setf button :release mouse-down nil)))
-	  (when (and motion-bit (not button-change))
-	    (setf motion t))
-	  (when (not (zerop (logand cb #b00100))) (push :shift   modifiers))
-	  (when (not (zerop (logand cb #b01000))) (push :meta    modifiers))
-	  (when (not (zerop (logand cb #b10000))) (push :control modifiers))
-	  (if motion
-	      (if (not (eq button :release))
-		  (progn
-		    (assert (not (eq button :release)))
-		    (make-instance 'tt-mouse-button-motion
-				   :terminal tty
-				   :x cx :y cy :button button
-				   :modifiers modifiers))
-		  (make-instance 'tt-mouse-motion
-				 :terminal tty :x cx :y cy))
-	      (progn
-		(if (eq button :release)
-		    (make-instance 'tt-mouse-button-release
-				   :terminal tty
-				   :x cx :y cy :button button
-				   :modifiers modifiers)
-		    (make-instance 'tt-mouse-button-event
-				   :terminal tty
-				   :x cx :y cy :button button
-				   :modifiers modifiers)))))))))
+        (let (cb cx cy button button-change motion-bit motion modifiers)
+          (setf cb (next)
+                cx (1- (- (next) 32))   ; terminal coords start at 1
+                cy (1- (- (next) 32)))
+          (when (not (zerop (logand cb #b0100000))) (setf button-change t))
+          (when (not (zerop (logand cb #b1000000))) (setf motion-bit t))
+          (case (logand cb #b11)
+            (0 (setf button (if (and button-change motion-bit)
+                                :button-4 :button-1)
+                     mouse-down t))
+            (1 (setf button (if (and button-change motion-bit)
+                                :button-5 :button-2)
+                     mouse-down t))
+            (2 (setf button :button-3 mouse-down t))
+            (3 (setf button :release mouse-down nil)))
+          (when (and motion-bit (not button-change))
+            (setf motion t))
+          (when (not (zerop (logand cb #b00100))) (push :shift   modifiers))
+          (when (not (zerop (logand cb #b01000))) (push :meta    modifiers))
+          (when (not (zerop (logand cb #b10000))) (push :control modifiers))
+          (if motion
+              (if (not (eq button :release))
+                  (progn
+                    (assert (not (eq button :release)))
+                    (make-instance 'tt-mouse-button-motion
+                                   :terminal tty
+                                   :x cx :y cy :button button
+                                   :modifiers modifiers))
+                  (make-instance 'tt-mouse-motion
+                                 :terminal tty :x cx :y cy))
+              (progn
+                (if (eq button :release)
+                    (make-instance 'tt-mouse-button-release
+                                   :terminal tty
+                                   :x cx :y cy :button button
+                                   :modifiers modifiers)
+                    (make-instance 'tt-mouse-button-event
+                                   :terminal tty
+                                   :x cx :y cy :button button
+                                   :modifiers modifiers)))))))))
 
 ;; This can unfortunately really vary between emulations, so we try to code
 ;; for multiple interpretations.
@@ -1935,67 +1935,67 @@ representing the key. The lead in is ESC O if APP-KEY-P is true, and ESC [
 otherwise. If we don't recognize the key, return #\escape and add the
 characters to the typeahead."
   (let ((c (get-char tty :timeout 1))
-	(start-char (if app-key-p "O" "["))
-	k)
+        (start-char (if app-key-p "O" "["))
+        k)
     (labels ((read-number ()
-	       (let ((num (parse-integer (string c))))
-		 (setf c (get-char tty :timeout 1))
-		 (loop :while (digit-char-p c)
-		    :do
-		    (setf num (+ (* num 10) (parse-integer (string c))))
-		    (setf c (get-char tty :timeout 1)))
-		 num))
-	     (read-params ()
-	       (let (params)
-		 (loop :do (push (read-number) params)
-		    :while (eql c #\;)
-		    :do (setf c (get-char tty :timeout 1)))
-		 (reverse params))))
+               (let ((num (parse-integer (string c))))
+                 (setf c (get-char tty :timeout 1))
+                 (loop :while (digit-char-p c)
+                    :do
+                    (setf num (+ (* num 10) (parse-integer (string c))))
+                    (setf c (get-char tty :timeout 1)))
+                 num))
+             (read-params ()
+               (let (params)
+                 (loop :do (push (read-number) params)
+                    :while (eql c #\;)
+                    :do (setf c (get-char tty :timeout 1)))
+                 (reverse params))))
       (cond
-	((setf k (assoc c *key-tag*))
-	 (cdr k))
-	((null c)			; timeout
-	 (add-typeahead tty start-char)
-	 #\escape)
-	((char= c #\M) 			; mouse
-	 (get-mouse-event tty))
-	((char= c #\I) 			; focus in
-	 (make-instance 'tt-focus-in-event :terminal tty))
-	((char= c #\O) 			; focus out
-	 (make-instance 'tt-focus-out-event :terminal tty))
-	((char= c #\[) 			; linux function key
-	 (case (setf c (get-char tty :timeout 1))
-	   (#\A :f1)
-	   (#\B :f2)
-	   (#\C :f3)
-	   (#\D :f4)
-	   (#\E :f5)
-	   (otherwise
-	    (add-typeahead tty start-char)
-	    (add-typeahead tty #\[)
-	    (add-typeahead tty c)
-	    #\escape)))
-	((digit-char-p c)
-	 ;; read a parameters followed by a tilde or tag
-	 (let ((param (read-params)))
-	   (cond
-	     ((and (eql c #\~) (not app-key-p))
-	      (setf k (assoc (first param) *key-num*))
-	      (modifier-prefixed (cdr k) param))
-	     ((setf k (assoc c *key-tag*))
-	      (modifier-prefixed (cdr k) param))
-	     (t ;; Stuff whatever characters we read.
-	      (add-typeahead tty start-char)
-	      (when (first param)
-		(add-typeahead tty (digit-char (car param)))
-		)
-	      (loop :for p :in (rest param) :do
-		 (add-typeahead tty #\;)
-		 (add-typeahead tty (digit-char p))
-		 )
-	      (when c
-		(add-typeahead tty c))
-	      #\escape))))))))
+        ((setf k (assoc c *key-tag*))
+         (cdr k))
+        ((null c)                       ; timeout
+         (add-typeahead tty start-char)
+         #\escape)
+        ((char= c #\M)                  ; mouse
+         (get-mouse-event tty))
+        ((char= c #\I)                  ; focus in
+         (make-instance 'tt-focus-in-event :terminal tty))
+        ((char= c #\O)                  ; focus out
+         (make-instance 'tt-focus-out-event :terminal tty))
+        ((char= c #\[)                  ; linux function key
+         (case (setf c (get-char tty :timeout 1))
+           (#\A :f1)
+           (#\B :f2)
+           (#\C :f3)
+           (#\D :f4)
+           (#\E :f5)
+           (otherwise
+            (add-typeahead tty start-char)
+            (add-typeahead tty #\[)
+            (add-typeahead tty c)
+            #\escape)))
+        ((digit-char-p c)
+         ;; read a parameters followed by a tilde or tag
+         (let ((param (read-params)))
+           (cond
+             ((and (eql c #\~) (not app-key-p))
+              (setf k (assoc (first param) *key-num*))
+              (modifier-prefixed (cdr k) param))
+             ((setf k (assoc c *key-tag*))
+              (modifier-prefixed (cdr k) param))
+             (t ;; Stuff whatever characters we read.
+              (add-typeahead tty start-char)
+              (when (first param)
+                (add-typeahead tty (digit-char (car param)))
+                )
+              (loop :for p :in (rest param) :do
+                 (add-typeahead tty #\;)
+                 (add-typeahead tty (digit-char p))
+                 )
+              (when c
+                (add-typeahead tty c))
+              #\escape))))))))
 
 #|
 (defun read-app-key (tty)
@@ -2020,7 +2020,7 @@ and add the characters the typeahead."
       (t
        (add-typeahead tty #\O)
        (when c
-	 (add-typeahead tty c))
+         (add-typeahead tty c))
        #\escape))))
 |#
 
@@ -2028,14 +2028,14 @@ and add the characters the typeahead."
   (terminal-finish-output tty)
   (let ((c (with-resize (get-char tty))))
     (if (and c (eql c #\escape))
-	(case (setf c (get-char tty :timeout 1))
-	  (#\[ (read-function-key tty))
-	  (#\O (read-function-key tty :app-key-p t))
-	  (t
-	   (when c ;; if it didn't time out
-	     (add-typeahead tty c))
-	   #\escape))
-	c)))
+        (case (setf c (get-char tty :timeout 1))
+          (#\[ (read-function-key tty))
+          (#\O (read-function-key tty :app-key-p t))
+          (t
+           (when c ;; if it didn't time out
+             (add-typeahead tty c))
+           #\escape))
+        c)))
 
 (defmethod terminal-listen-for ((tty terminal-ansi) seconds)
   (let (result)
@@ -2043,11 +2043,11 @@ and add the characters the typeahead."
       ((typeahead tty)
        (setf result t))
       ((eq (with-resize
-	       (with-interrupts-handled (tty)
-		 (with-terminal-signals ()
-		   (setf result (listen-for
-				 seconds (terminal-file-descriptor tty))))))
-	   :resize)
+               (with-interrupts-handled (tty)
+                 (with-terminal-signals ()
+                   (setf result (listen-for
+                                 seconds (terminal-file-descriptor tty))))))
+           :resize)
        (dbugf :resize "terminal-ansi resized in listen~%")
        (add-typeahead tty :resize)))
     result))
@@ -2055,7 +2055,7 @@ and add the characters the typeahead."
 (defmethod terminal-input-mode ((tty terminal-ansi))
   (let ((mode (get-terminal-mode (terminal-file-descriptor tty))))
     (and mode
-	 (if (terminal-mode-line mode) :line :char))))
+         (if (terminal-mode-line mode) :line :char))))
 
 (defmethod (setf terminal-input-mode) (mode (tty terminal-ansi))
   (case mode
@@ -2082,22 +2082,22 @@ and add the characters the typeahead."
     ;; "rs2", since "rs" usually just does ^[c.
     (mapcar
      #'out '(" F"      ;; 7 bit controls
-	     "[0m"     ;; color and attributes
-	     ">"       ;; normal keypad
-	     "#@"      ;; default char set
-	     "m"       ;; memory unlock
-	     "[4l"     ;; replace mode (vs insert mode)
-	     "[?4l"    ;; jump scroll (vs smooth scroll)
-	     "[?25h"   ;; show the cursor
-	     "[?9l"    ;; Don't send position on mouse press
-	     "[?47l"   ;; Use normal screen buffer
-	     "[?1002l" ;; Turn off mouse button events
-	     "[?1003l" ;; Turn off mouse motion events
-	     "[?1004l" ;; Turn off focus events
-	     ;; @@@ I want to put this in, but it clears the screen.
-	     ;; Do we need a more disruptive "full" reset??
-	     ;; "[r"      ;; Reset scrolling region
-	     ))
+             "[0m"     ;; color and attributes
+             ">"       ;; normal keypad
+             "#@"      ;; default char set
+             "m"       ;; memory unlock
+             "[4l"     ;; replace mode (vs insert mode)
+             "[?4l"    ;; jump scroll (vs smooth scroll)
+             "[?25h"   ;; show the cursor
+             "[?9l"    ;; Don't send position on mouse press
+             "[?47l"   ;; Use normal screen buffer
+             "[?1002l" ;; Turn off mouse button events
+             "[?1003l" ;; Turn off mouse motion events
+             "[?1004l" ;; Turn off focus events
+             ;; @@@ I want to put this in, but it clears the screen.
+             ;; Do we need a more disruptive "full" reset??
+             ;; "[r"      ;; Reset scrolling region
+             ))
     (terminal-finish-output tty)))
 
 (defmethod terminal-reset ((tty terminal-ansi))
@@ -2146,106 +2146,106 @@ and add the characters the typeahead."
     (setf a (quick-query-parameters "c"))
     (loop :for prop :in (cdr a) :do
        (push `(,(case prop
-		      (1 "132-columns")
-		      (2 "Printer")
-		      (6 "Selective erase")
-		      (8 "User-defined keys")
-		      (9 "National Replacement Character sets")
-		      (15 "Technical characters")
-		      (18 "User windows")
-		      (21 "Horizontal scrolling")
-		      (22 "ANSI color")
-		      (29 "ANSI text locator")
-		      (t "Unknown property"))
-		"Yes") props))
+                      (1 "132-columns")
+                      (2 "Printer")
+                      (6 "Selective erase")
+                      (8 "User-defined keys")
+                      (9 "National Replacement Character sets")
+                      (15 "Technical characters")
+                      (18 "User windows")
+                      (21 "Horizontal scrolling")
+                      (22 "ANSI color")
+                      (29 "ANSI text locator")
+                      (t "Unknown property"))
+                "Yes") props))
     ;; Cursor position
     (setf a (quick-query-parameters "?6n"))
     (push `("Cursor position" ,(format nil "~a ~a" (first a) (second a)))
-	  props)
+          props)
     ;; Printer
     (setf a (quick-query-parameters "?15n"))
     (push `("Printer status"
-	    ,(case (first a)
-		   (10 "Ready")
-		   (11 "Not Ready")
-		   (13 "No Printer")
-		   (t "Unknown")))
-	  props)
+            ,(case (first a)
+                   (10 "Ready")
+                   (11 "Not Ready")
+                   (13 "No Printer")
+                   (t "Unknown")))
+          props)
     ;; Locator status
     (setf a (quick-query-parameters "?55n"))
     (push `("Locator status"
-	    ,(case (first a)
-		   (53 "Available")
-		   (50 "No locator")
-		   (t "Unknown")))
-	  props)
+            ,(case (first a)
+                   (53 "Available")
+                   (50 "No locator")
+                   (t "Unknown")))
+          props)
     ;; Locator type
     (setf a (quick-query-parameters "?56n"))
     (push `("Locator type"
-	    ,(case (second a)
-		   (1 "Mouse")
-		   (t "Unknown")))
-	  props)
+            ,(case (second a)
+                   (1 "Mouse")
+                   (t "Unknown")))
+          props)
     ;; Window state
     (setf a (quick-query-parameters "11t" :offset 2))
     (push `("Window state"
-	    ,(if (zerop (length a))
-		 "Unavailable"
-		 (case (first a)
-		   (1 "Open")
-		   (2 "Iconified")
-		   (t "Unknown"))))
-	  props)
+            ,(if (zerop (length a))
+                 "Unavailable"
+                 (case (first a)
+                   (1 "Open")
+                   (2 "Iconified")
+                   (t "Unknown"))))
+          props)
     ;; Window position
     (setf a (quick-query-parameters "13t" :offset 2))
     (push `("Window position"
-	    ,(if (zerop (length a))
-		 "Unavailable"
-		 (format nil "~a ~a" (second a) (third a))))
-	  props)
+            ,(if (zerop (length a))
+                 "Unavailable"
+                 (format nil "~a ~a" (second a) (third a))))
+          props)
     ;; Window size
     (setf a (quick-query-parameters "14t" :offset 2))
     (push `("Window size"
-	    ,(if (zerop (length a))
-		 "Unavailable"
-		 (format nil "~a ~a" (second a) (third a))))
-	  props)
+            ,(if (zerop (length a))
+                 "Unavailable"
+                 (format nil "~a ~a" (second a) (third a))))
+          props)
     ;; Text size
     (setf a (quick-query-parameters "18t" :offset 2))
     (push `("Text size"
-	    ,(if (zerop (length a))
-		 "Unavailable"
-		 (format nil "~a ~a" (second a) (third a))))
-	  props)
+            ,(if (zerop (length a))
+                 "Unavailable"
+                 (format nil "~a ~a" (second a) (third a))))
+          props)
     ;; Text screen size
     (setf a (quick-query-parameters "19t" :offset 2))
     (push `("Text screen size"
-	    ,(if (zerop (length a))
-		 "Unavailable"
-		 (format nil "~a ~a" (second a) (third a))))
-	  props)
+            ,(if (zerop (length a))
+                 "Unavailable"
+                 (format nil "~a ~a" (second a) (third a))))
+          props)
     ;; Icon label
     (setf a (query-string "20t"
-			  :end-tag #'typical-report-ending
-			  :ending 0
-			  :timeout 0.1
-			  :errorp nil))
+                          :end-tag #'typical-report-ending
+                          :ending 0
+                          :timeout 0.1
+                          :errorp nil))
     (push `("Icon label"
-	    ,(if (zerop (length a))
-		 "Unavailable"
-		 a))
-	  props)
+            ,(if (zerop (length a))
+                 "Unavailable"
+                 a))
+          props)
     ;; Title
     (setf a (query-string "21t"
-			  :end-tag #'typical-report-ending
-			  :ending 0
-			  :timeout 0.1
-			  :errorp nil))
+                          :end-tag #'typical-report-ending
+                          :ending 0
+                          :timeout 0.1
+                          :errorp nil))
     (push `("Title"
-	    ,(if (zerop (length a))
-		 "Unavailable"
-		 a))
-	  props)
+            ,(if (zerop (length a))
+                 "Unavailable"
+                 a))
+          props)
     ;;
     (setf props (nreverse props))
     (print-properties props)))
@@ -2264,73 +2264,73 @@ bracketed read.")
   (:documentation "Read a bracketed paste and return it as a string.")
   (:method ((tty terminal-ansi))
     (let ((end-string (s+ +csi+ "201~"))
-	  ;; (buf (make-string *buffer-size*))
-	  (fd (terminal-file-descriptor tty)))
+          ;; (buf (make-string *buffer-size*))
+          (fd (terminal-file-descriptor tty)))
       (terminal-finish-output tty)
       (with-output-to-string (str)
-	(with-raw (fd)
-	  (loop :with done :and i = 0 :and len = (length end-string) :and s
-	     :while (not done)
-	     :if (listen-for *bracketed-read-timeout* fd) :do
-	     (with-interrupts-handled (tty)
-	       (with-nonblocking-io (fd)
-		 (setf s (read-until fd (char end-string i)
-				     ;; :timeout (* *bracketed-read-timeout* 10)
-				     :timeout *bracketed-read-timeout*
-				     :octets-p t))))
-	     ;; (dbugf :bp "got dingus ~s ~s~%length ~s~%fill-pointer ~s"
-	     ;; 	    s (type-of s) (length s)
-	     ;; 	    (when s (fill-pointer s))
-	     ;; 	    )
-	     (if s
-		 (progn
-		   ;; (princ s str)
-		   (let ((uu (unicode:utf8-bytes-to-string s)))
-		     ;; (dbugf :bp "why? ~s ~s~%" uu (type-of uu))
-		     (princ uu str))
-		   (setf i 1))
-		 (progn
-		   (incf i)))
-	     (when (= i len)
-	       (setf done t))
-	     :else :do
-	     (cerror "Return what we got so far."
-		     "Bracketed paste timed out.")
-	     (setf done t)))))))
+        (with-raw (fd)
+          (loop :with done :and i = 0 :and len = (length end-string) :and s
+             :while (not done)
+             :if (listen-for *bracketed-read-timeout* fd) :do
+             (with-interrupts-handled (tty)
+               (with-nonblocking-io (fd)
+                 (setf s (read-until fd (char end-string i)
+                                     ;; :timeout (* *bracketed-read-timeout* 10)
+                                     :timeout *bracketed-read-timeout*
+                                     :octets-p t))))
+             ;; (dbugf :bp "got dingus ~s ~s~%length ~s~%fill-pointer ~s"
+             ;;             s (type-of s) (length s)
+             ;;             (when s (fill-pointer s))
+             ;;             )
+             (if s
+                 (progn
+                   ;; (princ s str)
+                   (let ((uu (unicode:utf8-bytes-to-string s)))
+                     ;; (dbugf :bp "why? ~s ~s~%" uu (type-of uu))
+                     (princ uu str))
+                   (setf i 1))
+                 (progn
+                   (incf i)))
+             (when (= i len)
+               (setf done t))
+             :else :do
+             (cerror "Return what we got so far."
+                     "Bracketed paste timed out.")
+             (setf done t)))))))
 |#
 
 (defgeneric read-bracketed-paste (tty)
   (:documentation "Read a bracketed paste and return it as a string.")
   (:method ((tty terminal-ansi))
     (let ((end-string (s+ +csi+ "201~"))
-	  ;; (buf (make-string *buffer-size*))
-	  (fd (terminal-file-descriptor tty))
-	  result)
+          ;; (buf (make-string *buffer-size*))
+          (fd (terminal-file-descriptor tty))
+          result)
       (terminal-finish-output tty)
       (with-output-to-string (str)
-	(with-raw (fd)
-	  (with-interrupts-handled (tty)
-	    (with-nonblocking-io (fd)
-	      (setf result (read-until fd end-string
-				       ;;:timeout (* *bracketed-read-timeout* 10)
-				       :timeout *bracketed-read-timeout*
-				       :octets-p t))))
-	     ;; (dbugf :bp "got dingus ~s ~s~%length ~s~%fill-pointer ~s"
-	     ;; 	    s (type-of s) (length s)
-	     ;; 	    (when s (fill-pointer s))
-	     ;; 	    )
-	  (if result
-	      (let* ((uu (unicode:utf8-bytes-to-string result))
-		     (end (search end-string uu))
-		     (tail (when (> (length uu) (+ end (length end-string)))
-			     (subseq uu (+ end (length end-string)))))
-		     (content (subseq uu 0 end)))
-		;; (dbugf :bp "why? ~s ~s~%" uu (type-of uu))
-		(when tail
-		  (add-typeahead tty tail))
-		(princ content str))
-	      (cerror "Return what we got so far."
-		      "Bracketed paste timed out.")))))))
+        (with-raw (fd)
+          (with-interrupts-handled (tty)
+            (with-nonblocking-io (fd)
+              (setf result (read-until fd end-string
+                                       ;;:timeout (* *bracketed-read-timeout* 10)
+                                       :timeout *bracketed-read-timeout*
+                                       :octets-p t))))
+             ;; (dbugf :bp "got dingus ~s ~s~%length ~s~%fill-pointer ~s"
+             ;;             s (type-of s) (length s)
+             ;;             (when s (fill-pointer s))
+             ;;             )
+          (if result
+              (let* ((uu (unicode:utf8-bytes-to-string result))
+                     (end (search end-string uu))
+                     (tail (when (> (length uu) (+ end (length end-string)))
+                             (subseq uu (+ end (length end-string)))))
+                     (content (subseq uu 0 end)))
+                ;; (dbugf :bp "why? ~s ~s~%" uu (type-of uu))
+                (when tail
+                  (add-typeahead tty tail))
+                (princ content str))
+              (cerror "Return what we got so far."
+                      "Bracketed paste timed out.")))))))
 
 (defparameter *selection-codes*
   #((:clipboard    . #\c)
@@ -2361,11 +2361,11 @@ already a character or string just return it."
 Otherwise TYPE should be one of :clipboard :primary :select or :cut-buffer-<N>, 
 wheren <N> is a number 1-7."
   (let* ((type-code (selection-type-code type))
-	 result)
+         result)
     (when (not type-code)
       (error "Unknown selection type ~s" type))
     (setf result (query-string (s+ "52;" type-code ";?" #\bel)
-			       :lead-in +osc+ :ending 0 :tty tty))
+                               :lead-in +osc+ :ending 0 :tty tty))
     (when result
       (unicode:utf8b-bytes-to-string
        (dbase64:decode-string-to-ub8
@@ -2376,10 +2376,10 @@ wheren <N> is a number 1-7."
 :primary, :select, or :cut-buffer-<N>, wheren <N> is a number 1-7.
 TYPE  defaults to :select or :cut-buffer-0."
   (terminal-raw-format tty "~a52;~a;~a~a" +osc+
-		       (selection-type-code type)
+                       (selection-type-code type)
                        (dbase64:encode
                         (unicode:string-to-utf8-bytes selection))
-		       +st+)
+                       +st+)
   selection)
 
 (defsetf selection (&rest keys &key type) (val)
@@ -2405,11 +2405,11 @@ wheren <N> is a number 1-7."
   "Set the window title of TTY to TITLE. WHICH should be one of :window, :icon,
 or :both. WHICH defaults to :window."
   (let ((param (case which
-		 (:window 2)
-		 (:icon 1)
-		 (:both 0))))
+                 (:window 2)
+                 (:icon 1)
+                 (:both 0))))
     (terminal-raw-format tty "~a~a;~a~c"
-			 +osc+ param title (char-util:ctrl #\G))
+                         +osc+ param title (char-util:ctrl #\G))
     (terminal-finish-output tty)))
 
 (defun get-title (tty &optional (which :window))
@@ -2452,7 +2452,7 @@ XTerm or something."
 According to iTerm2, params can be \"id=something\", to make adjacent
 links highlight differently?"
   (tt-format "~a8;~a;~a~c~a~c]8;;~c"
-	     +osc+ params to #\bel text #\esc #\bel))
+             +osc+ params to #\bel text #\esc #\bel))
 
 ;; Konsole and maybe VTE cursor shape ? : @@@ need to verify
 ;;    #\esc #\[ p #\q
@@ -2470,14 +2470,14 @@ links highlight differently?"
 #|
 (defun set-cursor-shape (shape)
   (setf shape (etypecase shape
-		(integer
-		 (when (not (<= 0 shape 2))
-		   (error "Unknown cursor shape number ~d." shape)))
-		(symbol
-		 (case shape
-		   (:block 0)
-		   (:vertical-bar 1)
-		   (:underline 2)))))
+                (integer
+                 (when (not (<= 0 shape 2))
+                   (error "Unknown cursor shape number ~d." shape)))
+                (symbol
+                 (case shape
+                   (:block 0)
+                   (:vertical-bar 1)
+                   (:underline 2)))))
   (tt-format "~a1337;CursorShape=~d~c" +osc+ shape #\bel))
 
 (defun notification-message (message)
@@ -2491,19 +2491,19 @@ links highlight differently?"
 (defun copy-to-clipboard (text &key clipboard-name)
   "Copy to TEXT to the clipboard"
   (let ((name
-	 (etypecase clipboard-name
-	   (null "") ;; general pasteboard
-	   ((or string symbol)
-	    (or (and (stringp clipboard-name)
-		     (zerop (length clipboard-name)))
-		(case (keywordify clipboard-name)
-		  (:rule "rule")
-		  (:find "find")
-		  (:font "font")
-		  (otherwise
-		   (error "Unknown clipboard name ~s." clipboard-name))))))))
+         (etypecase clipboard-name
+           (null "") ;; general pasteboard
+           ((or string symbol)
+            (or (and (stringp clipboard-name)
+                     (zerop (length clipboard-name)))
+                (case (keywordify clipboard-name)
+                  (:rule "rule")
+                  (:find "find")
+                  (:font "font")
+                  (otherwise
+                   (error "Unknown clipboard name ~s." clipboard-name))))))))
     (tt-format "~a1337;CopyToClipboard=~a~c~a~a1377;EndCopy~c"
-	       +osc+ name #\bel text +osc+ #\bel)))
+               +osc+ name #\bel text +osc+ #\bel)))
 |#
 
 (defun set-mouse-event (tty event state)
@@ -2522,7 +2522,7 @@ links highlight differently?"
   "Enable event and return true if the terminal can enable event."
   (let (result)
     (when (member event '(:resize :mouse-buttons :mouse-motion :focus :focus-in
-			  :focus-out :all))
+                          :focus-out :all))
       (pushnew event (terminal-events-enabled tty))
       (setf result t))
     (case event
@@ -2539,9 +2539,9 @@ links highlight differently?"
   "Enable event and return true if the terminal can disable event."
   (let (result)
     (when (member event '(:resize :mouse-buttons :mouse-motion :focus :focus-in
-			  :focus-out :all))
+                          :focus-out :all))
        (setf (terminal-events-enabled tty)
-	     (remove event (terminal-events-enabled tty)))
+             (remove event (terminal-events-enabled tty)))
       (setf result t))
     (case event
       (:mouse-buttons (set-mouse-event tty :mouse-buttons nil))
@@ -2569,9 +2569,9 @@ links highlight differently?"
 
 (defmethod write-double-height-line ((tty terminal-ansi) line)
   (flet ((do-line ()
-	   (let ((*char-multiplier* 2))
-	     (terminal-write-string tty line))
-	   (update-column tty #\newline)))
+           (let ((*char-multiplier* 2))
+             (terminal-write-string tty line))
+           (update-column tty #\newline)))
     (terminal-raw-format tty "~c#3" #\escape) (do-line)
     (terminal-raw-format tty "~c#4" #\escape) (do-line)
     (when (line-buffered-p tty)
@@ -2599,31 +2599,31 @@ links highlight differently?"
   (force-output (terminal-output-stream stream)))
 
 (defmethod stream-write-sequence ((stream terminal-ansi-stream) seq start end
-				  &key &allow-other-keys)
+                                  &key &allow-other-keys)
   (etypecase seq
     (string
      (terminal-write-string stream seq :start start :end end))
     (list
      (loop :with i = 0 :and l = seq
-	   :while (and l (< i end))
-	   :do
-	      (when (>= i start)
-		(write-char (car l) (terminal-output-stream stream))
-		(update-column stream (car l)))
-	      (setf l (cdr l))
-	      (incf i)))))
+           :while (and l (< i end))
+           :do
+              (when (>= i start)
+                (write-char (car l) (terminal-output-stream stream))
+                (update-column stream (car l)))
+              (setf l (cdr l))
+              (incf i)))))
 
 ;; character output stream methods
 
 ;; This is quite likely to be wrongish, as fake-column is wrongish.
 (defmethod stream-advance-to-column ((stream terminal-ansi) column)
   (with-accessors ((fake-column terminal-fake-column)
-		   (window-columns terminal-window-columns)) stream
+                   (window-columns terminal-window-columns)) stream
     (when (< column window-columns)
       (loop :while (< fake-column column window-columns)
-	 :do
-	   (write-char #\space stream)
-	   (update-column stream #\space))))
+         :do
+           (write-char #\space stream)
+           (update-column stream #\space))))
   t)
 
 ;; This is a weird trick to presumably make it so we don't have to do our own
@@ -2637,9 +2637,9 @@ links highlight differently?"
   #|
   (let ((col (terminal-fake-column stream)))
     (or (and (integerp col) (not (minusp col)) col)
-	;; @@@ Mindlessly patch over problems???
-	;; @@@ Make this an error and fix it.
-	0))
+        ;; @@@ Mindlessly patch over problems???
+        ;; @@@ Make this an error and fix it.
+        0))
   |#
   )
 
@@ -2648,9 +2648,9 @@ links highlight differently?"
 
 (defmethod stream-advance-to-column ((stream terminal-ansi-stream) column)
   (write-sequence *endless-spaces*
-		  (terminal-output-stream stream)
-		  :start 0
-		  :end (- column (stream-line-column stream)))
+                  (terminal-output-stream stream)
+                  :start 0
+                  :end (- column (stream-line-column stream)))
   t)
 
 ;;(defmethod stream-fresh-line ((stream terminal-ansi-stream))
@@ -2659,11 +2659,11 @@ links highlight differently?"
 ;;   )
 
 (defmethod stream-write-char ((stream terminal-ansi-stream) char
-			     #| &optional start end |#)
+                             #| &optional start end |#)
   (terminal-write-char stream char))
 
 (defmethod stream-write-string ((stream terminal-ansi-stream) string
-			       &optional start end)
+                               &optional start end)
   (terminal-write-string stream string :start start :end end))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2675,8 +2675,8 @@ links highlight differently?"
     (clear-input (terminal-output-stream stream))))
 
 (defmethod stream-read-sequence ((stream terminal-ansi) seq start end
-				 &key &allow-other-keys
-					#| &optional (start 0) end |#)
+                                 &key &allow-other-keys
+                                        #| &optional (start 0) end |#)
   (declare (ignore stream seq start end))
   nil)
 
@@ -2706,11 +2706,11 @@ links highlight differently?"
   ;; repeated calls to ‘stream-read-char’.
   (multiple-value-bind (result got-eof)
       (with-interrupts-handled (stream)
-	(read-until (terminal-file-descriptor stream) #\newline))
+        (read-until (terminal-file-descriptor stream) #\newline))
     (when (and result (not (zerop (length result))))
       (remove-suffix result +newline-string+))
     (values (or result "")
-	    got-eof)))
+            got-eof)))
 
 (defmethod stream-listen ((stream terminal-ansi))
   ;; This is used by ‘listen’.  It returns true or false.  The default
@@ -2720,7 +2720,7 @@ links highlight differently?"
   ;; method.
   (with-slots (typeahead) stream
     (or typeahead
-	(terminal-listen-for stream 0))))
+        (terminal-listen-for stream 0))))
 
 (defmethod stream-unread-char ((stream terminal-ansi) character)
   ;; Undo the last call to ‘stream-read-char’, as in ‘unread-char’.
@@ -2740,7 +2740,7 @@ links highlight differently?"
 (defun ensure-cost-stream (tty)
   (when (not (terminal-ansi-stream-cost-stream tty))
     (setf (terminal-ansi-stream-cost-stream tty)
-	  (make-instance 'terminal-ansi-stream))))
+          (make-instance 'terminal-ansi-stream))))
 
 (defmacro calculate-cost ((tty) &body body)
   "Cacluate the cost, in chacaters output, of evaluating terminal operations
@@ -2751,11 +2751,11 @@ in BODY. Output should be done to COST-STREAM."
     `(progn
        (ensure-cost-stream ,tty)
        (length
-	(with-output-to-string (,str)
-	  (setf (terminal-output-stream
-		 (terminal-ansi-stream-cost-stream ,tty)) ,str)
-	  (let ((cost-stream (terminal-ansi-stream-cost-stream ,tty)))
-	    ,@body)))))
+        (with-output-to-string (,str)
+          (setf (terminal-output-stream
+                 (terminal-ansi-stream-cost-stream ,tty)) ,str)
+          (let ((cost-stream (terminal-ansi-stream-cost-stream ,tty)))
+            ,@body)))))
   )
 
 (defmethod output-cost ((tty terminal-ansi) (op (eql :move-to)) &rest params)
@@ -2787,12 +2787,12 @@ in BODY. Output should be done to COST-STREAM."
    (terminal-color cost-stream (first params) (second params))))
 
 (defmethod output-cost ((tty terminal-ansi) (op (eql :write-fatchar))
-			&rest params)
+                        &rest params)
   (calculate-cost (tty)
    (terminal-write-char cost-stream (first params))))
 
 (defmethod output-cost ((tty terminal-ansi) (op (eql :write-fatchar-string))
-			&rest params)
+                        &rest params)
   (calculate-cost (tty)
    (terminal-write-string cost-stream (make-fat-string :string (first params)))))
 
@@ -2801,4 +2801,4 @@ in BODY. Output should be done to COST-STREAM."
 (register-terminal-type :ansi 'terminal-ansi)
 (register-terminal-type :ansi-stream 'terminal-ansi-stream)
 
-;; EOF
+;; End
