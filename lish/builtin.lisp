@@ -735,7 +735,8 @@ NAME is replaced by EXPANSION before any other evaluation."
     :help "True to stop the NAME from being exported.")
    (edit boolean :short-arg #\e
     :help "True to edit the value of the variable.")
-   (name  string :help "Name of the variable to export.")
+   (name  string :completion-function #'complete-environment-variable
+          :help "Name of the variable to export.")
    (value string :help "Value of the variable to export."))
   "Set environment variable NAME to be VALUE. Omitting VALUE, just makes sure
 the current value of NAME is exported. Omitting both, prints all the exported
