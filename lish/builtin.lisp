@@ -2198,4 +2198,33 @@ Try typing \"doc doc\".
 	   ,(or value *input*)
 	   ,@(when documentation-supplied-p (list documentation)))))
 
-;; EOF
+(defcommand title
+  ((title string :help "New title of the window." :repeating t))
+  "Change the title of an xterm compatible terminal window."
+  (let (cur-title)
+    (cond
+      (title
+       (setf (tt-title) (apply #'s+ (join-by 'list title #\space))))
+      ((setf cur-title (tt-title))
+       (write-line cur-title))
+      (t
+       (write-line "I can't get the terminal title.")))))
+
+(defvar *last-pkg* nil
+  "Save the last package visited by the ‘pkg’ command.")
+
+(defcommand pkg ((package package :help "The package to make current."))
+  "Set the default ‘package’ for reading things in Lish. If not given
+a ‘package’, switch back to the last package we were in."
+  (if package
+      (let ((pkg (find-package package)))
+        (if pkg
+            (setf *lish-user-package* pkg
+                  *last-pkg* pkg)
+            (error "~s is an unknown package" package)))
+      (if (and (equal *lish-user-package* (find-package :lish-user))
+               *last-pkg*)
+          (setf *lish-user-package* *last-pkg*)
+          (setf *lish-user-package* (find-package :lish-user)))))
+
+;; End

@@ -113,11 +113,12 @@ without any particular knowledge of it's Lisp programming features.")
    #:internal-command #:shell-command #:builtin-command #:external-command
    #:command-list
    #:defcommand #:defexternal
+   #:command-doc
    #:!cd #:!pwd #:!pushd #:!popd #:!dirs #:!suspend #:!fg #:!bg #:!jobs
    #:!history #:!echo #:!help #:!alias #:!unalias #:!exit #:!quit #:!source
    #:!debug #:!export #:!env #:!kill #:!time #:!times #:!umask #:!ulimit
    #:!wait #:!exec #:!bind #:!undefcommand #:!hash #:!type #:!opt #:!l #:!load
-   #:!ldirs #:!ql #:!autoload #:!doc #:!var
+   #:!ldirs #:!ql #:!autoload #:!doc #:!var #:!title #:!pkg
    #:print-command-help
    ;; help
    #:defhelp #:help-table #:help-function #:help-subjects
