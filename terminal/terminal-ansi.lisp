@@ -1598,6 +1598,7 @@ just output the parameters, not the escape codes intro and suffix."
     ( 1      95 :terminal.app)
     (24     279 :mlterm)
     (41     285 :terminology)
+    (61    7600 :vte)                   ;; gnome-terminal in mint?
     (63      14 :ctx)
     ;;(65   6002 :kings-cross)
     (65    6002 :vte) ;; later?
