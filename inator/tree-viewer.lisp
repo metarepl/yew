@@ -322,7 +322,10 @@ generating function, so it will be called only the first time."))
                                             (cons (car previous))
                                             (null
                                              (cond
-                                               ((consp tree) (car tree))
+                                               ((consp tree)
+                                                (if (atom (car tree))
+                                                    (car tree)
+                                                    "Root"))
                                                (t tree)))
                                             (t previous))
 				  :open (zerop level))))
