@@ -15,6 +15,10 @@
   "Output a list of execution stack contexts. Try to limit it to the
 innermost N contexts, if we can.")
 
+(def-debug backtrace-truncated (n)
+  "Output a list of execution stack contexts. Try to limit it to the
+innermost N contexts, if we can. Lines are truncated to the terminal width.")
+
 (def-debug old-backtrace (n)
   "An old style backtrace in case the normal one doesn't work for you.")
 
@@ -403,6 +407,9 @@ keep the current automatic restarts set, otherwise clear them."
       (wacktrace  (:w) "Wacktrace."
        (print-span '((:underline "Backtrace") #\: #\newline))
        (dd-backtrace (read-arg repl-state)))
+      (wacktrace-truncated (:wt) "Wacktrace truncated."
+       (print-span '((:underline "Backtrace") #\: #\newline))
+       (dd-backtrace-truncated (read-arg repl-state)))
       (old-backtrace  (:ob) "Old backtrace."
        (dd-old-backtrace (read-arg repl-state)))
       (restarts   (:r) "Show restarts." (list-restarts restarts))

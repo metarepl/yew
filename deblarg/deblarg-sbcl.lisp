@@ -90,7 +90,7 @@ a debugger variable, just return it."
 	(funcall sym :debugger-frame)
 	(sb-di:top-frame))))
 
-(defmethod debugger-backtrace ((d sbcl-deblargger) n)
+(defun %backtrace (d n &key width)
   "Output a list of execution stack contexts. Try to limit it to the
 innermost N contexts, if we can."
   ;; (or *saved-frame* (sb-di:top-frame))
@@ -112,10 +112,19 @@ innermost N contexts, if we can."
 	 (skip-printing-frame "Skip printing deblarg frame ~d" i)
        (print-stack-line (cons (sb-di:frame-number f)
 			       (with-output-to-fat-string (str)
-				 (print-frame f str)))))
+				 (print-frame f str)))
+                         :width width))
      (setf f (sb-di:frame-down f))
      (incf i)
      :until (or (not f) (and n (>= i n)))))
+
+(defmethod debugger-backtrace ((d sbcl-deblargger) n)
+  "Output a list of execution stack contexts. Try to limit it to the
+innermost N contexts, if we can."
+  (%backtrace d n))
+
+(defmethod debugger-backtrace-truncated ((d sbcl-deblargger) n)
+  (%backtrace d n :width (tt-width)))
 
 (defmethod debugger-backtrace-lines ((d sbcl-deblargger) n)
   (loop 
