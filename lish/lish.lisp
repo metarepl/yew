@@ -1705,17 +1705,24 @@ Arguments:
   ;; 	 (saved-sigs (job-control-signals))
   ;; 	 ;; (old-terminal *terminal*)
   ;; 	 )
+
+  ;; Make the user package if it doesn't exist.
+  (when (not (find-package :lish-user))
+    (setf *lish-user-package* (make-user-package)))
+
   (with-new-shell (:debug debug)
     (let* ((sh *shell*)		; shorthand
 	   (state (make-read-state))
 	   (*lishrc* init-file) ;; So it's inherited by sub-shells.
 	   (*terminal* (or terminal *terminal*))
+           ;; If we're in CL-USER, switch to *lish-user-package*, which is
+           ;; usually LISH-USER, otherwise leave it alone.
+           (*package* (if (eq *package* (find-package :cl-user))
+                          *lish-user-package*
+                          *package*))
 	   !)
       (setf (lish-debug *shell*) debug)	; @@@ the arg to make-instance doesn't
 
-    ;; Make the user package if it doesn't exist.
-    (when (not (find-package :lish-user))
-      (setf *lish-user-package* (make-user-package)))
 
     ;; Don't do the wacky package updating in other packages.
     (when (eq *lish-user-package* (find-package :lish-user))
