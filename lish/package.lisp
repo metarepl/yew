@@ -150,7 +150,7 @@ without any particular knowledge of it's Lisp programming features.")
    #:!< #:!!<
    #:!q #:!h #:!hh #:!v
    ;; internal-ish things that might want to be used
-   #:get-command
+   #:find-command #:get-command
    #:command-to-lisp-args
    #:posix-to-lisp-args
    #:expr-from-args

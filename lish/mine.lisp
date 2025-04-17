@@ -421,7 +421,7 @@ a known compression suffix, then the stream is appropriately decompressed."
 
 ;; @@@ Implement checksums 
 (defun mine-command (command-name &key quietly)
-  (let* ((cmd (get-command command-name))
+  (let* ((cmd (find-command command-name))
 	 (path (command-pathname command-name))
 	 (mined (or (and path (get-binary-usage path))
 		    (if quietly

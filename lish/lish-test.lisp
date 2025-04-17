@@ -31,8 +31,8 @@
      (equalp a b))))
 
 (defun vuvu (str l-args)
-  (let ((aa (command-to-lisp-args (command-arglist (get-command str)))))
-    (format t "~w ~{~w ~}~%~w~%~%" str (command-arglist (get-command str)) aa)
+  (let ((aa (command-to-lisp-args (command-arglist (find-command str)))))
+    (format t "~w ~{~w ~}~%~w~%~%" str (command-arglist (find-command str)) aa)
     (sort-of-equal aa l-args)))
 
 ;; You probably have to say: (with-package :lish (test-stla))
@@ -114,11 +114,11 @@
 
 (defun o-vivi (str &rest args)
   (format t "~w ~{~w ~}~%~w~%~%" str args
-	  (posix-to-lisp-args (get-command str) args)))
+	  (posix-to-lisp-args (find-command str) args)))
 
 (defun vivi (str p-args l-args)
   (let ((aa (posix-to-lisp-args
-	     (get-command str)
+	     (find-command str)
 	     ;; (lish::expr-to-words (lish:shell-read p-args)))))
 	     (lish::shell-expr-words (lish:shell-read p-args)))))
     ;;(format t "~w ~{~w ~}~%~w~%~%" str p-args aa)
@@ -202,8 +202,8 @@
   ;; 	'(:to "zurpy"))
 )
 
-;(with-dbug (lish::posix-to-lisp-args (lish::get-command "bind") '("-r" "foo")))
-;(with-dbug (lish::posix-to-lisp-args (lish::get-command "find") '("--name" "txt$")))
+;(with-dbug (lish::posix-to-lisp-args (lish::find-command "bind") '("-r" "foo")))
+;(with-dbug (lish::posix-to-lisp-args (lish::find-command "find") '("--name" "txt$")))
 
 ;; @@@ This is an internal-ish way to test. Once we finish, we should test it
 ;; through a more external interface. Or perhaps this suggests that an external

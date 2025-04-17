@@ -554,13 +554,13 @@ Uses the first available of:
   - a mined external command"
   (assert command-name)			; Don't be calling this with NIL.
   (assert (stringp command-name))	; or some crap
-  (let ((command (get-command command-name)))
+  (let ((command (find-command command-name)))
     (typecase command
       (autoloaded-command
        (load-lisp-command-from command-name
 			       (command-load-from command)
 			       :silent (lish-autoload-quietly *shell*))
-       (get-command command-name))
+       (find-command command-name))
       (command command)
       (null
        (or
@@ -568,11 +568,11 @@ Uses the first available of:
 	     (in-lisp-path command-name)
 	     (load-lisp-command command-name
 				:silent (lish-autoload-quietly *shell*))
-	     (get-command command-name))
-	;;(and (load-external-command command) (get-command command))
+	     (find-command command-name))
+	;;(and (load-external-command command) (find-command command))
 	(and (option "command-mining")
 	     (mine-command command-name :quietly t)
-	     (get-command command-name)))))))
+	     (find-command command-name)))))))
 
 (defun first-command-of (word)
   (cond

@@ -499,7 +499,7 @@ try to take as much as we can from it as the original line."
 		      (car expr))))
     (string
      (let* ((cmd-name (resolve-command expr))
-	    (cmd (get-command cmd-name)))
+	    (cmd (find-command cmd-name)))
        (and cmd (command-accepts cmd))))
     (t
      :unspecified)))
@@ -842,7 +842,7 @@ Otherwise just try to execute it with the system command executor, which will
 probably fail, but perhaps in similar way to other shells."
   (let* (;(words (shell-expr-words expr))
 	 (cmd (word-word (nth-expr-word 0 expr)))
-	 (command (get-command cmd))
+	 (command (find-command cmd))
 	 (alias (gethash cmd (shell-aliases sh)))
 	 (expanded-expr (lisp-exp-eval expr))
 	 result result-stream path)
@@ -1930,7 +1930,7 @@ Arguments:
   "Lisp Shell"
   (cond
     (help
-     (print-command-help (get-command "lish"))
+     (print-command-help (find-command "lish"))
      (return-from !lish 0))
     (version
      (format t "~a~%" *version*)
@@ -2031,7 +2031,7 @@ invoked as with a (s+ *shell-name* “-”) stripped off."
 	((cdr args) ;; Some args
 	 ;; Invoke as if we were invoking the lish command from in the shell.
 	 (apply #'!lish
-		`(,@(posix-to-lisp-args (get-command "lish")
+		`(,@(posix-to-lisp-args (find-command "lish")
 					(wordify-list (cdr args)))
 		  :greeting t
 		  ;; :terminal-type :crunch
@@ -2153,7 +2153,7 @@ invoked as with a (s+ *shell-name* “-”) stripped off."
   (typecase command
     (command)
     (string
-     (when (null (setf command (get-command command)))
+     (when (null (setf command (find-command command)))
        (error "Command ‘~a’ isn't defined." command)))
     (t
      (error "I don't know how to make a ~s ~s into a command."

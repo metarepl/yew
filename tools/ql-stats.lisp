@@ -33,7 +33,7 @@ directory.")
 
 (defmethod view-cell ((o stats-viewer))
   (cond
-    ((symbol-call :lish :get-command "ql-origin")
+    ((symbol-call :lish :find-command "ql-origin")
      (!ql-origin :open t :system (current-cell o) :popup t))
     (t
      (fui:show-text

@@ -341,7 +341,7 @@ then the pathname is changed before the command.")
 ;; For use by other things. Like my "doc" command.
 ;; This used to be (eql :command), but that was taken by lispworks, so fuck it.
 (defmethod documentation ((symbol symbol) (type (eql 'command)))
-  (let ((cmd (get-command (string-downcase (symbol-name symbol)))))
+  (let ((cmd (find-command (string-downcase (symbol-name symbol)))))
     (when cmd
       (with-output-to-string (str)
 	(print-command-help cmd :stream str)))))
@@ -606,7 +606,7 @@ available."
     (cond
       ((help-function subject)
        (help-on subject))
-      ((setf cmd (get-command subject)) ;; Try a specific command
+      ((setf cmd (find-command subject)) ;; Try a specific command
        (let* ((symb (intern (string-upcase subject) :lish))
 	      (doc  (when cmd (documentation cmd 'function)))
 	      (fdoc (when (fboundp symb)
@@ -1408,7 +1408,7 @@ better just to use Lisp syntax.
   (:documentation "The name of a lish command."))
 (defmethod convert-arg ((arg arg-command) (value string) &optional quoted)
   "Convert a string to a command."
-  (get-command value))
+  (find-command value))
 |#
 
 ;; @@@ should it be here or in commands.lisp???
@@ -1417,11 +1417,11 @@ better just to use Lisp syntax.
 ;;   ()
 ;;   (:default-initargs
 ;;    :choice-func #'verb-list)
-;;   :convert string (get-command value))
+;;   :convert string (find-command value))
 
 ;; (defmethod convert-arg ((arg arg-command) (value string) &optional quoted)
 ;;   "Convert a string to a command."
-;;   (get-command value))
+;;   (find-command value))
 
 (defbuiltin undefcommand
   ((command command :optional t :help "The command to forget.")
@@ -1431,7 +1431,7 @@ better just to use Lisp syntax.
   (cond
     (all-external
      (loop :for c :in *command-list* :do
-	(when (typep (get-command c) 'external-command)
+	(when (typep (find-command c) 'external-command)
 	  (undefine-command c))))
     (command
      (typecase command
@@ -1977,7 +1977,7 @@ string or pathname designating a file.")
 	 (grout-print-table table :long-titles t)
 	 (setf *output* table))))
     (t
-     (let ((old-command (get-command command-name)))
+     (let ((old-command (find-command command-name)))
        ;; If there's already a non-autoloaded command, don't overwrite it.
        (when (or (not old-command)
 		 (typep old-command 'autoloaded-command)
@@ -2147,7 +2147,7 @@ things.")
 	;;      ;;(do-docs s (symbol-package s))
 	;;      (print-doc s (symbol-package s) 'function 'command)))
 	(when (or did all)
-	  (let ((c (get-command (or (and (stringp thing) thing)
+	  (let ((c (find-command (or (and (stringp thing) thing)
 				    (string-downcase x)))))
 	    (when c
 	      ;; (print-doc c nil 'command)

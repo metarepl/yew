@@ -11,7 +11,7 @@
    (help boolean :long-arg "help" :help "Show the help."))
   "Translate characters."
   (when help
-    (lish:print-command-help (lish:get-command "tr"))
+    (lish:print-command-help (lish:find-command "tr"))
     (return-from !tr (values)))
   (when (not set1)
     (error "Missing set1 argument."))

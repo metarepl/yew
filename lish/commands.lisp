@@ -165,8 +165,15 @@ instances.")
 (defun unset-command (name)
   (remhash name (lish-commands)))
 
-(defun get-command (name)
+(defun find-command (name)
   (gethash name (lish-commands)))
+
+;; @@@ Now I think find-commmand is a better name. So I guess we should
+;; eventually get rid of get-command.
+;; (defun get-command (name)
+;;   (gethash name (lish-commands)))
+
+(defalias 'get-command 'find-command)
 
 (defgeneric command (name)
   (:documentation
@@ -490,7 +497,7 @@ NIL on failure. The Lisp path is most likely the ASDF path."
     (if succeeded
 	(progn
 	  ;; (init-commands sh)
-	  (get-command command-name))
+	  (find-command command-name))
 	;; failed
 	nil)))
 
@@ -1267,7 +1274,7 @@ become keyword arguments, in a way specified in the command's arglist."
   (with-names (args)
     `(let ((,args (loop :with arg-kw
 		     :for a :in (lish:command-arglist
-				 (lish:get-command ,command-name))
+				 (lish:find-command ,command-name))
 		     :do
 		     (setf arg-kw (keywordify (lish:arg-name a)))
 		     :if (or (not ,kw) (position arg-kw ,kw))
@@ -1282,7 +1289,7 @@ become keyword arguments, in a way specified in the command's arglist."
 (defclass arg-command (arg-choice) () (:documentation "A lish command name."))
 (defmethod convert-arg ((arg arg-command) (value string) &optional quoted)
   (declare (ignore arg quoted))
-  (get-command value))
+  (find-command value))
 
 (defmethod argument-choices ((arg arg-command))
   "Return the possible path names."

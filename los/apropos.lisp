@@ -97,7 +97,7 @@
 	  (loop :with cmd :and doc
 	     :for c :in lish::*command-list*
 	     :do
-	     (setf cmd (lish:get-command c)
+	     (setf cmd (lish:find-command c)
 		   doc (and (typep cmd 'lish:command)
 			    (documentation (lish:command-function cmd)
 					   'function)))
