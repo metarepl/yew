@@ -18,6 +18,7 @@ for relatively simple output.")
    #:grout-dumb #:grout-ansi #:grout-generic-term #:grout-ansi-stream
    #:grout-slime
    #:grout-supports-attributes
+   #:grout-colors
    #:grout-width
    #:grout-height
    #:grout-bold
@@ -79,6 +80,9 @@ that generic function with *GROUT* as it's first arg, just for API prettyness."
 
 (defgrout supports-attributes ()
   "Return T if the *GROUT* supports character attributes.")
+
+(defgrout colors ()
+  "Return the number of colors *GROUT* supports.")
 
 (defgrout width ()
   "Return the width of the output, or NIL for infinite or
@@ -276,6 +280,10 @@ generic functions (i.e. %GROUT-*) directly."
   "Return T if the *GROUT* supports character attributes."
   nil)
 
+(defmethod %grout-colors ((g grout-dumb))
+  "Return the number of colors *GROUT* supports."
+  0)
+
 (defmethod %grout-width ((g grout-dumb))
   "Return the width of the output, or NIL for infinite or unknown."
   (declare (ignore g))
@@ -409,6 +417,10 @@ generic functions (i.e. %GROUT-*) directly."
 (defmethod %grout-supports-attributes ((g grout-ansi-stream))
   "Return T if the *GROUT* supports character attributes."
   t)
+
+(defmethod %grout-colors ((g grout-ansi-stream))
+  "Return the number of colors *GROUT* supports."
+  (terminal-colors (ansi-stream g)))
 
 ;; Unfortunately we have to do the same the as the dumb driver.
 (defmethod %grout-width ((g grout-ansi-stream))
@@ -566,6 +578,10 @@ generic functions (i.e. %GROUT-*) directly."
   "Return T if the *GROUT* supports character attributes."
   t)
 
+(defmethod %grout-colors ((g grout-ansi))
+  "Return the number of colors *GROUT* supports."
+  (terminal-colors (ansi-term g)))
+
 (defmethod %grout-width ((g grout-ansi))
   "Return the width of the output, or NIL for infinite or unknown."
   (terminal-window-columns (ansi-term g)))
@@ -711,6 +727,10 @@ generic functions (i.e. %GROUT-*) directly."
   "Return T if the *GROUT* supports character attributes."
   t)
 
+(defmethod %grout-colors ((g grout-generic-term))
+  "Return the number of colors *GROUT* supports."
+  (terminal-colors (generic-term g)))
+
 (defmethod %grout-width ((g grout-generic-term))
   "Return the width of the output, or NIL for infinite or unknown."
   (terminal-window-columns (generic-term g)))
@@ -852,6 +872,10 @@ generic functions (i.e. %GROUT-*) directly."
   "Return T if the *GROUT* supports character attributes."
   ;; @@@ We want to make it so this can be T.
   nil)
+
+(defmethod %grout-colors ((g grout-slime))
+  "Return the number of colors *GROUT* supports."
+  (swank eval-in-emacs '(length (defined-colors))))
 
 (defmethod %grout-width ((g grout-slime))
   "Return the width of the output, or NIL for infinite or unknown."
