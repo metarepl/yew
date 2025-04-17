@@ -118,9 +118,6 @@ methods, and the like.
    ))
 (in-package :tree-viewer)
 
-;;;(declaim (optimize (speed 3) (safety 0) (debug 0) (space 3) (compilation-speed 0)))
-(declaim (optimize (speed 0) (safety 3) (debug 3) (space 1) (compilation-speed 0)))
-
 ;; @@@ The tree-viewr is quite flexible and fairly featureful, but its seems
 ;; somewhat difficult to use. I'd like to try to imagine easier to use
 ;; interface, while keeping the flexibility and features.
@@ -171,9 +168,6 @@ methods, and the like.
   (when (or (not *map-tree-max-count*)
 	    (< *map-tree-count* *map-tree-max-count*))
     (funcall func node)
-#|    (when dlib:*dbug*
-      (mvaddstr 5 50 (format nil "~a ~a" *map-tree-count* *map-tree-max-count*))
-      (refresh)) |#
     (mapc #'(lambda (x) (%map-tree func x))
 	  (node-branches node))))
 
@@ -447,7 +441,8 @@ MAX-DEPTH. TEST is used to compare THINGS. TEST defaults to EQUAL."
     (:btab		. close-all-subnodes-command)
     (:back-tab		. close-all-subnodes-command)
     (#\+		. open-node)
-    (#\-		. close-node)
+    ;; (#\-		. close-node)
+    (#\-		. *tree-option-keymap*)
     ;; Movement
     (#\n		. next-node)
     (,(ctrl #\N)	. next-node)
@@ -487,6 +482,9 @@ MAX-DEPTH. TEST is used to compare THINGS. TEST defaults to EQUAL."
     (#\escape		. *tree-escape-keymap*)))
 
 (defparameter *tree-escape-keymap* (build-escape-map *tree-keymap*))
+
+(defkeymap *tree-option-keymap* ()
+  `((#\w		. (toggle-option wrap-lines))))
 
 (defclass tree-viewer (terminal-inator)
   ((picked-object
@@ -544,6 +542,9 @@ MAX-DEPTH. TEST is used to compare THINGS. TEST defaults to EQUAL."
     :initarg :scroll-hint :accessor scroll-hint
     :initform nil :type (or null symbol)
     :documentation "Hint about what direction to scroll.")
+   (wrap-lines
+    :initarg :wrap-lines :accessor wrap-lines :type boolean :initform nil
+    :documentation "True to wrap long lines.")
    (default-action
     :initarg :default-action :accessor tree-viewer-default-action :initform nil
     :documentation "The default action to perform when the user accepts."))
@@ -577,6 +578,10 @@ been encountered."
     (if default-action
 	(funcall default-action o)
 	(pick-object o))))
+
+(defun toggle-option (o option)
+  "Toggle the boolean ‘option’ slot in viewer ‘o’."
+  (setf (slot-value o option) (not (slot-value o option))))
 
 (defun toggle (o)
   "Toggle the node between open and closed."
@@ -1008,8 +1013,17 @@ is true."
 (defmethod display-object ((node node) object level)
   "Display an object for a node. The object is printed to a string as
 with PRINC, and indented properly for multi-line objects."
-  (with-slots (current current-left left) *viewer*
-    (let ((lines (osplit #\newline (princ-to-string object)))
+  (with-slots (current current-left left wrap-lines) *viewer*
+    (let* ((as-string (princ-to-string object))
+           (lines (osplit #\newline
+                          (if wrap-lines
+                              (let ((indent
+                                      (olength (display-indent node level))))
+                                (justify-text as-string
+                                              :cols (- (tt-width) indent)
+                                              :start-column indent
+                                              :stream nil))
+                              as-string)))
 	  (prefix (display-prefix node level)))
       (when (eq node current)
 	(setf current-left (- (display-length prefix) left))
@@ -1228,4 +1242,4 @@ use. ‘default-action’ is function to call for the default ‘acccept’ meth
    (convert-tree (make-tree "." #'subdirs)
 		 :type 'foo-node)))
 
-;; EOF
+;; End
