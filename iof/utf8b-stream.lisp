@@ -12,7 +12,7 @@ otherwise known as octets or bytes, and converts it into UTF8b. The whole
 point of this is to be able to read UTF8 characters from arbitrary bytes
 WITHOUT ERRORS!!! I know that seems to be a lot to ask, but I somehow persist
 in the delusion that it is possible to read things WITHOUT getting errors ALL
-THE FUCKING TIME!!!!.
+THE TIME!!!!.
 
 So, you might ask: “Not getting errors doesn't really sound as bad as you've
 made it out to be, so what's the downside?” Good question. There seems to be
@@ -325,4 +325,4 @@ still just binds STREAM to VAR and evaluates the BODY."
 	  (with-utf8b-stream (,var ,in :errorp ,errorp)
 	    ,@body))))))
 
-;; EOF
+;; End

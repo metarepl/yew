@@ -14,6 +14,6 @@
 		 :plump :puri #-windows :drakma
 		 :terminal :keymap :fui :pager :view-image :rl-widget
 		 :terminal-inator :fatchar :char-util :ostring :unicode
-		 :parse-util :magic)
+		 :parse-util :magic :utf8b-stream)
     :components
     ((:file "view-html")))

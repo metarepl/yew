@@ -2,12 +2,12 @@
 ;;; view-html.lisp - View HTML as a tree.
 ;;;
 
-;; This uses the excellent PLUMP library to read HTML/XML and the tree-viewer
-;; to display it. Using the TREE-VIEWER generally consists of making node
-;; type subclasses and display methods for them. Here we make one HTML-NODE
-;; subclass of the tree-viewer's CACHED-DYNAMIC-NODE and use PLUMP methods to
-;; dynamically pull out content from the parsed file. We make the PLUMP node
-;; be the tree-viewer's OBJECT-NODE object.
+;; This uses PLUMP to read HTML/XML and displays it with the ‘tree-viewer’.
+;; Using the ‘tree-viewer’ generally consists of making node type subclasses and
+;; display methods for them. Here we make one ‘html-node’ subclass of the
+;; tree-viewer's ‘cached-dynamic-node’ and use PLUMP methods to dynamically pull
+;; out content from the parsed file. We make the PLUMP node be the
+;; tree-viewer's ‘object-node’ object.
 
 ;; TODO:
 ;;  - hook into pager to:
@@ -18,7 +18,7 @@
   (:documentation "View HTML as a tree.")
   (:use :cl :dlib :dlib-misc :dtime :inator :file-inator :tree-viewer
 	:terminal :fui :char-util :keymap :rl-widget :collections
-	:terminal-inator :ostring #| :parse-util |# :magic)
+	:terminal-inator :ostring #| :parse-util |# :magic :utf8b-stream)
   (:export
    #:view-html
    #:*user-agent*
@@ -805,9 +805,14 @@ tree.")
     ;; (let ((parseable-document (or (coerce-to-parseable location)
     ;; 				  (return-from load-document nil))))
     (let* ((parseable-document (coerce-to-parseable location)))
-      (when (not parseable-document)
-	(error "~s doesn't seem like something we can handle." location))
-      (setf document (plump:parse parseable-document)))))
+      (typecase parseable-document
+        (null
+	 (error "~s doesn't seem like something we can handle." location))
+        ((or pathname stream)
+         (with-utf8b-input (stream parseable-document)
+           (setf document (plump:parse stream))))
+        (string
+           (setf document (plump:parse parseable-document)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Visiting
