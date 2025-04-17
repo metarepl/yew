@@ -13,7 +13,8 @@
     :depends-on (:dlib :opsys :dlib-misc :unicode :lish :tree-viewer
 		 :table-viewer
 		 ;;; @@@@@ fucking fix this
-		 :com.inuoe.jzon
+		 ;; :com.inuoe.jzon
+                 :jsown
 		 )
     :components
     ((:file "view-json")))

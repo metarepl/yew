@@ -4,7 +4,7 @@
 
 (defpackage :view-json
   (:documentation "View JavaScript Object Notation stupid bullshit.")
-  (:use :cl :dlib-misc :opsys :unicode :lish :table)
+  (:use :cl :dlib :dlib-misc :opsys :unicode :lish :table)
   (:export
    #:json-to-table
    #:view-json
@@ -13,9 +13,13 @@
 (in-package :view-json)
 
 (defun parse-json (string &key (allow-comments t))
-  ;; (jsown:parse string)
-  (com.inuoe.jzon:parse string :allow-comments allow-comments)
-  )
+  (cond
+    ((find-package :jsown)
+     (symbol-call :jsown :parse string))
+    ((find-package :com.inuoe.jzon)
+     (symbol-call :com.inuoe.jzon :parse string :allow-comments allow-comments))
+    (t
+     (error "Can't find a JSON parser, e.g. JSOWN or JZON."))))
 
 (defun json-to-table (string)
   "Convert the json string into a table. The json must be an array of objects."
