@@ -6,7 +6,6 @@
   (:documentation "Show free memory.")
   (:use :cl :dlib :opsys :dlib-misc :table :grout)
   (:export
-   #:*bar-char*
    #:describe-free-memory
    #:get-free
    #:memory-total
@@ -184,8 +183,10 @@ Swap:    ~11d ~11d ~11d~%"
 	      ))))
     table))
 
-(defparameter *bar-char* (code-char #x2592)) ; ▒
-;; (defparameter *bar-char* (code-char #x2588)) ; █
+(defparameter *bar-full-char*   (code-char #x2588)) ; █
+(defparameter *bar-dark-char*   (code-char #x2593)) ; ▓
+(defparameter *bar-medium-char* (code-char #x2592)) ; ▒
+(defparameter *bar-light-char*  (code-char #x2591)) ; ░
 
 (defun describe-free-memory (&key bytes table (lisp t))
   "Describe free system memory. Keyword arguments are:
@@ -202,6 +203,11 @@ Swap:    ~11d ~11d ~11d~%"
     ;; Like htop
     (with-grout ()
       (let* ((bar-width (- (grout-width) (+ 1 3 1 1 1)))
+             (color-p (plusp (grout-colors)))
+             (bar-full-char   (if color-p *bar-medium-char* *bar-full-char*))
+             (bar-dark-char   (if color-p *bar-medium-char* *bar-dark-char*))
+             (bar-medium-char *bar-medium-char*)
+             (bar-light-char  (if color-p *bar-medium-char* *bar-light-char*))
 	     (m (get-free))
 	     (used-bar
 	       (round (* (- (memory-total m)
@@ -264,34 +270,34 @@ Swap:    ~11d ~11d ~11d~%"
 	 `((:cyan "Mem")
 	   (:bold :fg-green #\[)
 	   (:fg-green
-	    ,(make-string used-bar :initial-element *bar-char*))
+	    ,(make-string used-bar :initial-element bar-full-char))
 	   (:fg-blue
-	    ,(make-string buf-used-bar :initial-element *bar-char*))
+	    ,(make-string buf-used-bar :initial-element bar-dark-char))
 	   (:fg-yellow
 	    ,(make-string shared-used-bar
-			  :initial-element *bar-char*))
+			  :initial-element bar-medium-char))
 	   (:bold :fg-black
 		  ,(make-string unused-bar
-				:initial-element *bar-char*))
+				:initial-element bar-light-char))
 	   (:bold :fg-green #\]) #\newline))
 	(grout-span
 	 `((:cyan "Swp")
 	   (:bold :fg-green #\[)
 	   (:fg-red
-	    ,(make-string swap-bar :initial-element *bar-char*))
+	    ,(make-string swap-bar :initial-element bar-medium-char))
 	   (:bold :fg-black
 		  ,(make-string swap-unused-bar
-				:initial-element *bar-char*))
+				:initial-element bar-light-char))
 	   (:bold :fg-green #\]) #\newline))
 	(when (and lisp lisp-bar)
 	  (grout-span
 	   `((:cyan "Lsp")
 	     (:bold :fg-green #\[)
 	     (:fg-magenta
-	      ,(make-string lisp-bar :initial-element *bar-char*))
+	      ,(make-string lisp-bar :initial-element bar-medium-char))
 	     (:bold :fg-black
 		    ,(make-string lisp-unused-bar
-				  :initial-element *bar-char*))
+				  :initial-element bar-light-char))
 	     (:bold :fg-green #\]) #\newline)))
 	))
     (values))))
