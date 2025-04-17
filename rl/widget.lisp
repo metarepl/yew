@@ -225,7 +225,7 @@ fat-string, set unset effects to be from RENDITION."
 	   (pos 0)	   ;; Buffer index of the start of the line
 	   (end-pos)	   ;; Buffer index of the end of current line
 	   ;;(end-col)	   ;; Column of the end of current line
-	   (last-end-pos)  ;; Buffer index of the end of previous line
+	   (last-end-pos 0)  ;; Buffer index of the end of previous line
 	   (last-end-col)  ;; Column of the end of the previous line
 	   (end-width)	   ;; Width of the blank space after the line
 	   )
