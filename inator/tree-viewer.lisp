@@ -895,22 +895,23 @@ is true."
   (let ((viewer (if raw #'view-raw #'view)))
     (with-slots (current) o
       (with-simple-restart (abort "Go back to the tree viewer.")
-	(handler-case
-	    (typecase current
-	      (object-node
-	       (funcall viewer (node-object current)))
-	      (t
-	       ;; This is probably useless.
-	       (funcall viewer current)))
-	  (error (c)
-	    (if (fui:popup-y-or-n-p
-		 (fatchar:span-to-fat-string
-		  `((:red "Error: ") ,(apply #'format nil "~a" (list c))
-		    #\newline #\newline "Enter the debugger?"))
-		 :default #\N)
-		(invoke-debugger c)
-		;; (continue)
-		(invoke-restart (find-restart 'abort)))))))))
+	(handler-bind
+            ((error
+               (lambda (c)
+	         (if (fui:popup-y-or-n-p
+		      (fatchar:span-to-fat-string
+		       `((:red "Error: ") ,(apply #'format nil "~a" (list c))
+		         #\newline #\newline "Enter the debugger?"))
+		      :default #\N)
+		     (invoke-debugger c)
+		     ;; (continue)
+		     (invoke-restart (find-restart 'abort))))))
+	  (typecase current
+	    (object-node
+	     (funcall viewer (node-object current)))
+	    (t
+	     ;; This is probably useless.
+	     (funcall viewer current))))))))
 
 (defun view-node (o)
   "View the current node with a generic viewer."
