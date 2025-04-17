@@ -324,9 +324,13 @@ generating function, so it will be called only the first time."))
     (cond
       ((or (not (atom tree)) (convertible-atom-p tree))
        (let ((node (make-instance type
-				  :object (if (consp previous)
-                                              (car previous)
-                                              previous)
+				  :object (typecase previous
+                                            (cons (car previous))
+                                            (null
+                                             (cond
+                                               ((consp tree) (car tree))
+                                               (t tree)))
+                                            (t previous))
 				  :open (zerop level))))
 	 (setf (node-branches node)
 	       (cond
