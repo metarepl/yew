@@ -87,7 +87,7 @@ is given, try to use that as the justification.
 
 Table cell formmating functions should accept ‘cell’ and ‘width’, and should be
 able accept ‘width’ as NIL, to indicate no width limitation. Also, formmating
-strings should be alble to be prepended with ~* to ignore the width argument.
+strings should be able to be prepended with ~* to ignore the width argument.
 These are given in the ‘format’ slot of a ‘table:column’."))
 
 (defgeneric table-output-column-titles (renderer table titles
@@ -555,6 +555,7 @@ to ‘max-width’. Return the adjusted ‘sizes’ vector, which may be differe
 the given one, if the sizes vector is too small."
   (let ((sep-len (length (text-table-renderer-separator renderer)))
 	(result sizes))
+    ;; This asks table-output-cell-display-width for the width of every cell.
     (omap
      #'(lambda (row)
 	 (let ((len (olength row)) (i 0) (new-size nil) (col 0) size)
