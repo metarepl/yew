@@ -25,6 +25,7 @@ live on Earth very recently only!")
    #:time-to-weeks #:time-to-days #:time-to-hours #:time-to-minutes
    #:lisp-to-calendar-weekday #:lisp-weekday-name
    #:mini-strftime
+   #:os-time-to-dtime
    ))
 (in-package :dtime)
 
@@ -85,6 +86,12 @@ defaults to the current time."
                   :nanoseconds (or nanoseconds 0)))
     (t
      (%make-dtime :seconds (get-universal-time)))))
+
+;; Pointless copying.
+(defun os-time-to-dtime (os-time)
+  "Return a dtime for the given ‘os-time’."
+  (make-dtime :seconds (os-time-seconds os-time)
+	      :nanoseconds (os-time-nanoseconds os-time)))
 
 (defun get-dtime ()
   "Return the current time as a new DTIME."
