@@ -160,7 +160,10 @@ is given in ‘pid’ which defaults to the current process."
   (let ((start-time (uos::unix-process-start-time (uos:system-process-info pid)))
         (ticks-per-second (uos:get-system-info :clk-tck))
         (system-uptime (nos:get-system-info :uptime)))
-    (make-dtime-as (- system-uptime (/ start-time ticks-per-second)) :seconds)))
+    (multiple-value-bind (whole remain)
+        (truncate start-time ticks-per-second)
+    (make-dtime :seconds (- system-uptime whole)
+                :nanoseconds (ceiling (* (/ remain 60) (expt 10 9)))))))
 
 #+unix
 (defun print-uptime (&key (stream *standard-output*) pretty show-since short
