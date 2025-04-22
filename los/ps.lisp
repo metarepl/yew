@@ -375,6 +375,46 @@ owned by ‘user’."
               (find-tty (uos:unix-process-terminal p))))
   process-list)
 
+(defparameter *boot-time* nil)
+
+(defun boot-time ()
+  "Return the system boot time as a dtime."
+  (or *boot-time*
+      (setf *boot-time*
+            (let ((boot-seconds-ago (uos:get-system-info :uptime)))
+              (dtime- (get-dtime)
+                      (make-dtime :seconds boot-seconds-ago))))))
+
+(defparameter *clock-ticks* nil)
+(defun clock-ticks ()
+  "Return system clock ticks per second."
+  (or *clock-ticks*
+      (setf *clock-ticks* (uos:get-system-info :clk-tck))))
+
+#+unix
+(defun format-start-time (time width)
+  "Format the process start time. If younger than a day, display hours and
+minutes like HH:MM, otherwise display month and day like MonDD."
+  (flet ((as-string (s)
+           (if width
+               (format nil "~v@a" width (subseq s 0 width))
+               (format nil "~@a" s))))
+    (typecase time
+      (integer
+       (let* ((start-time
+                (dtime+ (boot-time)
+                        (make-dtime :seconds (round time (clock-ticks))))))
+         (cond
+           ((dtime< (dtime- (get-dtime) start-time)
+                    (make-dtime :seconds (days-to-time 1)))
+            (format-date "~2,'0d:~2,'0d" (:hours :minutes) :time start-time))
+           (t
+            (format-date "~a~2,'0d" (:month-abbrev :date) :time start-time)))))
+      (null
+       (as-string "Unknown"))
+      (t
+       (as-string "??")))))
+
 (defun ps-long (&key matching show-kernel-processes (print t) user)
   "Process status: Reformat the output of the \"ps\" command."
   (declare (ignore #-linux show-kernel-processes))
@@ -410,6 +450,8 @@ owned by ‘user’."
 		      :format ,#'ps-print-size-with-width)
 		     (:name "CPU%" :type number :align :right)
 		     (:name "Nice" :type number :align :right)
+		     (:name "Start"
+                      :format ,#'format-start-time)
 		     (:name "Usage")
 		     (:name "Command")
 		     (:name "Args" :format "~*~{~a~^ ~}"))))
