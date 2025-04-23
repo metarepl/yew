@@ -111,6 +111,7 @@ The shell command takes any number of file names.
     (#\G		. move-to-bottom)
     (#\s                . skip-forward)
     (#\S                . skip-backward)
+    (#\P		. jump-command)
     (#\/		. search-command)
     (,(ctrl #\R)	. search-backward-command)
     (#\n		. search-next)
@@ -344,6 +345,13 @@ from theme value (:program :empty-line-indicator :style)")
    (byte-pos
     :initarg :byte-pos :accessor pager-byte-pos :initform 0 :type fixnum
     :documentation "The byte position we're at in the file.")
+   (wrong-size
+    :initarg :wrong-size :accessor pager-wrong-size :type boolean :initform nil
+    :documentation "True if the reported file size may be wrong.")
+   (position-broken
+    :initarg :position-broken :accessor pager-position-broken :type boolean
+    :initform nil
+    :documentation "True if file-postion is wrong.")
    ;; (start-offset
    ;;  :initarg :start-offset :accessor binary-pager-start-offset
    ;;  :initform 0 :type fixnum
@@ -408,7 +416,8 @@ but perhaps reuse some resources."))
   (setf (pager-buffer o) (make-empty-buffer)
 	(pager-buffer-start o) 0
 	(pager-byte-count o) 0
-	(pager-byte-pos o) 0))
+	(pager-byte-pos o) 0
+        (pager-wrong-size o) nil))
 
 (define-condition user-error (simple-error)
   ()
@@ -580,8 +589,8 @@ zero, read until we get an EOF."))
 	    (line-set-count (pager-base pager)) count))))
 
 (defmethod read-input ((pager text-pager) line-count)
-  "Read new lines from the stream. Stop after ‘count’ lines. If ‘count’ is zero,
-read until we get an EOF."
+  "Read new lines from the stream. Stop after ‘line-count’ lines.
+If ‘line-count’ is zero, read until we get an EOF."
   (with-slots (got-eof stream raw-output) pager
     (with-slots (count missing-newline) (pager-base pager)
       (handler-case
@@ -641,11 +650,23 @@ read until we get an EOF."
       ;;(dbugf :pager "done and got eof ~s ~s~%" got-eof count)
       )))
 
+(defun safer-file-position (pager)
+  "Handle errors from ‘file-position’ and set ‘position-broken’ if we get one."
+  (with-slots (position-broken stream) pager
+    (if position-broken
+        0
+        (let ((result 0))
+          (handler-case
+              (setf result (file-position stream))
+            (error ()
+              (setf position-broken t
+                    result 0)))
+          result))))
+
 (defmethod read-input ((pager binary-pager) line-count)
-  "Read new lines from the stream. Stop after COUNT lines. If ‘line-count’ is
-zero, read until we get an EOF."
+  "Read new lines from the stream. This binary version ignores ‘line-count’."
   (declare (ignore line-count)) ;; @@@
-  (with-slots (got-eof #|count|# stream raw-output seekable
+  (with-slots (got-eof stream raw-output seekable wrong-size
 	       buffer buffer-start byte-count byte-pos) pager
     ;; (setf seekable (seekable-p))
     (handler-case
@@ -653,8 +674,8 @@ zero, read until we get an EOF."
 	  (let* ((read-count 0)
 		 (read-size (* (line-bytes) (1- (tt-height))))
 		 (file-len (file-length stream))
-		 (pos (or (file-position stream)
-			  (clamp byte-pos 0 file-len)))
+		 (pos (or (safer-file-position pager)
+			  (clamp byte-pos 0 (max 0 (1- file-len)))))
                  (saved-byte-pos byte-pos)
 		 seek-succeeded)
 	    (when (not seekable)
@@ -662,9 +683,15 @@ zero, read until we get an EOF."
 	    (when (< (length buffer) read-size)
 	      (setf buffer (adjust-array buffer read-size)))
 	    (when (/= byte-pos pos)
-	      (clampf byte-pos 0 (max 0 (- file-len read-size)))
-	      (setf seek-succeeded (file-position stream byte-pos))
-	      (assert seek-succeeded))
+              (cond
+                (wrong-size
+	         (setf seek-succeeded (file-position stream byte-pos))
+                 (when (not seek-succeeded)
+	           (clampf byte-pos 0 (max 0 byte-count))))
+                (t
+	         (clampf byte-pos 0 (max 0 (- file-len read-size 1)))
+	         (setf seek-succeeded (file-position stream byte-pos))
+	         (assert seek-succeeded))))
 	    (unwind-protect
 		 (progn
 		   ;; (when (zerop line-count)
@@ -673,18 +700,21 @@ zero, read until we get an EOF."
 		   ;;   )
 		   (setf buffer-start byte-pos
 			 read-count (read-sequence buffer stream))
-		   (setf byte-count file-len)
 		   (when (< read-count (length buffer))
-		     (setf got-eof t)
-		     ;; (setf buffer-start (- byte-count read-count))
-		     )
-		   ;; @@@ process it ?
-		   ;; (if raw-output
-		   ;; 	 line
-		   ;; 	 (process-line line))
-		   ;; (setf byte-pos (+ buffer-start (length buffer)))
-                   (setf byte-pos (clamp saved-byte-pos 0 (1- file-len)))
-		   ))))
+		     (setf got-eof t))
+                   (cond
+                     ((> (+ buffer-start read-count) file-len)
+                      ;; Some files or devices, e.g. /dev/mem report their
+                      ;; size as zero even when we can read.
+                      (setf byte-count (max (+ buffer-start read-count)
+                                            byte-count)
+                            file-len (max file-len byte-count)
+                            wrong-size t))
+                     (t
+                      (setf byte-count file-len
+                            byte-pos
+                            (clamp saved-byte-pos
+                                   0 (max 0 (1- file-len))))))))))
       (end-of-file (c)
 	;; Be quiet about EOFs. Some systems seem to get them more than others.
 	(declare (ignore c))
@@ -860,7 +890,7 @@ the primary result printed as a string."
 
 (defun message-pause-for (timeout format-string &rest args)
   "Print a formatted message at the last line and pause until a key is hit.
-Wait for TIMEOUT milliseconds before returning an error (-1).
+Wait for ‘timeout’ milliseconds before returning an error (-1).
 This assumes there is no timeout (i.e. timeout is -1) before this is called,
 and resets it to be so afterward."
   (apply #'display-message format-string args)
@@ -988,7 +1018,7 @@ line : |----||-------||---------||---|
       (show-span line))))
 
 (defun span-matches (expr span)
-  "Return true if the plain text of a SPAN matches the EXPR."
+  "Return true if the plain text of a ‘span’ matches the ‘expr’."
   ;; This is probably wasteful and slow.
   (let ((line
 	 (with-output-to-string (str)
@@ -1358,15 +1388,15 @@ nil if one wan't entered, or :empty if the input was empty or aborted."
       ((and (listp cmd) (functionp (setf func (eval cmd))))
        func))))
 
-(defun search-line (str line)
-  "Return true if LINE contains the string STR. LINE can be a string, or a
+(defun search-line (string line)
+  "Return true if ‘line’ contains the ‘string’. ‘line’ can be a string, or a
 list containing strings and lists."
   (typecase line
     (string
-     (all-matches str line))
+     (all-matches string line))
     (cons
-     (all-matches str (fatchar-string-to-string
-		       (span-to-fatchar-string line))))))
+     (all-matches string (fatchar-string-to-string
+		          (span-to-fatchar-string line))))))
 
 (defgeneric search-for (pager str &key direction start)
   (:documentation
@@ -1563,7 +1593,7 @@ list containing strings and lists."
   )
 
 (defun open-lossy (pager filename &key binary)
-  "Open FILENAME for reading in a way which is less likely to get encoding
+  "Open ‘filename’ for reading in a way which is less likely to get encoding
 errors, but may lose data. Quotes the filename against special Lisp characters.
 Returns the the open stream or NIL."
   (when (directory-p filename)
@@ -1598,10 +1628,10 @@ Returns the the open stream or NIL."
 ;; #+sbcl '(:utf-8 :replacement #\?)
 
 (defgeneric %open-file (pager filename &key offset)
-  (:documentation "Open the given FILENAME."))
+  (:documentation "Open the given ‘filename’."))
 
 (defmethod %open-file ((pager text-pager) filename &key (offset 0))
-  "Open the given FILENAME."
+  "Open the given ‘filename’."
   (with-slots (got-eof stream page-size binary seekable we-opened) pager
     (with-slots (lines count line) (pager-current pager)
       (let* ((prev-we-opened we-opened)
@@ -1619,7 +1649,7 @@ Returns the the open stream or NIL."
 	new-stream))))
 
 (defmethod %open-file ((pager binary-pager) filename &key (offset 0))
-  "Open the given FILENAME."
+  "Open the given ‘filename’."
   (with-slots (got-eof stream page-size binary buffer buffer-start
 	       byte-count byte-pos seekable we-opened) pager
     (let* ((prev-we-opened we-opened)
@@ -1638,7 +1668,7 @@ Returns the the open stream or NIL."
       new-stream)))
 
 (defun open-file-long-command (filename &key (offset 0))
-  "Open the given FILENAME."
+  "Open the given ‘filename’."
   (or (%open-file *pager* filename :offset offset)
       (and (message *pager* "Can't open file \"~s\".") nil)))
 
@@ -1704,8 +1734,8 @@ Returns the the open stream or NIL."
     (t location)))
 
 (defun file-location-offset (location)
-  "Return the offset part of a file location, which defaults to 0 if the
-location doesn't have an offset part."
+  "Return the offset part of a file ‘location’, which defaults to 0 if the
+‘location’ doesn't have an offset part."
   (typecase location
     ((or string stream) 0)
     ((or list vector)
@@ -1719,7 +1749,7 @@ location doesn't have an offset part."
     (t 0)))
 
 (defun advance-file-index (pager &optional (dir :forward))
-  "Set file-index to the next file in file-list. Return NIL if there's no
+  "Set ‘file-index’ to the next file in ‘file-list’. Return NIL if there's no
 more files."
   (with-slots (file-list file-index) pager
     (let ((len (length file-list)))
@@ -1829,8 +1859,8 @@ more files."
 	(message pager "No shell to suspend to.~%"))))
 
 (defun byte-pos-changed (pager)
-  "After changing byte-pos, read more input if needed or availible, or adjust
-byte-pos."
+  "After changing ‘byte-pos’, read more input if needed or availible, or adjust
+‘byte-pos’."
   (with-slots (byte-pos page-size byte-count got-eof) pager
     (let ( #| (page-bytes (* page-size (line-bytes))) |#)
       ;;(when (> (+ byte-pos page-bytes) byte-count)
@@ -2008,7 +2038,7 @@ byte-pos."
   (declare (ignore pager)))
 
 (defmethod move-to-top ((pager text-pager))
-  "Go to the beginning of the stream, or the PREFIX-ARG'th line."
+  "Go to the beginning of the stream, or the line number in ‘prefix-arg’."
   (with-slots (prefix-arg) pager
     (with-slots (line) (pager-current pager)
       (if prefix-arg
@@ -2016,7 +2046,7 @@ byte-pos."
 	  (setf line 0)))))
 
 (defmethod move-to-top ((pager binary-pager))
-  "Go to the beginning of the stream, or the PREFIX-ARG'th line."
+  "Go to the beginning of the stream, or the line number in ‘prefix-arg’."
   (with-slots (prefix-arg byte-pos) pager
     (if prefix-arg
 	(go-to-line pager prefix-arg)
@@ -2024,7 +2054,7 @@ byte-pos."
     (byte-pos-changed pager)))
 
 (defmethod move-to-bottom ((pager text-pager))
-  "Go to the end of the stream, or the PREFIX-ARG'th line."
+  "Go to the end of the stream, or the line number in ‘prefix-arg’."
   (with-slots (prefix-arg count line page-size) pager
     (with-slots (count line) (pager-current pager)
       (if prefix-arg
@@ -2034,7 +2064,7 @@ byte-pos."
 	    (setf line (max 0 (- count page-size))))))))
 
 (defmethod move-to-bottom ((pager binary-pager))
-  "Go to the end of the stream, or the PREFIX-ARG'th line."
+  "Go to the end of the stream, or the line number in ‘prefix-arg’."
   (with-slots (prefix-arg page-size byte-pos byte-count) pager
     (let ((page-bytes (* page-size (line-bytes))))
       (if prefix-arg
@@ -2066,6 +2096,29 @@ byte-pos."
       (when (>= (- byte-pos amount) 0)
         (decf byte-pos amount)
         (byte-pos-changed pager)))))
+
+;; @@@ Fix to jump to byte offset instead of line.
+(defmethod jump-command ((pager text-pager))
+  "Jump to a byte offset."
+  (with-slots (prefix-arg) pager
+    (with-slots (line) (pager-current pager)
+      (if prefix-arg
+	  (go-to-line pager prefix-arg)
+          (let* ((str (ask "Jump to line: "))
+                 (new-line (and str (parse-integer-with-radix str))))
+            (when new-line
+	      (setf line new-line)))))))
+
+(defmethod jump-command ((pager binary-pager))
+  "Jump to a byte offset."
+  (with-slots (prefix-arg byte-pos) pager
+    (if prefix-arg
+	(setf byte-pos prefix-arg)
+        (let* ((str (ask "Jump to byte: "))
+               (byte (and str (parse-integer-with-radix str))))
+          (when byte
+	    (setf byte-pos byte))))
+    (byte-pos-changed pager)))
 
 (defmethod increase-width ((pager text-pager))
   "Increase the display width."
@@ -2239,7 +2292,7 @@ byte-pos."
 	  (message pager "Can't re-read an unseekable stream.")))))
 
 (defun digit-argument (pager)
-  "Accumulate digits for the PREFIX-ARG."
+  "Accumulate digits for the ‘prefix-arg’."
   (with-slots (input-char prefix-arg message) pager
     (let (pos)
       (when (and (characterp input-char) (digit-char-p input-char)
