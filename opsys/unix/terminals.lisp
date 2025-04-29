@@ -1417,25 +1417,45 @@ window-size struct ‘size’."
     status))
 |#
 
-;; Simple, linear, non-event loop based programming was always an illusion!
-(defun read-terminal-byte (terminal-handle &key timeout)
+(defun OLD-read-terminal-byte (terminal-handle &key timeout)
   (with-BOGO-terminal-mode (terminal-handle)
     (when timeout
       (set-terminal-mode terminal-handle :timeout timeout))
     (with-foreign-object (c :char)
       (flet ((read-it ()
-	       (when (not (zerop (read-raw-char terminal-handle c)))
-		 (mem-ref c :unsigned-char))))
-	;; If a ^Z handler is active, don't overrride it.
-	;; (if (not (member (signal-action +SIGTSTP+) '(:default :ignore)))
-	;;     (with-signal-handlers ((+SIGWINCH+ . sigwinch-handler))
-	;;       (read-it))
-	;;     (with-signal-handlers ((+SIGWINCH+ . sigwinch-handler)
-	;; 			   (+SIGTSTP+  . tstp-handler))
-	;;       (read-it)))
-	(with-terminal-signals ()
-	  (read-it))
-	))))
+               (when (not (zerop (read-raw-char terminal-handle c)))
+                 (mem-ref c :unsigned-char))))
+        ;; If a ^Z handler is active, don't overrride it.
+        ;; (if (not (member (signal-action +SIGTSTP+) '(:default :ignore)))
+        ;;     (with-signal-handlers ((+SIGWINCH+ . sigwinch-handler))
+        ;;       (read-it))
+        ;;     (with-signal-handlers ((+SIGWINCH+ . sigwinch-handler)
+        ;;                         (+SIGTSTP+  . tstp-handler))
+        ;;       (read-it)))
+        (with-terminal-signals ()
+          (read-it))
+        ))))
+
+;; Simple, linear, non-event loop based programming was always an illusion!
+(defun read-terminal-byte (terminal-handle &key timeout)
+  (flet ((read-it ()
+	   (with-foreign-object (c :char)
+	     (when (not (zerop (read-raw-char terminal-handle c)))
+	       (mem-ref c :unsigned-char)))))
+    (if timeout
+	;; (with-BOGO-terminal-mode (terminal-handle)
+	;;   (set-terminal-mode terminal-handle :timeout timeout)
+	;;   (read-it))
+        (let* ((bip `(,terminal-handle :read))
+               (results (lame-select (list bip)
+                                     ;; (round (* 1000000 timeout))
+                                     timeout
+                                     )))
+          (cond
+            ((and results (find bip results :test #'equal))
+	     (read-it))
+            (t nil)))
+        (read-it))))
 
 (defun read-terminal-char (terminal-handle &key timeout)
   (code-char (read-terminal-byte terminal-handle :timeout timeout)))
