@@ -643,12 +643,29 @@ element is the width."
   (%addch tty (char-code char)))
 
 (defparameter *attributes*
-  `((:STANDOUT  . ,+A-STANDOUT+)
-    (:UNDERLINE . ,+A-UNDERLINE+)
-    (:REVERSE   . ,+A-REVERSE+)
-    (:BLINK     . ,+A-BLINK+)
-    (:DIM       . ,+A-DIM+)
-    (:BOLD      . ,+A-BOLD+)))
+  `((:standout  . ,+A-STANDOUT+)
+    (:underline . ,+A-UNDERLINE+)
+    (:reverse   . ,+A-REVERSE+)
+    (:blink     . ,+A-BLINK+)
+    (:invisible . ,+A-INVIS+)
+    (:dim       . ,+A-DIM+)
+    (:bold      . ,+A-BOLD+))
+  "Alist of attribute names and values that curses supports.")
+
+(defparameter *attributes-all*
+  `((:standout           . ,+A-STANDOUT+)
+    (:underline          . ,+A-UNDERLINE+)
+    (:reverse            . ,+A-REVERSE+)
+    (:inverse            . ,+A-REVERSE+)
+    (:blink              . ,+A-BLINK+)
+    (:faint              . ,+A-DIM+)
+    (:dim                . ,+A-DIM+)
+    (:italic             . ,+A-NORMAL+)
+    (:invisible          . ,+A-INVIS+)
+    (:crossed-out        . ,+A-NORMAL+)
+    (:double-underline   . ,+A-UNDERLINE+)
+    (:bold               . ,+A-BOLD+))
+  "Alist of all attribute names and closest curses values.")
 
 (defun %terminal-write-char (tty char &key reset)
   "Output a character to the terminal."
@@ -673,7 +690,7 @@ element is the width."
 	    (when attrs
 	      (loop :with n
 		 :for a :in attrs :do
-		 (when (setf n (assoc a *attributes*))
+		 (when (setf n (assoc a *attributes-all*))
 		   (attron (cdr n))))))
 	  (progn
 	    (attrset +a-normal+)
@@ -1120,7 +1137,7 @@ i.e. the terminal is 'line buffered'."
   "Set the attributes given in the list. If NIL turn off all attributes.
 Attributes are usually keywords."
   (loop :with n :for a :in attributes :do
-     (when (setf n (assoc a *attributes*))
+     (when (setf n (assoc a *attributes-all*))
        (attron (cdr n)))))
 
 (defmethod terminal-set-rendition ((tty terminal-curses) fatchar)
