@@ -1194,14 +1194,14 @@ command, which is a :PIPE, :AND, :OR, :SEQUENCE.
 	(let ((*lish-user-package* (find-package :lish-user)))
 	  (load-file file-name))))))
 
-(defun find-id (shell)
-  "Return the lowest ID that isn't in use."
-  (loop :for i = 1 :then (1+ i)
-     :if (not (position i (lish-jobs shell)
-			:key #'job-id))
-     :return i
-     :if (> i 100000)
-     :do (error "Something probably went wrong with finding a job ID.")))
+;; (defun find-id (shell)
+;;   "Return the lowest ID that isn't in use."
+;;   (loop :for i = 1 :then (1+ i)
+;;      :if (not (position i (lish-jobs shell)
+;; 			:key #'job-id))
+;;      :return i
+;;      :if (> i 100000)
+;;      :do (error "Something probably went wrong with finding a job ID.")))
 
 (defun add-job (name command-line thing &key (status :running))
   "Add a job with the given NAME and COMMAND-LINE. THING is either an integer
@@ -1210,7 +1210,7 @@ process ID or a resume function designator. STATUS defaults to :RUNNING."
     (typecase thing
       (integer
        (setf job (make-instance 'system-job
-				:id (find-id *shell*)
+				:id thing
 				:name name
 				:command-line command-line
 				:status status
@@ -1218,7 +1218,7 @@ process ID or a resume function designator. STATUS defaults to :RUNNING."
 				:process-group thing)))
       (process-handle
        (setf job (make-instance 'system-job
-				:id (find-id *shell*)
+				:key (process-handle-value thing)
 				:name name
 				:command-line command-line
 				:status status
@@ -1227,7 +1227,7 @@ process ID or a resume function designator. STATUS defaults to :RUNNING."
 				:process-group (process-handle-value thing))))
       ((or symbol function)
        (setf job (make-instance 'lisp-job
-			       :id (find-id *shell*)
+			       :key thing
 			       :name name
 			       :command-line command-line
 			       :status status
@@ -1235,7 +1235,7 @@ process ID or a resume function designator. STATUS defaults to :RUNNING."
       (t
        (if (nos:threadp thing)
 	   (setf job (make-instance 'thread-job
-				    :id (find-id *shell*)
+				    :key thing
 				    :name name
 				    :command-line command-line
 				    :status status

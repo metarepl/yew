@@ -1,19 +1,14 @@
-;;
-;; jobs.lisp - Shell job objects
-;;
+;;;
+;;; jobs.lisp - Shell job objects
+;;;
 
 (in-package :lish)
 
-;; If we someday jettison being tied to a text only world, we can get rid of
-;; the *job-counter* and job-id, which only exists so you can type it in text.
-;; In that world, we could have the job object *in* the command line. We would
-;; of course have to have some, presumablely interactive, way of putting the
-;; object in there.
+;; *job-counter* and job-id only exists so you can type it in text.
 
-;; So, of course, I would like a portable atomic operations library, pretty
-;; much like the one in SBCL. Does such a thing exist? Probably. But how am I
-;; supposed to find it??? So instead you get another page from the cookbook of
-;; failure.
+;; @@@ So, of course, we should have a portable atomic operations library,
+;; with an interface pretty much like the one in SBCL. But instead, for now,
+;; you get another page from the cookbook of failure.
 
 (declaim (type fixnum *job-counter*))
 
@@ -25,6 +20,14 @@
 (eval-when (:compile-toplevel :load-toplevel :execute)
   #-sbcl (defalias 'atomic-incf 'incf))
 
+(defvar *job-table* (make-hash-table :test #'equal)
+  "Table of job ID numbers.")
+
+(defun get-job-id (job)
+  "Return the existing job ID of ‘job’ or make a new one."
+  (or (gethash job *job-table*)
+      (setf (gethash job *job-table*) (atomic-incf *job-counter*))))
+
 (deftype job-status ()
   "A keyword indicating what's going on with a job."
   '(member :running :stopped :suspended :dead))
@@ -35,6 +38,9 @@
     ;;:initform (atomic-incf *job-counter*)
     :type integer
     :documentation "Still stuck in the text world.")
+   (key
+    :initarg :key :accessor job-key
+    :documentation "Object that makes this job unique.")
    (name
     :initarg :name :accessor job-name
     :documentation "Some kind of name for the job.")
@@ -44,9 +50,20 @@
    (status
     :initarg :status :accessor job-status :initform :running :type job-status
     :documentation "Keyword indicating what's going on with the job."))
-  (:default-initargs
-   :id (atomic-incf *job-counter*))
   (:documentation "A generic shell job."))
+
+(defmethod shared-initialize ((instance job) slot-names
+                              &rest initargs &key &allow-other-keys)
+  (call-next-method)
+  (when (and (or (eq slot-names t) (find 'id slot-names))
+             (every #'null
+                    (mapcar (_ (getf initargs _))
+                            (mop:slot-definition-initargs
+                             (find 'id (mop:class-direct-slots (find-class 'job))
+                                   :key #'mop:slot-definition-name))))
+             (not (slot-boundp instance 'id))
+             (slot-boundp instance 'key))
+    (setf (slot-value instance 'id) (get-job-id (slot-value instance 'key)))))
 
 (defmethod print-object ((object job) stream)
   "Print a job to STREAM."
@@ -114,7 +131,7 @@
   ;; @@@ This is underwhelming. We probably should use the OS specific
   ;; system-procces-list, but of course that creates more problems.
   (mapcar (_ (make-instance 'system-job
-			    :id (os-process-id _)
+			    :key (os-process-id _)
 			    :name (os-process-name _)
 			    :command-line ""
 			    :pid (os-process-id _)))
@@ -189,7 +206,7 @@
   ;; @@@ This still has the id specification problem.
   (when nos:*supports-threads-p*
     (mapcar (_ (make-instance 'thread-job
-			      :id nil
+			      :key _
 			      :name (nos:thread-name _)
 			      :command-line ""
 			      :thread _))
