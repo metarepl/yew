@@ -500,119 +500,133 @@ loading this library.")
 
 (defvar *funkeys* nil
   "Hash table mapping curses function key codes to our keywords.")
+
 (defun init-keys ()
-  (setf *funkeys* (make-hash-table :test 'equal))
-  (setf (gethash #o401 *funkeys*) :break)     ; Break key (unreliable)
-  (setf (gethash #o530 *funkeys*) :SRESET)    ; Soft(partial) reset (unreliable)
-  (setf (gethash #o531 *funkeys*) :RESET)     ; Reset or hard reset (unreliable)
-  (setf (gethash #o632 *funkeys*) :RESIZE)    ; Terminal resize event
-  (setf (gethash #o402 *funkeys*) :DOWN)      ; down-arrow key
-  (setf (gethash #o403 *funkeys*) :UP)	      ; up-arrow key
-  (setf (gethash #o404 *funkeys*) :LEFT)      ; left-arrow key
-  (setf (gethash #o405 *funkeys*) :RIGHT)     ; right-arrow key
-  (setf (gethash #o406 *funkeys*) :HOME)      ; home key
-  (setf (gethash #o407 *funkeys*) :BACKSPACE) ; backspace key
-  (loop :for i :from 0 :to 64 :do	      ; 64 function keys :F<n>
-	(setf (gethash (+ #o410 i) *funkeys*)
-	      (intern (format nil "F~d" i) :keyword)))
-  (setf (gethash #o510 *funkeys*) :DL)	      ; delete-line key
-  (setf (gethash #o511 *funkeys*) :IL)	      ; insert-line key
-  (setf (gethash #o512 *funkeys*) :DC)	      ; delete-character key
-  (setf (gethash #o513 *funkeys*) :IC)	      ; insert-character key
-  (setf (gethash #o514 *funkeys*) :EIC)	      ; rmir/smir in insert mode
-  (setf (gethash #o515 *funkeys*) :CLEAR)     ; clear-screen or erase key
-  (setf (gethash #o516 *funkeys*) :EOS)	      ; clear-to-end-of-screen key
-  (setf (gethash #o517 *funkeys*) :EOL)	      ; clear-to-end-of-line key
-  (setf (gethash #o520 *funkeys*) :SF)	      ; scroll-forward key
-  (setf (gethash #o521 *funkeys*) :SR)	      ; scroll-backward key
-  (setf (gethash #o522 *funkeys*) :NPAGE)     ; next-page key
-  (setf (gethash #o523 *funkeys*) :PPAGE)     ; previous-page key
-  (setf (gethash #o524 *funkeys*) :STAB)      ; set-tab key
-  (setf (gethash #o525 *funkeys*) :CTAB)      ; clear-tab key
-  (setf (gethash #o526 *funkeys*) :CATAB)     ; clear-all-tabs key
-  (setf (gethash #o527 *funkeys*) :ENTER)     ; enter/send key
-  (setf (gethash #o532 *funkeys*) :PRINT)     ; print key
-  (setf (gethash #o533 *funkeys*) :LL)	      ; lower-left key (home down)
-  (setf (gethash #o534 *funkeys*) :A1)	      ; upper left of keypad
-  (setf (gethash #o535 *funkeys*) :A3)	      ; upper right of keypad
-  (setf (gethash #o536 *funkeys*) :B2)	      ; center of keypad
-  (setf (gethash #o537 *funkeys*) :C1)	      ; lower left of keypad
-  (setf (gethash #o540 *funkeys*) :C3)	      ; lower right of keypad
-  (setf (gethash #o541 *funkeys*) :BTAB)      ; back-tab key
-  (setf (gethash #o542 *funkeys*) :BEG)	      ; begin key
-  (setf (gethash #o543 *funkeys*) :CANCEL)    ; cancel key
-  (setf (gethash #o544 *funkeys*) :CLOSE)     ; close key
-  (setf (gethash #o545 *funkeys*) :COMMAND)   ; command key
-  (setf (gethash #o546 *funkeys*) :COPY)      ; copy key
-  (setf (gethash #o547 *funkeys*) :CREATE)    ; create key
-  (setf (gethash #o550 *funkeys*) :END)	      ; end key
-  (setf (gethash #o551 *funkeys*) :EXIT)      ; exit key
-  (setf (gethash #o552 *funkeys*) :FIND)      ; find key
-  (setf (gethash #o553 *funkeys*) :HELP)      ; help key
-  (setf (gethash #o554 *funkeys*) :MARK)      ; mark key
-  (setf (gethash #o555 *funkeys*) :MESSAGE)   ; message key
-  (setf (gethash #o556 *funkeys*) :MOVE)      ; move key
-  (setf (gethash #o557 *funkeys*) :NEXT)      ; next key
-  (setf (gethash #o560 *funkeys*) :OPEN)      ; open key
-  (setf (gethash #o561 *funkeys*) :OPTIONS)   ; options key
-  (setf (gethash #o562 *funkeys*) :PREVIOUS)  ; previous key
-  (setf (gethash #o563 *funkeys*) :REDO)      ; redo key
-  (setf (gethash #o564 *funkeys*) :REFERENCE) ; reference key
-  (setf (gethash #o565 *funkeys*) :REFRESH)   ; refresh key
-  (setf (gethash #o566 *funkeys*) :REPLACE)   ; replace key
-  (setf (gethash #o567 *funkeys*) :RESTART)   ; restart key
-  (setf (gethash #o570 *funkeys*) :RESUME)    ; resume key
-  (setf (gethash #o571 *funkeys*) :SAVE)      ; save key
-  (setf (gethash #o572 *funkeys*) :SBEG)      ; shifted begin key
-  (setf (gethash #o573 *funkeys*) :SCANCEL)   ; shifted cancel key
-  (setf (gethash #o574 *funkeys*) :SCOMMAND)  ; shifted command key
-  (setf (gethash #o575 *funkeys*) :SCOPY)     ; shifted copy key
-  (setf (gethash #o576 *funkeys*) :SCREATE)   ; shifted create key
-  (setf (gethash #o577 *funkeys*) :SDC)	      ; shifted delete-character key
-  (setf (gethash #o600 *funkeys*) :SDL)	      ; shifted delete-line key
-  (setf (gethash #o601 *funkeys*) :SELECT)    ; select key
-  (setf (gethash #o602 *funkeys*) :SEND)      ; shifted end key
-  (setf (gethash #o603 *funkeys*) :SEOL)      ; shifted clear-to-eol key
-  (setf (gethash #o604 *funkeys*) :SEXIT)     ; shifted exit key
-  (setf (gethash #o605 *funkeys*) :SFIND)     ; shifted find key
-  (setf (gethash #o606 *funkeys*) :SHELP)     ; shifted help key
-  (setf (gethash #o607 *funkeys*) :SHOME)     ; shifted home key
-  (setf (gethash #o610 *funkeys*) :SIC)	      ; shifted insert-character key
-  (setf (gethash #o611 *funkeys*) :SLEFT)     ; shifted left-arrow key
-  (setf (gethash #o612 *funkeys*) :SMESSAGE)  ; shifted message key
-  (setf (gethash #o613 *funkeys*) :SMOVE)     ; shifted move key
-  (setf (gethash #o614 *funkeys*) :SNEXT)     ; shifted next key
-  (setf (gethash #o615 *funkeys*) :SOPTIONS)  ; shifted options key
-  (setf (gethash #o616 *funkeys*) :SPREVIOUS) ; shifted previous key
-  (setf (gethash #o617 *funkeys*) :SPRINT)    ; shifted print key
-  (setf (gethash #o620 *funkeys*) :SREDO)     ; shifted redo key
-  (setf (gethash #o621 *funkeys*) :SREPLACE)  ; shifted replace key
-  (setf (gethash #o622 *funkeys*) :SRIGHT)    ; shifted right-arrow key
-  (setf (gethash #o623 *funkeys*) :SRSUME)    ; shifted resume key
-  (setf (gethash #o624 *funkeys*) :SSAVE)     ; shifted save key
-  (setf (gethash #o625 *funkeys*) :SSUSPEND)  ; shifted suspend key
-  (setf (gethash #o626 *funkeys*) :SUNDO)     ; shifted undo key
-  (setf (gethash #o627 *funkeys*) :SUSPEND)   ; suspend key
-  (setf (gethash #o630 *funkeys*) :UNDO)      ; undo key
-  (setf (gethash #o631 *funkeys*) :MOUSE)     ; Mouse event has occurred
-)
+  (flet ((set-keys (keys-alist)
+           (loop :for (code . keyword) :in keys-alist :do
+             (setf (gethash code *funkeys*) keyword))))
+    (setf *funkeys* (make-hash-table :test 'equal))
+
+    (set-keys
+     '((#o401 . :break)       ; Break key (unreliable)
+       (#o530 . :SRESET)      ; Soft(partial) reset (unreliable)
+       (#o531 . :RESET)       ; Reset or hard reset (unreliable)
+       (#o632 . :RESIZE)      ; Terminal resize event
+       (#o402 . :DOWN)        ; down-arrow key
+       (#o403 . :UP)          ; up-arrow key
+       (#o404 . :LEFT)        ; left-arrow key
+       (#o405 . :RIGHT)       ; right-arrow key
+       (#o406 . :HOME)        ; home key
+       (#o407 . :BACKSPACE))) ; backspace key
+
+    (loop :for i :from 0 :to 64 :do     ; 64 function keys :F<n>
+      (setf (gethash (+ #o410 i) *funkeys*)
+	    (intern (format nil "F~d" i) :keyword)))
+
+    (set-keys
+     '((#o510 . :DL)                    ; delete-line key
+       (#o511 . :IL)                    ; insert-line key
+       (#o512 . :DC)                    ; delete-character key
+       (#o513 . :IC)                    ; insert-character key
+       (#o514 . :EIC)                   ; rmir/smir in insert mode
+       (#o515 . :CLEAR)                 ; clear-screen or erase key
+       (#o516 . :EOS)                   ; clear-to-end-of-screen key
+       (#o517 . :EOL)                   ; clear-to-end-of-line key
+       (#o520 . :SF)                    ; scroll-forward key
+       (#o521 . :SR)                    ; scroll-backward key
+       (#o522 . :NPAGE)                 ; next-page key
+       (#o523 . :PPAGE)                 ; previous-page key
+       (#o524 . :STAB)                  ; set-tab key
+       (#o525 . :CTAB)                  ; clear-tab key
+       (#o526 . :CATAB)                 ; clear-all-tabs key
+       (#o527 . :ENTER)                 ; enter/send key
+       (#o532 . :PRINT)                 ; print key
+       (#o533 . :LL)                    ; lower-left key (home down)
+       (#o534 . :A1)                    ; upper left of keypad
+       (#o535 . :A3)                    ; upper right of keypad
+       (#o536 . :B2)                    ; center of keypad
+       (#o537 . :C1)                    ; lower left of keypad
+       (#o540 . :C3)                    ; lower right of keypad
+       (#o541 . :BTAB)                  ; back-tab key
+       (#o542 . :BEG)                   ; begin key
+       (#o543 . :CANCEL)                ; cancel key
+       (#o544 . :CLOSE)                 ; close key
+       (#o545 . :COMMAND)               ; command key
+       (#o546 . :COPY)                  ; copy key
+       (#o547 . :CREATE)                ; create key
+       (#o550 . :END)                   ; end key
+       (#o551 . :EXIT)                  ; exit key
+       (#o552 . :FIND)                  ; find key
+       (#o553 . :HELP)                  ; help key
+       (#o554 . :MARK)                  ; mark key
+       (#o555 . :MESSAGE)               ; message key
+       (#o556 . :MOVE)                  ; move key
+       (#o557 . :NEXT)                  ; next key
+       (#o560 . :OPEN)                  ; open key
+       (#o561 . :OPTIONS)               ; options key
+       (#o562 . :PREVIOUS)              ; previous key
+       (#o563 . :REDO)                  ; redo key
+       (#o564 . :REFERENCE)             ; reference key
+       (#o565 . :REFRESH)               ; refresh key
+       (#o566 . :REPLACE)               ; replace key
+       (#o567 . :RESTART)               ; restart key
+       (#o570 . :RESUME)                ; resume key
+       (#o571 . :SAVE)                  ; save key
+       (#o572 . :SBEG)                  ; shifted begin key
+       (#o573 . :SCANCEL)               ; shifted cancel key
+       (#o574 . :SCOMMAND)              ; shifted command key
+       (#o575 . :SCOPY)                 ; shifted copy key
+       (#o576 . :SCREATE)               ; shifted create key
+       (#o577 . :SDC)                   ; shifted delete-character key
+       (#o600 . :SDL)                   ; shifted delete-line key
+       (#o601 . :SELECT)                ; select key
+       (#o602 . :SEND)                  ; shifted end key
+       (#o603 . :SEOL)                  ; shifted clear-to-eol key
+       (#o604 . :SEXIT)                 ; shifted exit key
+       (#o605 . :SFIND)                 ; shifted find key
+       (#o606 . :SHELP)                 ; shifted help key
+       (#o607 . :SHOME)                 ; shifted home key
+       (#o610 . :SIC)                   ; shifted insert-character key
+       (#o611 . :SLEFT)                 ; shifted left-arrow key
+       (#o612 . :SMESSAGE)              ; shifted message key
+       (#o613 . :SMOVE)                 ; shifted move key
+       (#o614 . :SNEXT)                 ; shifted next key
+       (#o615 . :SOPTIONS)              ; shifted options key
+       (#o616 . :SPREVIOUS)             ; shifted previous key
+       (#o617 . :SPRINT)                ; shifted print key
+       (#o620 . :SREDO)                 ; shifted redo key
+       (#o621 . :SREPLACE)              ; shifted replace key
+       (#o622 . :SRIGHT)                ; shifted right-arrow key
+       (#o623 . :SRSUME)                ; shifted resume key
+       (#o624 . :SSAVE)                 ; shifted save key
+       (#o625 . :SSUSPEND)              ; shifted suspend key
+       (#o626 . :SUNDO)                 ; shifted undo key
+       (#o627 . :SUSPEND)               ; suspend key
+       (#o630 . :UNDO)                  ; undo key
+       (#o631 . :MOUSE)))))             ; Mouse event has occurred
+
 ;;(defmacro function-key (k) `(gethash ,k *funkeys*))
-(defun function-key (k) (gethash k *funkeys*))
+(defun function-key (k)
+  (gethash k *funkeys*))
 
 ;; Initialization
 (defcfun newterm screen-ptr
   "Initialize a terminal. Takes a terminal type and an input and output
 file name. Returns a pointer to a SCREEN."
   (term-type :string) (output-file file-ptr) (input-file file-ptr))
+
 (defcfun delscreen :void
   "Frees the resources associated with the SCREEN. Should be called when done
 with the screen allocated by newterm."
   (screen screen-ptr))
+
 (defcfun set-term screen-ptr
   "Set the current terminal to SCREEN-PTR. Returns the previous terminal."
   (new screen-ptr))
+
 (defcfun initscr window-ptr
   "Initialize curses and return a window pointer.")
+
 (defcfun endwin :int
   "Put the terminal state back to before calling initscr and stop using
 curses. endwin should be called for each terminal before exiting a curses
@@ -624,10 +638,12 @@ application.")
 and return a WINDOW pointer to it. NLINES defaults to *LINES* and NCOLS defaults
 to *COLS*."
   (nlines :int) (ncols :int) (begin-y :int) (begin-x :int))
+
 (defcfun delwin :int
   "Delete the the window WIN. Subwindows should be deleted before the main
 window."
   (win window-ptr :in))
+
 (defcfun mvwin :int
   "Move the window to X and Y. Windows can't be moved off screen. Moving
 subwindows is allowed, but supposedly should be avoided."
@@ -636,17 +652,22 @@ subwindows is allowed, but supposedly should be avoided."
 ;; Update
 (defcfun refresh :int
   "Actually write the output to the terminal.")
+
 (defcfun wrefresh :int
   "Actually output the window to the physical screen."
   (w window-ptr))
+
 (defcfun wnoutrefresh :int
   "Copy the window to the virtual screen."
   (w window-ptr))
+
 (defcfun doupdate :int
   "Output the virtual screen.")
+
 (defcfun redrawwin :int
   "Indicate that the entire screen has been corrupted and needs to be redrawn."
   (w window-ptr))
+
 (defcfun wredrawln :int
   "Indicate that the lines starting at BEG-LINE for NUM-LINES are corrupted, and
 must be redrawn."
@@ -665,12 +686,15 @@ at (0, 0)."
 (defcfun clear :int
   "Completely clear and redraw the phyical screen. Useful if may be unknown
 contents.")
+
 (defcfun wclear :int
   "Completely clear and redraw the phyical window. Useful if may be unknown
 contents."
   (w window-ptr :in))
+
 (defcfun erase :int
   "Copy blanks to every position, clearing the screen.")
+
 (defcfun werase :int
   "Copy blanks to every position in the window, clearing the screen."
   (w window-ptr :in))
@@ -741,10 +765,10 @@ contents."
 
 (defcfun ("getmouse" real-getmouse) :int (event :pointer))
 (defun getmouse (&optional mouse-event foreign-mevent)
-  "Get a mouse event. If MOUSE-EVENT is provided, fill it in. Otherwise return
-a new one. If FOREIGN-MOUSE-EVENT is also provided, use that to stor the C
-structure, otherwise use a temporary one. It is probably the most efficent case
-if both are provided, but it's sometimes convenient not to."
+  "Get a mouse event. If ‘mouse-event’ is provided, fill it in. Otherwise return
+a new one. If ‘foreign-mevent’ is also provided, use that to stor the C
+structure, otherwise use a temporary one. It is probably the most efficent
+case if both are provided, but it's sometimes convenient not to."
   (let ((result (or mouse-event (make-mevent))))
     (labels ((get-it (fmev)
 	       (real-getmouse fmev)
@@ -764,6 +788,7 @@ if both are provided, but it's sometimes convenient not to."
 (defcfun ungetmouse :int
   "Pushes a mouse event back on the queue."
   (event :pointer))
+
 (defcfun mouseinterval :int
   "Set the maximum time in milliseconds for a press and release to be recognized
 as a click. Return the previous setting. -1 makes no change. 0 disables it."
@@ -780,25 +805,31 @@ as a click. Return the previous setting. -1 makes no change. 0 disables it."
 (defcfun wechochar :int (w window-ptr :in) (ch chtype))
 
 ;; wide chars
-#-curses-dont-use-wide (defcfun add-wch :int (wch cchar-t-ptr))
-#-curses-dont-use-wide (defcfun wadd-wch :int (win window-ptr) (wch cchar-t-ptr))
-#-curses-dont-use-wide (defcfun mvadd-wch :int (y :int) (x :int) (wch cchar-t-ptr))
-#-curses-dont-use-wide (defcfun mvwadd-wch
-		      :int (win window-ptr) (y :int) (x :int) (wch cchar-t-ptr))
-#-curses-dont-use-wide (defcfun echo-wchar :int (wch cchar-t-ptr))
-#-curses-dont-use-wide (defcfun wecho-wchar :int (win window-ptr) (wch cchar-t-ptr))
-#-curses-dont-use-wide (defcfun setcchar :int
-			 (wcval cchar-t-ptr)
-			 (wch (:pointer wchar-t))
-			 (attrs attr-t)
-			 (color-pair :short)
-			 (opts (:pointer :void)))
-#-curses-dont-use-wide (defcfun getcchar :int
-			 (wcval cchar-t-ptr)
-			 (wch (:pointer wchar-t))
-			 (attrs (:pointer attr-t))
-			 (color-pair (:pointer :short))
-			 (opts (:pointer :void)))
+#-curses-dont-use-wide
+(progn
+  (defcfun add-wch :int (wch cchar-t-ptr))
+  (defcfun wadd-wch :int (win window-ptr) (wch cchar-t-ptr))
+  (defcfun mvadd-wch :int (y :int) (x :int) (wch cchar-t-ptr))
+
+  (defcfun mvwadd-wch :int
+    (win window-ptr) (y :int) (x :int) (wch cchar-t-ptr))
+
+ (defcfun echo-wchar :int (wch cchar-t-ptr))
+ (defcfun wecho-wchar :int (win window-ptr) (wch cchar-t-ptr))
+
+ (defcfun setcchar :int
+   (wcval cchar-t-ptr)
+   (wch (:pointer wchar-t))
+   (attrs attr-t)
+   (color-pair :short)
+   (opts (:pointer :void)))
+
+ (defcfun getcchar :int
+   (wcval cchar-t-ptr)
+   (wch (:pointer wchar-t))
+   (attrs (:pointer attr-t))
+   (color-pair (:pointer :short))
+   (opts (:pointer :void))))
 
 ;; strings
 (defcfun addstr :int (str :string :in))
@@ -826,13 +857,17 @@ as a click. Return the previous setting. -1 makes no change. 0 disables it."
 
 ;; misc output
 (defcfun flash :int "Try to flash the screen.")
+
 (defcfun beep :int "Try to make a noise or something.")
+
 (defcfun scroll :int
   "Scroll the window up one line."
   (win window-ptr))
+
 (defcfun scrl :int
   "Scroll by N. Positive N is up, negative N is down."
   (n :int))
+
 (defcfun wscrl :int
   "Scroll the window by N. Positive N is up, negative N is down."
   (win window-ptr) (n :int))
@@ -842,40 +877,51 @@ as a click. Return the previous setting. -1 makes no change. 0 disables it."
   "Insert the character CH before the character under the cursor. Characters to
 the right are moved, and possibly lost."
   (ch chtype))
+
 (defcfun winsch :int
   "Insert the character CH before the character under the cursor, in the window
 WIN. Characters to the right are moved, and possibly lost."
   (win window-ptr) (ch chtype))
+
 (defcfun mvinsch :int
   "Move to Y, X and insert the character CH before the character under the
 cursor. Characters to the right are moved, and possibly lost."
   (y :int) (x :int) (ch chtype))
+
 (defcfun mvwinsch :int
   "Move to Y, X and insert the character CH before the character under the
 cursor, in the window WIN. Characters to the right are moved, and possibly
 lost."
   (win window-ptr) (y :int) (x :int) (ch chtype))
+
 (defcfun insstr :int
   "Insert a string."
   (str :string))
+
 (defcfun insnstr :int
   "Insert a the first N characters of a string."
   (str :string) (n :int))
+
 (defcfun winsstr :int
   "Insert a string in window WIN."
   (win window-ptr) (str :string))
+
 (defcfun winsnstr :int
   "Insert the first N characters of a string, in window WIN."
   (win window-ptr) (str :string) (n :int))
+
 (defcfun mvinsstr :int
   "Move and insert a string."
   (y :int) (x :int) (str :string))
+
 (defcfun mvinsnstr :int
   "Move and insert the first N characters of a string."
   (y :int) (x :int) (str :string) (n :int))
+
 (defcfun mvwinsstr :int
   "Move and insert a string, in window WIN."
   (win window-ptr) (y :int) (x :int) (str :string))
+
 (defcfun mvwinsnstr :int
   "Move and insert a the first N characters of a string, in window WIN."
   (win window-ptr) (y :int) (x :int) (str :string) (n :int))
@@ -884,70 +930,92 @@ lost."
 ;; #:ins_wstr #:ins_nwstr #:wins_wstr #:wins_nwstr #:mvins_wstr #:mvins_nwstr
 ;; #:mvwins_wstr #:mvwins_nwstr
 
-#-curses-dont-use-wide (defcfun ins_wch :int
-  "Insert a complex character."
-  (wch cchar-t-ptr))
-#-curses-dont-use-wide (defcfun wins_wch :int
-  "Insert a complex character in a window."
-  (win window-ptr) (wch cchar-t-ptr))
-#-curses-dont-use-wide (defcfun mvins_wch :int
-  "Move and insert insert a complex character."
-  (y :int) (x :int) (wch cchar-t-ptr))
-#-curses-dont-use-wide (defcfun mvwins_wch :int
-  "Move and insert insert a complex character in a window."
-  (win window-ptr) (y :int) (x :int) (wch cchar-t-ptr))
-#-curses-dont-use-wide (defcfun ins_wstr :int
-  "Insert a wide character string."
-  (wstr (:pointer wchar-t)))
-#-curses-dont-use-wide (defcfun ins_nwstr :int
-  "Insert the first N characters of a wide character string."
-  (wstr (:pointer wchar-t)) (n :int))
-#-curses-dont-use-wide (defcfun wins_wstr :int
-  "Insert a wide character string in a window."
-  (win window-ptr) (wstr (:pointer wchar-t)))
-#-curses-dont-use-wide (defcfun wins_nwstr :int
-  "Insert the first N characters of a wide character string in a window."
-  (win window-ptr) (wstr (:pointer wchar-t)) (n :int))
-#-curses-dont-use-wide (defcfun mvins_wstr :int
-  "Move and insert a wide character string."
-  (y :int) (x :int) (wstr (:pointer wchar-t)))
-#-curses-dont-use-wide (defcfun mvins_nwstr :int
-  "Move and insert the first N characters of a wide character string."
-  (y :int) (x :int) (wstr (:pointer wchar-t)) (n :int))
-#-curses-dont-use-wide (defcfun mvwins_wstr :int
-  "Move and insert a wide character string in a window."
-  (win window-ptr) (y :int) (x :int) (wstr (:pointer wchar-t)))
-#-curses-dont-use-wide (defcfun mvwins_nwstr :int
-  "Move and insert the first N characters of a wide character string in a
+#-curses-dont-use-wide
+(progn
+  (defcfun ins_wch :int
+    "Insert a complex character."
+    (wch cchar-t-ptr))
+
+  (defcfun wins_wch :int
+    "Insert a complex character in a window."
+    (win window-ptr) (wch cchar-t-ptr))
+
+  (defcfun mvins_wch :int
+    "Move and insert insert a complex character."
+    (y :int) (x :int) (wch cchar-t-ptr))
+
+  (defcfun mvwins_wch :int
+    "Move and insert insert a complex character in a window."
+    (win window-ptr) (y :int) (x :int) (wch cchar-t-ptr))
+
+  (defcfun ins_wstr :int
+    "Insert a wide character string."
+    (wstr (:pointer wchar-t)))
+
+  (defcfun ins_nwstr :int
+    "Insert the first N characters of a wide character string."
+    (wstr (:pointer wchar-t)) (n :int))
+
+  (defcfun wins_wstr :int
+    "Insert a wide character string in a window."
+    (win window-ptr) (wstr (:pointer wchar-t)))
+
+  (defcfun wins_nwstr :int
+    "Insert the first N characters of a wide character string in a window."
+    (win window-ptr) (wstr (:pointer wchar-t)) (n :int))
+
+  (defcfun mvins_wstr :int
+    "Move and insert a wide character string."
+    (y :int) (x :int) (wstr (:pointer wchar-t)))
+
+  (defcfun mvins_nwstr :int
+    "Move and insert the first N characters of a wide character string."
+    (y :int) (x :int) (wstr (:pointer wchar-t)) (n :int))
+
+  (defcfun mvwins_wstr :int
+    "Move and insert a wide character string in a window."
+    (win window-ptr) (y :int) (x :int) (wstr (:pointer wchar-t)))
+
+  (defcfun mvwins_nwstr :int
+    "Move and insert the first N characters of a wide character string in a
 window."
-  (win window-ptr) (y :int) (x :int) (wstr (:pointer wchar-t)) (n :int))
+    (win window-ptr) (y :int) (x :int) (wstr (:pointer wchar-t)) (n :int)))
 
 ;; Deleting
 (defcfun delch :int
   "Delete a character.")
+
 (defcfun wdelch :int
   "Delete a character in the window."
   (win window-ptr))
+
 (defcfun mvdelch :int
   "Move and delete a character."
   (y :int) (x :int))
+
 (defcfun mvwdelch :int
   "Move and delete a character in the window."
   (win window-ptr) (y :int) (x :int))
+
 (defcfun deleteln :int
   "Delete a line.")
+
 (defcfun wdeleteln :int
   "Delete a line in the window."
   (win window-ptr))
+
 (defcfun insdelln :int
   "Insert or delete N lines. Positive N inserts, and negative N deletes."
   (n :int))
+
 (defcfun winsdelln :int
   "Insert or delete N lines, in the window. Positive N inserts, and negative
 N deletes."
   (win window-ptr) (n :int))
+
 (defcfun insertln :int
   "Insert a blank line above the cursor. The bottom line is lost.")
+
 (defcfun winsertln :int
   "Insert a blank line, in the window, above the cursor. The bottom line
 is lost."
@@ -958,71 +1026,92 @@ is lost."
 ;;
 (defcfun resetty :int
   "Restore the terminal modes to the last call to savetty.")
+
 (defcfun savetty :int
   "Save the terminal modes for restoring by resetty.")
+
 (defcfun def-prog-mode :void
   "Save the current terminal modes as the 'program' mode, for use by
 reset-prog-mode. Normally done automatically.")
+
 (defcfun def-shell-mode :void
   "Save the current terminal modes as the 'shell' mode, for use by
 reset-shell-mode. Normally done by initscr.")
+
 (defcfun reset-shell-mode :int
   "Reset the terminal modes to the 'shell', or out of curses, mode. Normally
 done by endwin.")
+
 (defcfun reset-prog-mode :int
   "Reset the terminal modes to the 'program', or in curses, mode. Normally
 done by doupdate after an endwin.")
+
 (defcfun cbreak :int
   "Disable line buffering and erase and kill characters.")
+
 (defcfun nocbreak :int
   "Put the terminal in cooked mode where lines are buffered and and erase and
 kill characters are processed.")
+
 (defcfun echo :int
   "Put the terminal in echo mode, where input characters are printed.")
+
 (defcfun noecho :int
   "Put the terminal in noecho mode, where input characters are NOT printed.")
+
 (defcfun raw :int
   "Put the terminal in raw mode, where normally interrupting characters are
 passed through as input.")
+
 (defcfun noraw :int
   "Put the terminal in NON-raw mode, where interrupt characters are processed
 as normal.")
+
 (defcfun qiflush :void
   "Flush queued input on interrupt.")
+
 (defcfun noqiflush :void "Don't flushed queued input on interrupt.")
+
 (defcfun meta :int
   "If BF is true input 8 bits, otherwise input 7 bits. Also send smm and rmm
 terminfo capabilities, to ask the terminal to enabe or disable sending meta
 bits."
   (win window-ptr) (bf bool))
+
 (defcfun nodelay :int
   "If BF is true, causes getch to be non-blocking, so that if no input is read
 it returns ERR. Otherwise getch waits for input."
   (win window-ptr) (bf bool))
+
 (defcfun halfdelay :int
   "Put the terminal in half-delay mode which is like cbreak mode but after
 TENTHS tenths of second, ERR is returned if nothing has been typed. nocbreak
 will leave half-delay mode."
   (tenths :int))
+
 (defcfun intrflush :int
   "If BF is true, when an interrupt key is pressed, all output in the tty
 driver queue will be flushed, giving faster response to an interrupt, but
 probably messing up the screen."
   (win window-ptr) (bf bool))
+
 (defcfun notimeout :int
   "If BF is true, don't time out in escape sequences to differentiate between
 special keys and user input."
   (win window-ptr) (bf bool))
+
 (defcfun timeout :void
   "Set read timeout. Negative DELAY waits indefinitely. Zero DELAY is
 non-blocking. Positive waits for DELAY milliseconds. ERR is returned if no input
 is available."
   (delay :int))
+
 (defcfun wtimeout :void
   "Set read timeout for a window. Negative DELAY waits indefinitely. Zero DELAY
 is non-blocking. Positive waits for DELAY milliseconds. ERR is returned if no
 input is available."
   (win window-ptr) (delay :int))
+
 (defcfun typeahead :int
   "Use the file descriptor FD to check for typeahead. If FD is -1 no typeahead
 checking is done."
@@ -1064,12 +1153,15 @@ checking is done."
 1 for normal, 2 for 'very' visible. The terminal might not support any
 of these, in which case it returns ERR."
   (visibility :int))
+
 (defcfun getcurx :int
   "Return the current X coordinate of the window WIN."
   (win window-ptr))
+
 (defcfun getcury :int 
   "Return the current Y coordinate of the window WIN."
   (win window-ptr))
+
 (defmacro getyx (win y x)
   "Place the cursor position of the window WIN into the variables Y and X."
   `(setf ,y (getcury ,win)
@@ -1210,34 +1302,42 @@ combination given in COLOR-PAIR-NUMBER. OPT is reserved and should be null."
 
 (defcfun standend :int
   "Same as (attron +a-normal+), or it turns off all attributes.")
+
 (defcfun wstandend :int 
   "Same as (wattron +a-normal+), or it turns off all attributes for the window."
   (win window-ptr :in))
+
 (defcfun standout :int
   "Same as (attron +a-standout+), or turns on the best highlighting mode of
 the terminal.")
+
 (defcfun wstandout :int
   "Same as (attron +a-standout+), or turn on the best highlighting mode of
 the terminal in the window."
   (win window-ptr :in))
+
 (defcfun bkgd :int
   "Set the background to CHTYPE, like bkgdset, and change every character of
 the window."
   (ch chtype))
+
 (defcfun wbkgd :int
   "Set the background to CHTYPE, like wbkgdset, and change every character of
 the given window."
   (win window-ptr :in) (ch chtype))
+
 (defcfun bkgdset :void
   "Set the window background to the attributes and character given in CHTYPE.
 The attributes are or'd with all non-blank characters. The attributes and the
 character are combined with blank characters."
   (ch chtype))
+
 (defcfun wbkgdset :void
   "Set the given window background to the attributes and character given in
 CHTYPE. The attributes are or'd with all non-blank characters. The attributes
 and the character are combined with blank characters."
   (win window-ptr :in) (ch chtype))
+
 (defcfun getbkgd chtype
   "Return the current background character/attribute pair for WIN."
   (win window-ptr :in))
@@ -1250,6 +1350,7 @@ character."
   (left-side chtype) (right-size chtype) (top-side chtype) (bottom-side chtype)
   (top-left chtype) (top-right chtype) (bottom-left chtype)
   (bottom-right chtype))
+
 (defcfun wborder :int
   "Draws a box around the window WIN, using the given characters for parts of
 the box. If any of the characters are zero, use the appropriate ACS character."
@@ -1257,37 +1358,46 @@ the box. If any of the characters are zero, use the appropriate ACS character."
   (left-side chtype) (right-size chtype) (top-side chtype) (bottom-side chtype)
   (top-left chtype) (top-right chtype) (bottom-left chtype)
   (bottom-right chtype))
+
 (defcfun box :int
   "Draws a box around the window WIN, with VERCH as the vertical line character,
 and HORCH as the horizontal line character, and the other normal ACS characters
 for the other parts of the box. If VERCH or HORCH are zero, use the appropriate
 ACS character."
   (win window-ptr :in) (verch chtype) (horch chtype))
+
 (defcfun hline :int
   "Draw a horizontal line with character CH of length N. Doesn't move the
 cursor."
   (ch chtype) (n :int))
+
 (defcfun whline :int
   "Draw a horizontal line with character CH of length N, in window WIN.
 Doesn't move the cursor."
   (win window-ptr) (ch chtype) (n :int))
+
 (defcfun vline :int 
   "Draw a vertical line with character CH of length N. Doesn't move the cursor."
   (ch chtype) (n :int))
+
 (defcfun wvline :int
   "Draw a vertical line with character CH of length N, in window WIN. Doesn't
 move the cursor."
   (win window-ptr) (ch chtype) (n :int))
+
 (defcfun mvhline :int
   "Draw a horizontal line with character CH of length N at position [Y X]."
   (y :int) (x :int) (ch chtype) (n :int))
+
 (defcfun mvwhline :int
   "Draw a horizontal line with character CH of length N at position [Y X] in
 window WIN."
   (win window-ptr) (y :int) (x :int) (ch chtype) (n :int))
+
 (defcfun mvvline :int
   "Draw a vertical line with character CH of length N at position [Y X]."
   (y :int) (x :int) (ch chtype) (n :int))
+
 (defcfun mvwvline :int
   "Draw a vertical line with character CH of length N at position [Y X] in
 window WIN."
@@ -1300,11 +1410,13 @@ window WIN."
 (defcfun is-term-resized bool
   "Return true if resize_term would modify the window structures."
   (lines :int) (columns :int))
+
 (defcfun resize_term :int
   "Resize the current and standard windows to LINES and COLUMNS. This version
 differs from resizeterm in that it doesn't change *lines* and *cols* or do
 things for the resize signal SIGWINCH handler."
   (lines :int) (columns :int))
+
 (defcfun resizeterm :int
   "Resize the current and standard windows to LINES and COLUMNS."
   (lines :int) (columns :int))
@@ -1313,61 +1425,74 @@ things for the resize signal SIGWINCH handler."
 (defcfun unctrl :string
   "Return a printable representation of C, ignoring attributes."
   (c chtype))
+
 (defcfun wunctrl :string
   "Return a printable representation of the wide char C, ignoring attributes."
   (c cchar-t-ptr))
+
 (defcfun keyname :string
   "Returns a string corresponding to the key C. Control characters are shown
 as ^X. Characters above 128 are shown as M-X if (meta t) has been called. If
 there is no key name, it returns NIL."
   (c :int))
+
 (defcfun key_name :string
   "Like keyname but doesn't print meta chars or something."
   (c wchar-t))
+
 (defcfun filter :void
   "I think this turns off all cursor motion and pretends the screen is one line
 high. This is probably mostly useful if you want curses output to be
 interspersed with normal program output, like if used as a filter in a command
 line. Needs to be called before initscr or newterm.")
+
 (defcfun nofilter :void
   "Reverse the effect of filter. One probably needs to call newterm and/or
 initscr again after this.")
+
 (defcfun use-env :void
   "If F is false, don't look at the LINES and COLUMNS environment variables.
 Needs to be called before initscr or newterm. Interacts with use-tioctl."
   (f bool))
+
 #-curses-missing-use-tioctl
 (defcfun use-tioctl :void
   "If F is true, use operating system calls to determine the terminal size.
 Needs to be called before initscr or newterm. Interacts with use-env."
   (f bool))
+
 #+curses-missing-use-tioctl (defun use-tioctl (f) (declare (ignore f)))
 (defcfun putwin :int
   "Writes out window data from WIN to the FILE, which must be a C stdio FILE *
 open for writing."
   (win window-ptr) (file file-ptr))
+
 (defcfun getwin window-ptr
   "Returns a new window initialized with the data from FILE, which was written
 by a previous putwin. FILE should be a C stdio FILE * open for reading. If the
 terminal or color setup is different, it might look different."
   (file file-ptr))
+
 (defcfun delay-output :int
   "Pause output by MS milliseconds. You probably shouldn't use this since it
 might use padding characters, which can eat CPU and I/O bandwidth. If there is
 no padding character, it uses napms which is probably better."
   (ms :int))
+
 (defcfun flushinp :int
   "Thow away any typeahead that has been typed by the user but has not yet been
 read by the program.")
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; terminfo
+#|──────────────────────────────────────────────────────────────────────────┤#
+ │ terminfo
+ ╰|#
 
 (defcfun tigetflag :int (capname :string))
 (defcfun tigetnum :int (capname :string))
 ;; We have to do some hackery to work around getting a (char *) == -1
 (defcfun ("tigetstr" tigetstr-check) :pointer (capname :string))
 (defcfun ("tigetstr" tigetstr-internal) :string (capname :string))
+
 (defun tigetstr (cap)
   "Get a terminfo string capability. Return -1 if it's not valid.
    NIL if the terminal doesn't have the capability."
@@ -1386,4 +1511,4 @@ read by the program.")
       (t
        (tigetstr-internal cap)))))
 
-;; EOF
+;; End
