@@ -97,6 +97,7 @@
    #:tt-get-key			  #:terminal-get-key
    #:tt-listen-for		  #:terminal-listen-for
    #:tt-input-mode                #:terminal-input-mode
+   #:tt-input-timeout             #:terminal-input-timeout
    #:tt-flush                     #:terminal-flush
    #:tt-drain                     #:terminal-drain
    #:tt-reset			  #:terminal-reset
@@ -127,7 +128,7 @@
    #:with-style
    #:with-immediate
    #:without-immediate
-   )
+   #:with-input-timeout)
   (:documentation
    "The TERMINAL package provides a generic interface to terminals.
 
@@ -401,7 +402,11 @@ current line.")
    (events-enabled
     :initarg :events-enabled :accessor terminal-events-enabled
     :initform nil :type list
-    :documentation "List of events enabled."))
+    :documentation "List of events enabled.")
+   (input-timeout
+    :initarg :input-timeout :accessor terminal-input-timeout
+    :type (or number null) :initform nil
+    :documentation "Seconds until reading from the terminal times out."))
   (:default-initargs
     :file-descriptor		nil
     :device-name		*default-console-device-name*
@@ -816,6 +821,13 @@ Attributes are usually keywords.")
 fractional, down to some limit. Returns true if we got an event before SECONDS
 elapsed, false otherwise.")
 
+(deftt input-timeout ()
+  "Get the input timeout in seconds. Returns NIL for no timeout.")
+
+(defgeneric (setf terminal-input-timeout) (seconds tt)
+  (:documentation
+   "Set the input timeout to ‘seconds’. Set to NIL for no timeout."))
+
 (deftt input-mode ()
   "Accessor for the input mode. Modes are :LINE for line at time with echo
 or :CHAR for character at time with no echo.")
@@ -1161,4 +1173,15 @@ afterwards."
 	 (when (not (eq ,mode :line))
 	   (setf (terminal-input-mode ,ztty) ,mode))))))
 
-;; EOF
+(defmacro with-input-timeout ((seconds &optional tty) &body body)
+  "Evaluate the body with the read timeout set to ‘seconds’."
+  (with-names (tty-var previous-timeout)
+    `(let* ((,tty-var (or ,tty *terminal*))
+            (,previous-timeout (terminal-input-timeout ,tty-var)))
+       (unwind-protect
+            (progn
+              (setf (terminal-input-timeout ,tty-var) ,seconds)
+              ,@body)
+         (setf (terminal-input-timeout ,tty-var) ,previous-timeout)))))
+
+;; End
