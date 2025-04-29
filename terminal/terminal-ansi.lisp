@@ -183,12 +183,14 @@ element is the width."
 ;; your own, hence the necessity in most programs of a complete erase and
 ;; redraw user command.
 
+(defparameter *typeahed-timeout* 0.1)
+
 (defun eat-typeahead (tty)
   (let (ta (fd (terminal-file-descriptor tty)))
     ;; (dbugf :terminal-ansi "eat typeahead ~a ~a~%" fd (uos:tcgetpgrp fd))
     (with-terminal-mode (fd)
       (set-terminal-mode fd :raw t)
-      (setf ta (slurp-terminal fd :timeout 1))
+      (setf ta (slurp-terminal fd :timeout *typeahed-timeout*))
       (when (and ta (> (length ta) 0))
         ;; (log-message e "ta[~a]=~w" (length ta) ta)
         ;; (if (typeahead tty)
@@ -1868,7 +1870,7 @@ Attributes are usually keywords."
   "Read a character from the terminal."
   (terminal-finish-output tty)
   ;;(read-terminal-char tty))
-  (get-char tty))
+  (get-char tty :timeout (terminal-input-timeout tty)))
 
 (defun modifier-prefixed (symbol params)
   "Return a keyword of SYMBOL prefixed by modifiers determined in PARAMS."
@@ -1881,11 +1883,14 @@ Attributes are usually keywords."
                       (symbol-name symbol)) :keyword)
       symbol))
 
+(defparameter *mouse-timeout* 0.1)
+
 (defun get-mouse-event (tty)
   "Read a mouse event from TTY. Return a sublcass of tt-mouse-event."
   (block nil
     (flet ((next ()
-             (or (raw-get-char tty :timeout 1) (return :mouse-error))))
+             (or (raw-get-char tty :timeout *mouse-timeout*)
+                 (return :mouse-error))))
       (with-slots (mouse-down) tty
         (let (cb cx cy button button-change motion-bit motion modifiers)
           (setf cb (next)
@@ -1928,6 +1933,8 @@ Attributes are usually keywords."
                                    :x cx :y cy :button button
                                    :modifiers modifiers)))))))))
 
+(defparameter *function-key-timeout* 0.1)
+
 ;; This can unfortunately really vary between emulations, so we try to code
 ;; for multiple interpretations.
 (defun read-function-key (tty &key app-key-p)
@@ -1935,22 +1942,22 @@ Attributes are usually keywords."
 representing the key. The lead in is ESC O if APP-KEY-P is true, and ESC [
 otherwise. If we don't recognize the key, return #\escape and add the
 characters to the typeahead."
-  (let ((c (get-char tty :timeout 1))
+  (let ((c (get-char tty :timeout *function-key-timeout*))
         (start-char (if app-key-p "O" "["))
         k)
     (labels ((read-number ()
                (let ((num (parse-integer (string c))))
-                 (setf c (get-char tty :timeout 1))
+                 (setf c (get-char tty :timeout *function-key-timeout*))
                  (loop :while (digit-char-p c)
                     :do
                     (setf num (+ (* num 10) (parse-integer (string c))))
-                    (setf c (get-char tty :timeout 1)))
+                    (setf c (get-char tty :timeout *function-key-timeout*)))
                  num))
              (read-params ()
                (let (params)
                  (loop :do (push (read-number) params)
                     :while (eql c #\;)
-                    :do (setf c (get-char tty :timeout 1)))
+                    :do (setf c (get-char tty :timeout *function-key-timeout*)))
                  (reverse params))))
       (cond
         ((setf k (assoc c *key-tag*))
@@ -1965,7 +1972,7 @@ characters to the typeahead."
         ((char= c #\O)                  ; focus out
          (make-instance 'tt-focus-out-event :terminal tty))
         ((char= c #\[)                  ; linux function key
-         (case (setf c (get-char tty :timeout 1))
+         (case (setf c (get-char tty :timeout *function-key-timeout*))
            (#\A :f1)
            (#\B :f2)
            (#\C :f3)
@@ -2003,7 +2010,7 @@ characters to the typeahead."
   "Read the part of an application mode function key after the ESC O and
  return an indicative keyword. If we don't recognize the key, return #\escape
 and add the characters the typeahead."
-  (let ((c (get-char tty :timeout 1)))
+  (let ((c (get-char tty :timeout *function-key-timeout*)))
     (case c
       ;; Arrow keys
       (#\A :up)
@@ -2027,9 +2034,9 @@ and add the characters the typeahead."
 
 (defmethod terminal-get-key ((tty terminal-ansi))
   (terminal-finish-output tty)
-  (let ((c (with-resize (get-char tty))))
+  (let ((c (with-resize (get-char tty :timeout (terminal-input-timeout tty)))))
     (if (and c (eql c #\escape))
-        (case (setf c (get-char tty :timeout 1))
+        (case (setf c (get-char tty :timeout *function-key-timeout*))
           (#\[ (read-function-key tty))
           (#\O (read-function-key tty :app-key-p t))
           (t
@@ -2126,7 +2133,7 @@ and add the characters the typeahead."
     (18 "VT330")
     (19 "VT340")
     (24 "VT320")
-    (41 "VT420") ;; 🍁
+    (41 "VT420")
     (61 "VT510")
     (64 "VT520")
     (65 "VT525")))
