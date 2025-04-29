@@ -371,7 +371,7 @@ complain. Otherwise just warn, and don't redefine it."
 ;; with-muffled-notes vs without-notes?
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defmacro with-muffled-notes (&body body)
-    "Evaluate BODY with compiler notes muffled."
+    "Evaluate ‘body’ with compiler notes muffled."
     `(locally #+sbcl (declare (sb-ext:muffle-conditions sb-ext:compiler-note))
 	      ,@body)))
 
@@ -1438,15 +1438,15 @@ to the list. Return the lists as multiple values."
 
 (declaim (inline clamp))
 (defun clamp (n start end)
-  "If N isn't in the range START - END, return the one it's closest to.
-Otherwise, return N."
+  "If ‘n’ isn't in the range ‘start’ - ‘end’, return the one it's closest to.
+Otherwise, return ‘n’."
   (cond
     ((< n start) start)
     ((> n end) end)
     (t n)))
 
 (defmacro clampf (n start end)
-  "Set N to be in the range START - END, if it's not already."
+  "Set ‘n’ to be in the range ‘start’ - ‘end’, if it's not already."
   (let ((value (gensym "VALUE")))
     `(let ((,value ,n))
        (cond
@@ -1619,9 +1619,10 @@ May be list or vector of strings."
 
 (defun save-image-and-exit (image-name &rest keys
 			    &key initial-function &allow-other-keys)
-  "Save an executable image in IMAGE-NAME. If provideed, call INITIAL-FUNCTION
-on starting the new image. Other unspecified implementation specific keywords
-can be provided, which are usually passed to the underlying function."
+  "Save an executable image in ‘image-name’. If provideed, call
+‘initial-function’ on starting the new image. Other unspecified implementation
+specific keywords can be provided, which are usually passed to the underlying
+function."
   (declare (ignorable keys))
   #+sbcl
   (if keys
@@ -1670,7 +1671,7 @@ and elements are equal."
 ;;(setf (macro-function 'define-constant) (macro-function 'cl:defconstant))
 
 (defmacro defconstant-to-list (list-var constant-array)
-  "Define constants and put the names in LIST-VAR."
+  "Define constants and put the names in ‘list-var’."
   `(progn
      ,@(loop :with name :and value :and doc
 	  :for c :across constant-array :do
@@ -1689,7 +1690,7 @@ and elements are equal."
 ;; isn't just an overblown pile of crap.
 
 (defgeneric define-alias (alias original alias-type)
-  (:documentation "Define the symbol ALIAS as another name for ORIGINAL.")
+  (:documentation "Define the symbol ‘alias’ as another name for ‘original’.")
   (:method (alias (original symbol) (alias-type t))
     (declare (ignore alias #-excl original))
     (error "We don't know how to make an alias for a ~S yet." alias-type))
@@ -1736,8 +1737,8 @@ and elements are equal."
 ;; You can make appropriate methods for your own types.
 
 (defun defalias (alias original &optional alias-type)
-  "Define ALIAS as another name for ORIGINAL. ALIAS should be a symbol.
-ORIGINAL is something that a define-alias method is defined for."
+  "Define ‘alias’ as another name for ‘original’. ‘alias’ should be a symbol.
+‘original’ is something that a define-alias method is defined for."
   (when (not (symbolp alias))
     (error "ALIAS must be a symbol." ))
   (typecase original
@@ -1815,7 +1816,7 @@ names start with ‘_’ are ignored."
 
 ;; We can pronounce "<>" as lozenge.
 (defmacro and-<> (&rest expressions)
-  "Evalute EXPRESSIONS until one is false, binding <> to the result of the
+  "Evalute ‘expressions’ until one is false, binding <> to the result of the
 previous expression. Return the last expression or NIL."
   (cond
     ((not expressions) nil)
@@ -1831,7 +1832,7 @@ previous expression. Return the last expression or NIL."
 		   (reverse (rest expressions))))))))
 
 (defmacro -<>> (&rest expressions)
-  "Evalute EXPRESSIONS until one is false, binding <> to the result of the
+  "Evalute ‘expressions’ until one is false, binding <> to the result of the
 previous expression. Return the last expression or NIL."
   (cond
     ((not expressions) nil)
@@ -1877,11 +1878,11 @@ into lists so they look like function applications."
 	     (rest expressions) :initial-value (first expressions)))))
 
 (defun symbolify (string &key (package *package*) no-new)
-  "Return a symbol, interned in PACKAGE, represented by STRING, after possibly
-doing conventional case conversion. The main reason for this function is to
-wrap the case conversion on implementations that need it. If NO-NEW is true,
-never create a new symbol, and return NIL if the symbol doesn't already exist.
-Package can be NIL in which case it returns an un-interned symbol."
+  "Return a symbol, interned in ‘package’, represented by ‘string’, after
+possibly doing conventional case conversion. The main reason for this function
+is to wrap the case conversion on implementations that need it. If ‘no-new’ is
+true, never create a new symbol, and return NIL if the symbol doesn't already
+exist.  Package can be NIL in which case it returns an un-interned symbol."
   (etypecase string
     (string
      (if no-new
@@ -1908,8 +1909,8 @@ Package can be NIL in which case it returns an un-interned symbol."
      (error 'type-error :datum keyword :expected-type 'keyword))))
 
 (defun likely-callable (f)
-  "Return true if F is a function or an FBOUNDP symbol. This does not mean you
-can actually FUNCALL it! Just that it's more likely."
+  "Return true if ‘f’ is a function or an ‘fboundp’ symbol. This does not mean
+you can actually ‘funcall’ it! Just that it's more likely."
   (or (functionp f) (and (symbolp f) (fboundp f))))
 
 ;; I really don't understand why introspection isn't better.
@@ -1917,7 +1918,7 @@ can actually FUNCALL it! Just that it's more likely."
 #+cmu
 (progn
   (defun read-arglist (fn)
-    "Parse the arglist-string of the function object FN."
+    "Parse the arglist-string of the function object ‘fn’."
     (let ((string (kernel:%function-arglist
 		   (kernel:%function-self fn)))
 	  (package (find-package
@@ -1929,7 +1930,7 @@ can actually FUNCALL it! Just that it's more likely."
 	  (read-from-string string)))))
 
   (defun debug-function-arglist (debug-function)
-    "Derive the argument list of DEBUG-FUNCTION from debug info."
+    "Derive the argument list of ‘debug-function’ from debug info."
     (let ((args (di::debug-function-lambda-list debug-function))
 	  (required '())
 	  (optional '())
@@ -1964,60 +1965,55 @@ can actually FUNCALL it! Just that it's more likely."
        '#:deleted)))
 
   (defun symbol-debug-function-arglist (fname)
-    "Return FNAME's debug-function-arglist and %function-arglist.
-A utility for debugging DEBUG-FUNCTION-ARGLIST."
+    "Return debug-function-arglist and %function-arglist of ‘fname’.
+A utility for debugging ‘debug-function-arglist’."
     (let ((fn (fdefinition fname)))
       (values (debug-function-arglist (di::function-debug-function fn))
 	      (kernel:%function-arglist (kernel:%function-self fn)))))
 
-(defun byte-code-function-arglist (fn)
-  ;; There doesn't seem to be much arglist information around for
-  ;; byte-code functions.  Use the arg-count and return something like
-  ;; (arg0 arg1 ...)
-  (etypecase fn
-    (c::simple-byte-function
-     (loop for i from 0 below (c::simple-byte-function-num-args fn)
-           collect (make-arg-symbol i)))
-    (c::hairy-byte-function
-     (hairy-byte-function-arglist fn))
-    (c::byte-closure
-     (byte-code-function-arglist (c::byte-closure-function fn)))))
+  (defun byte-code-function-arglist (fn)
+    ;; There doesn't seem to be much arglist information around for
+    ;; byte-code functions.  Use the arg-count and return something like
+    ;; (arg0 arg1 ...)
+    (etypecase fn
+      (c::simple-byte-function
+       (loop for i from 0 below (c::simple-byte-function-num-args fn)
+             collect (make-arg-symbol i)))
+      (c::hairy-byte-function
+       (hairy-byte-function-arglist fn))
+      (c::byte-closure
+       (byte-code-function-arglist (c::byte-closure-function fn)))))
 
-(defun make-arg-symbol (i)
-  (make-symbol (format nil "~A~D" (string 'arg) i)))
+  (defun make-arg-symbol (i)
+    (make-symbol (format nil "~A~D" (string 'arg) i)))
 
-;;; A "hairy" byte-function is one that takes a variable number of
-;;; arguments. `hairy-byte-function' is a type from the bytecode
-;;; interpreter.
-;;;
-(defun hairy-byte-function-arglist (fn)
-  (let ((counter -1))
-    (flet ((next-arg () (make-arg-symbol (incf counter))))
-      ;; (with-struct (c::hairy-byte-function- min-args max-args rest-arg-p
-      ;;                                       keywords-p keywords) fn
-      (with-slots (min-args max-args rest-arg-p keywords-p keywords) fn
-        (let ((arglist '())
-              (optional (- max-args min-args)))
-          ;; XXX isn't there a better way to write this?
-          ;; (Looks fine to me. -luke)
-          (dotimes (i min-args)
-            (push (next-arg) arglist))
-          (when (plusp optional)
-            (push '&optional arglist)
-            (dotimes (i optional)
-              (push (next-arg) arglist)))
-          (when rest-arg-p
-            (push '&rest arglist)
-            (push (next-arg) arglist))
-          (when keywords-p
-            (push '&key arglist)
-            (loop for (key _ __) in keywords
-                  do (push key arglist))
-            (when (eq keywords-p :allow-others)
-              (push '&allow-other-keys arglist)))
-          (nreverse arglist))))))
+  ;; A "hairy" byte-function is one that takes a variable number of
+  ;; arguments. `hairy-byte-function' is a type from the bytecode
+  ;; interpreter.
+  (defun hairy-byte-function-arglist (fn)
+    (let ((counter -1))
+      (flet ((next-arg () (make-arg-symbol (incf counter))))
+        (with-slots (min-args max-args rest-arg-p keywords-p keywords) fn
+          (let ((arglist '())
+                (optional (- max-args min-args)))
+            (dotimes (i min-args)
+              (push (next-arg) arglist))
+            (when (plusp optional)
+              (push '&optional arglist)
+              (dotimes (i optional)
+                (push (next-arg) arglist)))
+            (when rest-arg-p
+              (push '&rest arglist)
+              (push (next-arg) arglist))
+            (when keywords-p
+              (push '&key arglist)
+              (loop for (key _ __) in keywords
+                    do (push key arglist))
+              (when (eq keywords-p :allow-others)
+                (push '&allow-other-keys arglist)))
+            (nreverse arglist))))))
 
-(defun function-arglist (fun)
+  (defun function-arglist (fun)
     (if (and fun (symbolp fun))
 	(function-arglist (or (macro-function fun)
 			      (symbol-function fun)))
@@ -2031,7 +2027,7 @@ A utility for debugging DEBUG-FUNCTION-ARGLIST."
 	  ((kernel:%function-arglist (kernel:%function-self fun))
 	   (handler-case (read-arglist fun) ; ?
 	     (error () :not-available)))
-	  ;; this should work both for compiled-debug-function
+	  ;; This should work both for compiled-debug-function
 	  ;; and for interpreted-debug-function
 	  (t
 	   (handler-case (debug-function-arglist ; ?
@@ -2080,12 +2076,12 @@ A utility for debugging DEBUG-FUNCTION-ARGLIST."
       (cadr exp))))
 
 (defun lambda-list-vars (args &key all-p keywords-p)
-  "Given a lambda list ARGS, return a list of variable names.
-ALL-P       if true, includes supplied-p parameters and &AUX variables.
-            This is useful for things like generating ignore lists for macros.
-KEYWORDS-P  If true, include keywords and variable names."
+  "Given a lambda list ‘args’, return a list of variable names.
+‘all-p’       if true, includes supplied-p parameters and &AUX variables.
+              This is useful for things like generating ignore lists for macros.
+‘keywords-p’  If true, include keywords and variable names."
   (flet ((keyword-var (k v)
-	   "If KEYWORDS-P return a list of (:K V) otherwise just V."
+	   "If ‘keywords-p’ return a list of (:K V) otherwise just V."
 	   (if keywords-p (list (keywordify k) v) v))
 	 (more-than-2 (l)
 	   "True if there are more than two items left in L."
@@ -2128,14 +2124,14 @@ KEYWORDS-P  If true, include keywords and variable names."
          :if (listp thing) :append thing :else :collect thing)))
 
 (defmacro with-package (package &body body)
-  "Evalute BODY with *package* set to the packaged designated by PACKAGE."
+  "Evalute ‘body’ with *package* set to the packaged designated by ‘package’."
   `(let ((*package* (if (packagep ,package)
                         ,package
                         (find-package ,package))))
     ,@body))
 
 (defun shortest-package-nick (&optional (package *package*))
-  "Find the shortest nickname of PACKAGE."
+  "Find the shortest nickname of ‘package’."
   (if (package-nicknames package)
       (let ((p nil))
 	(loop :with r = most-positive-fixnum
@@ -2146,8 +2142,8 @@ KEYWORDS-P  If true, include keywords and variable names."
       (package-name package)))
 
 (defun ensure-exported (symbols &optional package)
-  "Export SYMBOLS from PACKAGE only if they aren't already exported.
-SYMBOLS is a designator for a symbol or list of symbols like for EXPORT."
+  "Export ‘symbols’ from ‘package’ only if they aren't already exported.
+‘symbols’ is a designator for a symbol or list of symbols like for EXPORT."
   (loop :for s :in (if (atom symbols) (list symbols) symbols) :do
      (multiple-value-bind (symbol status) (find-symbol s)
        (when (and symbol (not (eq status :external)))
@@ -2218,7 +2214,7 @@ SYMBOLS is a designator for a symbol or list of symbols like for EXPORT."
 |#
 
 (defun not-so-funcall (package symbol &rest args)
-  "Call SYMBOL with ARGS if it's FBOUND in PACKAGE and PACKAGE exists."
+  "Call ‘symbol’ with ‘args’ if it's FBOUND in ‘package’ and ‘package’ exists."
   (let ((pkg (find-package package)) sym)
     (when (not pkg)
       (error "Package not found ~s" package))
@@ -2232,7 +2228,7 @@ SYMBOLS is a designator for a symbol or list of symbols like for EXPORT."
 ;; (defalias 'ﬀ 'not-so-funcall)
 
 (defun refer-to (package symbol &rest args)
-  "Call or get the value of SYMBOL in PACKAGE."
+  "Call or get the value of ‘symbol’ in ‘package’."
   (let ((pkg (find-package package)) sym)
     (when (not pkg)
       (error "Package not found ~s" package))
@@ -2253,8 +2249,8 @@ SYMBOLS is a designator for a symbol or list of symbols like for EXPORT."
 ;; (defalias '#.(code-char #x203b) 'refer-to)
 
 (defun maybe-refer-to (package symbol &rest args)
-  "Call or get the value of SYMBOL in PACKAGE, or return NIL if the symbol or
-package doesn't exist or isn't bound."
+  "Call or get the value of ‘symbol’ in ‘package’, or return NIL if the ‘symbol’
+or ‘package’ doesn't exist or isn't bound."
   (let ((pkg (find-package package)) sym)
     (when pkg
       (setf sym (intern (string symbol) pkg))
@@ -2312,7 +2308,7 @@ assume it's a class name whose symbol-package we use."
        ,@body)))
 
 (defmacro ignore-conditions ((&rest conditions) &body body)
-  "If body signals a condition type in CONDITIONS, return the values NIL and
+  "If body signals a condition type in ‘conditions’, return the values NIL and
 the condition."
   `(handler-case
        (progn ,@body)
@@ -2416,7 +2412,7 @@ the right package."
 
 (defmacro dbugf (facility fmt &rest args)
   "Print a debugging message when debugging is turned on and maybe we're in
-the right package, and the FACILITY is activated."
+the right package, and the ‘facility’ is activated."
   (when (not (typep facility '(or symbol list)))
     (error "You probably forgot the facility."))
   (with-names (format)
@@ -2439,8 +2435,8 @@ the right package, and the FACILITY is activated."
        (finish-output *dbug-output*))))
 
 (defmacro if-dbugf ((facility) &body body)
-  "Evaluate BODY when debugging is turned on and maybe we're in
-the right package, and the FACILITY is activated."
+  "Evaluate ‘body’ when debugging is turned on and maybe we're in
+the right package, and the ‘facility’ is activated."
   `(when (and #| dlib:*dbug* |# dlib:*dbug-facility*
 	      (or
 	       (member ,facility *dbug-facility*)
@@ -2449,16 +2445,16 @@ the right package, and the FACILITY is activated."
        (finish-output *dbug-output*))))
 
 (defmacro with-dbug (&body body)
-  "Evaluate the BODY with debugging message printing turned on."
+  "Evaluate the ‘body’ with debugging message printing turned on."
   `(let ((*dbug* t)) ,@body))
 
 (defmacro with-dbug-package (package &body body)
-  "Evaluate the BODY with debugging message printing in PACKAGE turned on."
+  "Evaluate the ‘body’ with debugging message printing in ‘package’ turned on."
   `(let ((*dbug* t) (*dbug-package* (package-name ,package))) ,@body))
 
 (defmacro with-dbugf (facility &body body)
-  "Evaluate the BODY with debugging message printing tagged with FACILITY
-turned on. FACILITY can be an atom or a list of facilities to turn on."
+  "Evaluate the ‘body’ with debugging message printing tagged with ‘facility’
+turned on. ‘facility’ can be an atom or a list of facilities to turn on."
   (with-unique-names (fac)
     `(let* (;(*dbug* t)
 	    (,fac ,facility)		; so we only eval once
@@ -2468,15 +2464,16 @@ turned on. FACILITY can be an atom or a list of facilities to turn on."
      ,@body)))
 
 (defmacro with-dbugf-to (facility file &body body)
-  "Evaluate the BODY with debugging message printing tagged with FACILITY
-turned on. FACILITY can be an atom or a list of facilities to turn on.
-FILE is a file to redirect *dbug-output* to, and therefore also DBUGF messages."
+  "Evaluate the ‘body’ with debugging message printing tagged with ‘facility’
+turned on. ‘facility’ can be an atom or a list of facilities to turn on.
+‘file’ is a file to redirect *dbug-output* to, and therefore also DBUGF
+messages."
   `(with-open-file (*dbug-output* ,file :direction :io :if-exists :append)
      (with-dbugf ,facility
        ,@body)))
 
 (defmacro without-dbug (&body body)
-  "Evaluate the BODY without printing any debugging messages."
+  "Evaluate the ‘body’ without printing any debugging messages."
   `(let ((*dbug* nil)) ,@body))
 
 (defun dbugf-toggle (&rest facility)
@@ -2528,11 +2525,11 @@ Return NIL if it's not found."
 	  :finally (return nil)))
 
   (defun try-things (things)
-    "Return the first thing that works. THINGS is a list of lists. If a sublist
-starts with a string, it should be a command in the path which is given the rest
-of the arguments. If a sublist starts with a symbol, it is a function to call
-with the rest of the arguments. Works means it doesn't return NIL. If nothing
-works, return NIL."
+    "Return the first thing that works. ‘things’ is a list of lists. If a
+sublist starts with a string, it should be a command in the path which is given
+the rest of the arguments. If a sublist starts with a symbol, it is a function
+to call with the rest of the arguments. Works means it doesn't return NIL. If
+nothing works, return NIL."
     (loop :with result
        :for cmd :in things :do
        (setf result (etypecase (car cmd)
@@ -2546,7 +2543,7 @@ works, return NIL."
 #+nil
 (defun resilient-read-line (&optional input-stream eof-error-p eof-value
 			    recursive-p)
-  "Like ANSI READ-LINE but try to ignore encoding errors. Lossy."
+  "Like ‘read-line’ but try to ignore encoding errors. Lossy."
   #+sbcl
   (handler-bind
       ((sb-int:stream-decoding-error
@@ -2610,8 +2607,9 @@ works, return NIL."
 ;; be some kinds of stream, like a file-stream. So I guess we have to do this
 ;; anyway.
 (defmacro with-open-file-or-stream ((var file-or-stream &rest args) &body body)
-  "Evaluate BODY with VAR bound to FILE-OR-STREAM if it's already a stream, or
-an open a stream named by FILE-OR-STREAM. ARGS are standard arguments to OPEN."
+  "Evaluate ‘body’ with ‘var’ bound to ‘file-or-stream’ if it's already a
+stream, or an open a stream named by ‘file-or-stream’. ‘args’ are standard
+arguments to ‘open’."
   (let ((thunk (gensym "thunk"))
 	(abort-flag (gensym "abort-flag"))
 	(results (gensym "results")))
@@ -2633,8 +2631,8 @@ an open a stream named by FILE-OR-STREAM. ARGS are standard arguments to OPEN."
 	       (values-list ,results)))))))
 
 (defmacro with-lines ((line-var file-or-stream) &body body)
-  "Evaluate BODY with LINE-VAR set to successive lines of FILE-OR-STREAM.
-FILE-OR-STREAM can be a stream or a pathname or namestring."
+  "Evaluate ‘body’ with ‘line-var’ set to successive lines of ‘file-or-stream’.
+‘file-or-stream’ can be a stream or a pathname or namestring."
   (let ((line-loop	  (gensym "WITH-LINES-LL"))
 	(inner-stream-var (gensym "WITH-LINES-IS"))
 	(outer-stream-var (gensym "WITH-LINES-OS"))
@@ -2775,10 +2773,11 @@ is named \"COPY-OF-<Package><n>\"."
 (defun copy-stream (source destination &key (buffer-size *buffer-size*)
 					 (errorp t)
 					 element-type)
-  "Copy data from reading from SOURCE and writing to DESTINATION, until we get
-an EOF on SOURCE. If ERRORP is true, signal an error if the element types are
-not the same. Use ELEMENT-TYPE as the specific element type for copying, which
-could be useful in case the streams support multiple element types."
+  "Copy data from reading from ‘source’ and writing to ‘destination’, until we
+get an EOF on ‘source’. If ‘errorp’ is true, signal an error if the element
+types are not the same. Use ‘element-type’ as the specific element type for
+copying, which could be useful in case the streams support multiple element
+types."
   ;; ^^^ We could try to make *buffer-size* be the minimum of the file size
   ;; (if it's a file) and the page size, but I'm pretty sure that the stat
   ;; call and possible file I/O is way more inefficient than wasting less than
@@ -2830,7 +2829,7 @@ can be passed to STRING."
 (defun print-properties (prop-list &key (right-justify nil) (de-lispify t)
 				     (stream t) (format-char #\a))
   "Print a set of names and values nicely in two vertical columns. If the first
-element of PROP-LIST is a cons, it guesses that it's an alist, otherwise it
+element of ‘prop-list’ is a cons, it guesses that it's an alist, otherwise it
 assumes it's a plist."
   (let ((label-length 0)
 	(format-string
