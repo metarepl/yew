@@ -109,6 +109,7 @@
     ;;(,(char-util:ctrl #\v)	. paste)
     (#\d			. mark-for-delete)
     (#\r			. rename)
+    (#\R			. move-file-to)
     (:f2                        . rename-in-place)
     (#\n			. new-directory)
     (#\+                        . new-directory)
@@ -127,6 +128,7 @@
     (,(ctrl #\L)		. refresh)
     (#\g                        . refresh)
     (#\x			. execute)
+    (#\s                        . sort-by-menu)
     (#\!			. dired-run)
     (#\&			. dired-run-in-background)
     (,(meta-char #\x)           . shell-command)
@@ -163,13 +165,16 @@
     :initform (nos:current-directory)
     :type (or pathname string)
     :documentation "The pathname of the directory we're editing.")
-   (last
-    :initarg :last :accessor directory-editor-last :initform nil
+   (last-editor
+    :initarg :last-editor :accessor last-editor :initform nil
     :documentation "The editor that invoked this one.")
    (click-pos
     :initarg :click-pos :accessor click-pos :initform nil
     :documentation
-    "Cons of X and Y position of the start of the pointer click."))
+    "Cons of X and Y position of the start of the pointer click.")
+   (sorted-by
+    :initarg :sorted-by :accessor sorted-by :initform nil
+    :documentation "The colunm that the table was sorted by."))
   (:default-initargs
    :default-keymap *dired-keymap*)
   (:documentation "A directory editor."))
@@ -254,7 +259,9 @@
 			 ;; (invoke-restart (nth digit (cdr restarts))))
 			 (invoke-restart (nth digit restarts)))
 			(t (message *dired* "What? ~s" key))))))))))
-       (with-simple-restart (continue "Continue with the directory editor.")
+       (with-simple-restart (continue
+                             "Continue with the directory editor for ~s."
+                             (dired-directory *dired*))
          (handler-case
              (progn ,@body)
            (dired-error (c)
@@ -266,7 +273,8 @@
 
   (defmacro with-simple-error-handling (() &body body)
     "Handle errors in ‘body’ and allow entering the debugger or ignoring."
-    `(with-simple-restart (continue "Continue with the directory editor.")
+    `(with-simple-restart (continue "Continue with the directory editor for ~s."
+                                    (dired-directory *dired*))
        (handler-bind
 	   ((error (lambda (c)
 		     (if (fui:popup-y-or-n-p
@@ -293,10 +301,14 @@ the terminal is reset when comming back."
        (redraw *dired*))))
 
 (defun full-path (o name)
-  (nos:path-append (dired-directory o) (osimplify name)))
+  "Convert name to a full path string."
+  (let ((f (osimplify name)))
+    (cond
+      ((absolute-path-p f) f)
+      (t (nos:path-append (dired-directory o) f)))))
 
 (defun view-thing (o &key raw)
-  (with-slots (directory last) o
+  (with-slots (directory last-editor) o
     (with-simple-error-handling ()
       (let* ((name (osimplify (current-file-cell o)))
 	     (full (full-path o name)))
@@ -318,9 +330,9 @@ the terminal is reset when comming back."
 		       (view:view-things files)))))
 	  (cond
 	    ;; If we're going back up to the previous editor, just quit.
-	    ((and last (equal name "..")
+	    ((and last-editor (equal name "..")
 		  (equal (nos:path-to-absolute full)
-			 (dired-directory last)))
+			 (dired-directory last-editor)))
 	     (quit o))
 	    #| This shouldn't be on a view command!!
 	      ;; Try to execute regular executable files? ;
@@ -354,15 +366,15 @@ the terminal is reset when comming back."
 
 (defun run-program-here (o &key pause background)
   (with-slots (directory) o
-    (let* ((name (osimplify (current-file-cell o)))
-	   (full (nos:path-append directory name)))
+    (with-simple-error-handling ()
+      (let* ((name (osimplify (current-file-cell o)))
+	     (full (nos:path-append directory name)))
 
-      ;; Try to execute regular executable files.
-      (cond
-	((and (is-executable full)
-	      (eq :regular (file-info-type (file-info full))))
-	 ;; (!= full)
-	 (with-simple-error-handling ()
+        ;; Try to execute regular executable files.
+        (cond
+	  ((and (is-executable full)
+	        (eq :regular (file-info-type (file-info full))))
+	   ;; (!= full)
 	   (with-outside-terminal ()
 	     (with-working-directory (directory)
 	       (lish:shell-eval (lish::expr-from-args (list full))
@@ -372,15 +384,53 @@ the terminal is reset when comming back."
 				    (lish::modified-context
 				     lish::*context*
 				     :background background)
-				     lish::*context*))
+				    lish::*context*))
 	       (when pause
 		 (write-line "[Press Return]")
 		 (finish-output)
-		 (read-line)))))))
-      (values)))) ;; suppress sbcl note
+		 (read-line)))))
+          (t
+           (error "Don't know how to run ~s." name))))))
+  (values)) ;; suppress sbcl note
 
 (defvar *pause-after-running* t
   "Whether to pause after runninng a program.")
+
+;; @@@@@@
+;; (defun widget-func (&key (x 20) (y -1) (width 20) (height 3))
+;;   (lambda (w)
+;;     (rl-widget:widget-read
+;;      :x (+ (fui:fui-window-x w) x)
+;;      :y (if (< y 0)
+;; 	    (- (fui:fui-window-height w) (- y))
+;;             (+ (fui:fui-window-y w) y))
+;;      :width width :height height
+;;      :prompt ""
+;;      :auto-suggest-p nil
+;;      :completion-func #'completion:complete-filename
+;;      :rendition (make-fatchar :bg :blue :fg :white))))
+
+(defun input-window (title text-lines &key widget-func width height)
+  (prog1
+      (fui:display-text
+       title text-lines
+       :width width
+       :height height
+       :input-func
+       (or widget-func
+           #'(lambda (w)
+	       (rl-widget:widget-read
+	        :x (+ (fui:fui-window-x w) 20)
+	        :y (+ (fui:fui-window-y w)
+		      (- (fui:fui-window-height w) 1))
+	        :width 10 :height 1
+	        :prompt ""
+                :auto-suggest-p nil
+                :completion-func #'completion:complete-filename
+	        :rendition (make-fatchar :bg :blue :fg :white)))))
+    (tt-clear)
+    (refresh *dired*)
+    (tt-finish-output)))
 
 (defgeneric dired-run (dired)
   (:documentation "Run a file.")
@@ -432,13 +482,45 @@ the terminal is reset when comming back."
 (defun dired-cd (o)
   "Go to a directory."
   (with-slots (directory) o
-    (let ((new-dir (input-window nil '("Go to directory:" ""))))
+    (let* ((new-dir (input-window nil '("Go to directory:" "")
+                     :width 40 :height 3
+                     :widget-func
+                     #'(lambda (w)
+                         (rl-widget:widget-read
+                          :x (+ (fui:fui-window-x w) 1)
+                          :y (+ (fui:fui-window-y w) 1)
+                          :width 38 :height 1 :prompt ""
+                          :auto-suggest-p nil
+                          :completion-func #'completion:complete-filename
+	                  :rendition (make-fatchar :bg :blue :fg :white)))))
+           (real-dir (full-path o (lish:expand-single-file-name new-dir))))
+      (redraw o)
       (cond
-	((not (file-exists new-dir))
-	 (notify o "The directory ~s doesn't exist." new-dir))
-	((not (equal new-dir directory))
-	 (setf directory new-dir))))
-    (refresh o)))
+        ((zerop (length new-dir))
+         (notify o "The directory was empty."))
+	((not (directory-p real-dir))
+         (notify o "The directory ~s doesn't exist." real-dir))
+	((equal real-dir directory)
+         (notify o "Already in ~s." real-dir))
+        (t
+	 (setf directory real-dir)
+         (refresh o))))))
+
+;; @@@ These are BOGUS!!
+;; We should make good versions suitable for "cp" and "mv"
+(defun dired-copy-file (from to)
+  "Copy contents of file ‘from’ to ‘to’. Error if either ‘from’ doesn't exist,
+or ‘to’ exists."
+  (with-open-file (output to :element-type '(unsigned-byte 8)
+			       :direction :output :if-exists :error)
+    (with-open-file (input from :element-type '(unsigned-byte 8)
+				:direction :input :if-does-not-exist :error)
+      (copy-stream input output :element-type '(unsigned-byte 8)))))
+
+(defun dired-rename-file (from to)
+  "Rename from ‘from’ to file ‘to’. Overwrites ‘to’ if it exists. Errors if
+‘from’ doesn't exist."
+  (nos:os-rename-file from to))
 
 ;; As an alternative to rename, it seems like it would be cool to do
 ;; multi-cursor editing of file names. Unfortunately it seems like it would
@@ -447,16 +529,21 @@ the terminal is reset when comming back."
 ;; making a bunch of widgets and feeding them events, a one widget overlay
 ;; editor with disjoint lines?
 
+(defun rename-in-place (o)
+  "Change the name of the file in place."
+  (rename o))
+
 (defun rename (o)
   "Change the name of the file."
   (with-slots ((renderer table-viewer::renderer)
 	       (point inator::point)
 	       (table table-viewer::table)
 	       directory) o
-    (with-slots ((x table-viewer::x)
-		 (y table-viewer::y)
+    (with-slots ((table-x table-viewer::x)
+		 (table-y table-viewer::y)
 		 (start table-viewer::start)
 		 (rows table-viewer::rows)
+                 (current-position table-viewer::current-position)
 		 (cursor table-viewer::cursor)) renderer
       ;; we need to go to the file name cell, so we can get it's point
       (let* ((old-name (ochar:osimplify (current-file-cell o)))
@@ -469,8 +556,10 @@ the terminal is reset when comming back."
 		      (rl::set-all-points e (olength old-name)))))))
 
 	(multiple-value-bind (x y width #|height|#)
-	    (cell-box o (table-point-row cursor)
+	    (cell-box o (table-point-row current-position)
 		      (table:table-column-number "Name" table))
+          (incf x table-x)
+          (incf y table-y)
 	  (setf new-name
 		(rl-widget:widget-read
 		 :x x :y y :width width
@@ -479,6 +568,7 @@ the terminal is reset when comming back."
 		 :rendition (style:styled-char
 			     (theme:value '(:program :input :style)) #\X)
 		 :flex-width t
+                 :auto-suggest-p nil
 		 ;; :box-p t
 		 ))
 	  (when (not (string= old-name new-name))
@@ -486,12 +576,49 @@ the terminal is reset when comming back."
 			       (path-append directory new-name))))))
     (refresh o)))
 
-(defun new-directory (o)
-  (let ((new-name (input-window "Create a new directory"
-				'("Enter a for the new directory:"
-				  ""))))
-    (mkdir:mkdir :directories `(,new-name))
+(defun move-to-message-line ()
+  (tt-move-to (1- (tt-height)) 0))
+
+(defun move-file-to (o)
+  "Move a file somewhere else."
+  (let ((from (full-path o (current-file-cell o))))
+    (move-to-message-line)
+    ;; @@@ This is bad -- see comment before in-directory in opsys
+    (nos:with-working-directory ((dired-directory o))
+      (let ((to (glob:expand-tilde
+                 (rl:read-filename
+                  :prompt (format nil "Move ~s to: " from)
+                  :allow-nonexistent t))))
+        (cond
+          ((directory-p to)
+           (dired-rename-file from (full-path o to)))
+          ((file-exists to)
+           (notify o "The destination file ~s already exists." to))
+          (t
+           (dired-rename-file from to)
+           (message o "Moved ~s to ~s" from to)))))
     (refresh o)))
+
+(defun new-directory (o)
+  (let* ((new-name (input-window
+                    "Create a new directory"
+		    '("Enter a name for the new directory:"
+		      "")
+                    :widget-func
+                    #'(lambda (w)
+                        (rl-widget:widget-read
+                         :x (+ (fui:fui-window-x w) 1)
+                         :y (+ (fui:fui-window-y w) 4)
+                         :width 38 :height 1 :prompt ""
+                         :auto-suggest-p nil
+                         :completion-func #'completion:complete-filename
+	                 :rendition (make-fatchar :bg :blue :fg :white)))))
+         (real-dir (if (nos:path-absolute-p new-name)
+                       new-name
+                       (nos:path-append (dired-directory o) new-name))))
+    (mkdir:mkdir :directories `(,real-dir))
+    (refresh o)
+    (notify o "Created ~s." real-dir)))
 
 (define-condition dired-error (simple-error)
   ()
@@ -602,22 +729,6 @@ the terminal is reset when comming back."
   (when (and restarts (>= n 0) (< n (length restarts)))
     (nth n restarts)))
 
-;; @@@ These are BOGUS!!
-;; We should make good versions suitable for "cp" and "mv"
-(defun dired-copy-file (from to)
-  "Copy contents of file ‘from’ to ‘to’. Error if either ‘from’ doesn't exist,
-or ‘to’ exists."
-  (with-open-file (output to :element-type '(unsigned-byte 8)
-			       :direction :output :if-exists :error)
-    (with-open-file (input from :element-type '(unsigned-byte 8)
-				:direction :input :if-does-not-exist :error)
-      (copy-stream input output :element-type '(unsigned-byte 8)))))
-
-(defun dired-rename-file (from to)
-  "Rename from ‘from’ to file ‘to’. Overwrites ‘to’ if it exists. Errors if
-‘from’ doesn't exist."
-  (nos:os-rename-file from to))
-
 (defun apply-file-op (o files operation)
   (with-error-handling ()
     (with-simple-restart (abort "Stop moving files.")
@@ -693,23 +804,6 @@ or ‘to’ exists."
 	    (setf (mark-cell row) (mark-display mark))))
 	(table-viewer-table o)))
 
-(defun input-window (title text-lines #| &key widget |#)
-  (prog1
-      (fui:display-text
-       title text-lines
-       :input-func
-       #'(lambda (w)
-	   (rl-widget:widget-read
-	    :x (+ (fui:fui-window-x w) 20)
-	    :y (+ (fui:fui-window-y w)
-		  (- (fui:fui-window-height w) 1))
-	    :width 10 :height 1
-	    :prompt ""
-	    :rendition (make-fatchar :bg :blue :fg :white))))
-    (tt-clear)
-    (refresh *dired*)
-    (tt-finish-output)))
-
 (defun dired-yes-or-no-p (&optional format &rest arguments)
   (equalp "Yes" (input-window
 		 nil ;;"Yes or No?"
@@ -724,8 +818,19 @@ or ‘to’ exists."
          ~{~a~%~}~%~
          (yes or no)? "
 	 (length to-delete) to-delete)
-    (loop :for file :in to-delete :do
-      (nos:os-delete-file (nos:path-append directory (osimplify file))))
+    (flet ((fix-filename (f)
+             (nos:path-append directory (osimplify f))))
+      (with-error-handling ()
+        (loop :with real-filename ;; @@@ :and yes-for-all
+          :for file :in to-delete :do
+          (setf real-filename (fix-filename file))
+          (cond
+            ((directory-p real-filename)
+             ;; @@@ make "all" "quit" and "help" options
+             (when (dired-yes-or-no-p "Recursivly delete directory ~s?" file)
+               (rm:rmdir real-filename :recursive t)))
+            (t
+             (nos:os-delete-file real-filename))))))
     t))
 
 (defun execute (o)
@@ -745,20 +850,26 @@ or ‘to’ exists."
       (when (not did-it)
 	(mark-files o to-delete *delete-mark*)))))
 
+(defun sort-by-menu (o)
+  (declare (ignore o))) ;; @@@@@@@@@@@@@
+
 (defun shell-command (o)
-  (tt-move-to (1- (tt-height)) 0)
+  (move-to-message-line)
   (tt-finish-output)
-  ;; @@@ This is not good, since we won't get the shell completion and features.
-  ;; We should add a way to exit after one prompt to lish.
-  (nos:with-working-directory ((dired-directory o))
-    (let ((command (rl:rl :prompt "$ ")))
-      (lish:lish :command command))
+  (nos:with-working-directory ((dired-directory o)) ;; @@@ bad
+    ;; Assume a calling shell has already loaded the init-file.
+    (lish:lish :one-shot t :init-file nil)
     (tt-format "~&[Press Enter]")
     (tt-get-key))
   (refresh o))
 
 (defun view-raw-command (o)
   (view-thing o :raw t))
+
+(defmethod sort-command ((o directory-editor))
+  ;; @@@ so we can re-do the sort after refresh
+  (setf (sorted-by o) (table-point-col (inator-point o)))
+  (call-next-method))
 
 (defun update-items (o)
   (with-accessors ((directory dired-directory)
@@ -775,6 +886,9 @@ or ‘to’ exists."
   (update-items o)
   (table-viewer-recalculate-sizes o)
   (tt-clear)
+  (when (sorted-by o)
+    (table-viewer:sort-table-in-direction o
+      (table-viewer:table-viewer-last-sort-direction o)))
   (redraw o))
 
 (defmethod await-event ((i directory-editor))
@@ -876,7 +990,7 @@ or ‘to’ exists."
       (flet ((body ()
                (with-terminal-inator (*dired* 'directory-editor
                                               :directory directory
-                                              :last *dired*)
+                                              :last-editor *dired*)
                  (setf *hidden-columns*
                        (if *simple-view* *simple-view-hidden-columns* nil))
                  (update-items *dired*)

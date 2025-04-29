@@ -13,6 +13,6 @@
     :depends-on (:dlib :opsys :keymap :char-util :terminal :inator
 		 :terminal-inator :terminal-table :table-viewer :lish :ls
 		 :view-generic :view :rl :fui :rl-widget :mkdir :theme :style
-		 :fancy-inator)
+		 :fancy-inator :rm)
     :components
     ((:file "dired")))
