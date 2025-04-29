@@ -1020,31 +1020,81 @@ i.e. the terminal is 'line buffered'."
 ; 	((= status 1)
 ; 	 (code-char (mem-ref c :unsigned-char)))))))
 
+(defvar *terminfo-keys* (make-hash-table :test #'equal)
+  "Table of keys which aren't predefined by curses.")
+
+(defun translate-terminfo-key (key)
+  (case key
+    (:kpDIV     :KP-DIVIDE)
+    (:kpMUL     :KP-MULTIPLY)
+    (:kpSUB     :KP-SUBTRACT)
+    (:kpADD     :KP-ADD)
+
+    ;; control keys
+    (:kUP5      :C-UP)
+    (:kDN5      :C-DOWN)
+    (:kLFT5     :C-LEFT)
+    (:kRIT5     :C-RIGHT)
+    (:kHOM5     :C-HOME)
+    (:kEND5     :C-END)
+    (:kPRV5     :C-PAGE-UP)
+    (:kNXT5     :C-PAGE-DOWN)
+    (:kDC5      :C-DELETE)
+
+    ;; shift control keys
+    (:kUP6      :S-C-UP)
+    (:kDN6      :S-C-DOWN)
+    (:kLFT6     :S-C-LEFT)
+    (:kRIT6     :S-C-RIGHT)
+    (:kHOM6     :S-C-HOME)
+    (:kEND6     :S-C-END)
+    (:kPRV6     :S-C-PAGE-UP)
+    (:kNXT6     :S-C-PAGE-DOWN)
+    (:kDC6      :S-C-DELETE)
+    (otherwise key)))
+
 (defun translate-key (key)
   "Fix some key names to conform to terminal naming."
   (case key
-    (:ic    :insert)
-    (:dc    :delete)
-    (:npage :page-down)
-    (:ppage :page-up)
-    (:b2    :center)
-    (:btab  :back-tab)
-    (:sdc   :s-delete)
-    (:send  :s-end)
-    (:shome :s-home)
-    (:sleft :s-left)
-    (otherwise key)))
+    (:ic         :insert)
+    (:dc         :delete)
+    (:npage      :page-down)
+    (:ppage      :page-up)
+    (:b2         :center)
+    (:btab       :back-tab)
+    (:sdc        :s-delete)
+    (:send       :s-end)
+    (:shome      :s-home)
+    (:sr         :s-up)
+    (:sf         :s-down)
+    (:sleft      :s-left)
+    (:sright     :s-right)
+    (:sprevious  :s-page-up)
+    (:snext      :s-page-down)
+    (otherwise   key)))
 
 (defun get-char ()
   "Get a lisp character or function key from curses."
   (let ((cc (getch)))
     (cond
       ((> cc #xff)
-       (function-key cc))
+       (let ((fk (function-key cc)))
+         (or (and fk (translate-key fk)) ; pre-defined curses key
+             (let ((k (gethash cc *terminfo-keys*)))
+               (or k
+                   (let ((name (keyname cc)))
+                     (cond
+                       (name
+                        (setf (gethash cc *terminfo-keys*)
+                              (translate-terminfo-key (keywordify name))))
+                       (t ;; Just return the unknown code
+                        cc))))))))
       ((and (integerp cc) (not (minusp cc)))
        (code-char cc))
-      (t ;; Just return a negative
-       cc))))
+      (t
+       (if (= cc +ERR+) ;; probably a timeout?
+           nil
+           cc)))))
 
 (defmethod terminal-get-char ((tty terminal-curses))
   "Read a character from the terminal."
@@ -1052,7 +1102,7 @@ i.e. the terminal is 'line buffered'."
 
 (defmethod terminal-get-key ((tty terminal-curses))
   "Read a character from the terminal."
-  (translate-key (get-char)))
+  (get-char))
 
 (defmethod terminal-listen-for ((tty terminal-curses) seconds)
   (let (c)
@@ -1346,4 +1396,4 @@ Only replace in START and END range."
 
 (register-terminal-type :curses 'terminal-curses)
 
-;; EOF
+;; End
