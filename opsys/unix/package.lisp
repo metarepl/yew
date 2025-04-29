@@ -365,6 +365,7 @@
    #:with-all-signals-blocked
    #:signal-mask
    #:set-signal-mask
+   #:signal-dispositions
    #:describe-signals
    #:kill
    #:killpg

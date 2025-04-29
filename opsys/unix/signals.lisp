@@ -470,19 +470,27 @@ NIL or left unspecified to block all blockable signals."
 (defsetf signal-mask set-signal-mask
   "Set the signal mask, which should be a list of signal numbers.")
 
-(defun describe-signals (&key stream)
+(defun signal-dispositions ()
+  "Return a list of (number name description disposition) for each signal."
+  (loop :with action
+    :for i :from 1 :below *signal-count*
+    :collect
+      (list i (signal-name i) (signal-description i)
+            (cond
+              ((find i `(,+SIGKILL+ ,+SIGSTOP+))
+               ;; These can't be caught.
+               "N/A")
+              (t
+	       (setf action (signal-action i))
+	       (if (pointerp action)
+		   (format nil "Handler #x~x" (pointer-address action))
+		   action))))))
+
+(defun describe-signals (&key (stream *standard-output*))
   "List the POSIX signals that are known to the operating system."
   (format stream "#  SIG~11tDescription~42tDisposition~%~
              -- ---~11t-----------~42t-----------~%")
-  (loop :for i :from 1 :below *signal-count*
-        :do (format stream "~2a ~:@(~7a~) ~30a ~a~%"
-		   i (signal-name i) (signal-description i)
-		   (if (not (find i `(,+SIGKILL+ ,+SIGSTOP+)))
-		       (let ((act (signal-action i)))
-			 (if (pointerp act)
-			     (format nil "Handler #x~x" (pointer-address act))
-			     act))
-		       "N/A"))))
+  (format stream "~:{~2a ~:@(~7a~) ~30a ~a~%~}" (signal-dispositions)))
 
 (defcfun ("kill" real-kill) :int (pid pid-t) (signal :int))
 
