@@ -2506,6 +2506,12 @@ duplicated sequences, and can have worst case O(n*m) performance."
 (defmethod (setf terminal-input-mode) (mode (tty terminal-crunch))
   (setf (terminal-input-mode (terminal-wrapped-terminal tty)) mode))
 
+(defmethod terminal-input-timeout ((tty terminal-crunch))
+  (terminal-input-timeout (terminal-wrapped-terminal tty)))
+
+(defmethod (setf terminal-input-timeout) (mode (tty terminal-crunch))
+  (setf (terminal-input-timeout (terminal-wrapped-terminal tty)) mode))
+
 (defmethod terminal-reset ((tty terminal-crunch-stream))
   "Try to reset the terminal to a sane state, without being too disruptive."
   (with-slots (fg bg attrs (wtty wrapped-terminal)) tty
