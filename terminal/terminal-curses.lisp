@@ -1136,6 +1136,15 @@ i.e. the terminal is 'line buffered'."
      (cbreak))
     (t (error "Unknown terminal input mode ~s" mode))))
 
+(defmethod terminal-input-timeout ((tty terminal-curses))
+  (slot-value tty 'terminal::input-timeout))
+
+(defmethod (setf terminal-input-timeout) (timeout (tty terminal-curses))
+  (setf (slot-value tty 'terminal::input-timeout) timeout)
+  (curses::timeout (if timeout
+                       (round (* timeout 1000))
+                       -1))) ;; No timeout
+
 (defmethod terminal-flush ((tty terminal-curses) which)
   (declare (ignore which)) ;; @@@
   (flushinp))
