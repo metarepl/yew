@@ -570,36 +570,45 @@ buffer.
       endings)))
 
 (defun print-values (value-list &optional (stream t))
-  "Print a vertical list of values. VALUE-LIST is a list of symbols whose
-values are printed. Symbols in the VALUE-LIST must either be dynamic variables
-or fbound to a function, which called with no arguments to get the value.
-Use PRINT-VALUES* if you want to print lexical variables."
-  (let ((max-len (loop :for f :in value-list
-		       :maximize (length (string f)))))
-    (loop :for f :in value-list :do
-       (format stream "~va  : ~s~%"
-	       max-len (string-capitalize f)
-	       (if (fboundp f)
-		   (apply f nil)
-		   (symbol-value f))))))
+  "Print a vertical list of values. ‘value-list’ is a list things to print,
+which can be either symbols, which if fbound are called, otherwise thier
+symbol-value is printed, or lists which are eval'd. Use ‘print-values*’ if you
+want to print lexical variables."
+  (let* ((string-list
+           (loop :for v :in value-list
+                 :collect (string-capitalize (princ-to-string v))))
+         (max-len (loop :for s :in string-list :maximize (length s))))
+    (loop
+      :for v :in value-list
+      :for s :in string-list
+      :do (format stream "~va  : ~s~%"
+	          max-len s
+	          (typecase v
+                    (null nil)
+                    (symbol (if (fboundp v) (funcall v) (symbol-value v)))
+                    (cons (eval v)))))))
 
 ;; This can do everything the unstarred version can do, but it causes
 ;; potential over-abundant code generation, which is why I'm keeping both
 ;; versions.
 (defmacro print-values* (value-list &optional (stream t))
-  "Print a vertical list of values. VALUE-LIST is an unquoted list of symbols
-whose values are printed. If the symbol is FBOUND to a function it is called
-with no arguments to get the value. Unlike PRINT-VALUES, this can print
+  "Print a vertical list of values. ‘value-list’ is an unquoted list of symbols
+whose values are printed. If the symbol is ‘fbound’ to a function it is called
+with no arguments to get the value. Unlike ‘print-values’, this can print
 lexical variables."
-  (let* ((max-len (loop :for f :in value-list
-		     :maximize (length (string f))))
+  (let* ((string-list
+           (loop :for v :in value-list
+                 :collect (string-capitalize (princ-to-string v))))
+         (max-len (loop :for s :in string-list :maximize (length s)))
 	 (spudgers
 	  (loop :with snork
-	     :for f :in value-list
-	     :do (setf snork (if (fboundp f) `(apply ',f nil) f))
+	     :for v :in value-list
+	     :for s :in string-list
+	     :do (setf snork (if (and (typep v '(or symbol function))
+                                      (fboundp v))
+                                 `(apply ',v nil) v))
 	     :collect
-	     `(format ,stream "~va  : ~s~%" ,max-len (string-capitalize ',f)
-		      ,snork))))
+	     `(format ,stream "~va  : ~s~%" ,max-len ,s ,snork))))
     `(progn ,@spudgers)))
 
 (defun print-values-of (value-list object &key (stream t) prefix (error-p t)
