@@ -1,6 +1,6 @@
-;;
-;; curses-test.lisp - Tests for the curses interface.
-;;
+;;;
+;;; curses-test.lisp - Tests for the curses interface.
+;;;
 
 (defpackage :curses-test
   (:documentation "Tests for the curses interface.")
@@ -370,18 +370,29 @@
 	  (make-blook :color 16 :y 10 :x 30 :xinc  1 :yinc 0)
 	  (make-blook :color 24 :y 20 :x 20 :xinc -1 :yinc 0)
 	  (make-blook :color 48 :y 20 :x 40 :xinc -1 :yinc -1)))
+        (wide-str "Ｙｅｓ， ｙｏｕ ｈａｖｅ ＷＩＤＥ ｃｈａｒｓ！")
 	(t-o 50) xi yi)
-    (flet ((new-blook ()
-	     (loop :do (setf xi (- (random 3) 1) yi (- (random 3) 1))
-		:while (and (= xi 0) (= yi 0)))
-	     (push (make-blook :color (* (random 7) 8)
-			       :y (random *lines*) :xinc xi
-			       :x (random *cols*)  :yinc yi) blocks)))
+    (labels ((new-blook ()
+	       (loop :do (setf xi (- (random 3) 1) yi (- (random 3) 1))
+		     :while (and (= xi 0) (= yi 0)))
+	       (push (make-blook :color (* (random 7) 8)
+			         :y (random *lines*) :xinc xi
+			         :x (random *cols*)  :yinc yi) blocks))
+             (move-center (str offset mul)
+               (move (+ (truncate *lines* 2) offset)
+                     (- (truncate *cols* 2)
+                        (truncate (* (length str) mul) 2))))
+             (center (str offset)
+               (move-center str offset 1)
+               (addstr str))
+             (wcenter (str offset)
+               (move-center str offset 2)
+               (wa str)))
       (curses::timeout t-o)
       (loop :for i :from 1 :to 2000 :do
 	 (erase)
-	 (move 0 0) (wa "Ｙｅｓ， ｙｏｕ ｈａｖｅ ＷＩＤＥ ｃｈａｒｓ！")
-	 (mvaddstr 1 0 "You should see rectangles bouncing around.")
+	 (wcenter wide-str 0)
+	 (center "You should see rectangles bouncing around." 1)
 	 (loop :for b :in blocks :do
 	    (show-blook b)
 	    (incf (blook-x b) (blook-xinc b))
@@ -469,10 +480,13 @@
        :do
        (setf c (getch))
        (addstr (format nil "~d #x~x #o~o " c c c))
-       (if (and (>= c 0) (<= c 255))
-	   (addstr (format nil "~s ~a" (code-char c)
-			   (char-name (code-char c))))
-	   (addstr (format nil "~s" (function-key c))))
+       (cond
+         ((and (>= c 0) (<= c 255))
+	  (addstr (format nil "~s ~a" (code-char c)
+			  (char-name (code-char c)))))
+         (t
+	  (addstr (format nil "~s ~s" (function-key c)
+                          (keyname c)))))
        (addch (char-code #\newline))
        (incf line)
        (when (> line (1- *lines*))
@@ -663,24 +677,33 @@
     ("Mouse 2"			. test-mouse-2)
     ))
 
+(defun menu-char (n) (digit-char n (1+ (length *test-menu*))))
+(defun menu-num (code)
+  (let ((n (digit-char-p (code-char code) (1+ (length *test-menu*)))))
+    (and n (1- n))))
+
 (defun show-menu ()
   (clear)
   (addstr (format nil " Curses Tests ~%~%"))
   (loop :with i = 1
      :for (name . nil) :in *test-menu* :do
-     (addstr (format nil "  [~d]  ~a~%" i name))
+     (addstr (format nil "  [~a]  ~a~%" (menu-char i) name))
      (incf i))
   (addstr (format nil "~%  [q]  Quit~%")))
 
 (defun menu-loop ()
-  (loop :with c :and quit-flag
+  (loop :with c :and quit-flag :and num
      :while (not quit-flag)
      :do
      (show-menu)
      (setf c (getch))
      (cond
-       ((digit-char-p (code-char c))
-	(funcall (cdr (nth (1- (- c (char-code #\0))) *test-menu*))))
+       ((setf num (menu-num c)
+              #| (digit-char-p (code-char c) (1+ (length *test-menu*))) |#
+              )
+	;; (funcall (cdr (nth (1- (- c (char-code #\0))) *test-menu*)))
+	(funcall (cdr (nth num *test-menu*)))
+        )
        ((eql #\q (code-char c))
 	(setf quit-flag t)))))
 
