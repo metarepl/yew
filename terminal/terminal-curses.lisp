@@ -1170,6 +1170,14 @@ i.e. the terminal is 'line buffered'."
   (let ((bunkle (pop *saved-positions*)))
     (move (car bunkle) (cdr bunkle))))
 
+(defmethod terminal-selection ((tty terminal-curses) &key type)
+  "Return the selection of type."
+  (declare (ignore tty type)))
+
+(defmethod (setf terminal-selection) (selection (tty terminal-curses) &key type)
+  "Set the selection of type."
+  (declare (ignore tty type)))
+
 (defmethod terminal-title ((tty terminal-curses))
   "Get the title of the terminal window."
   (declare (ignore tty)))
