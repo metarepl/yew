@@ -113,7 +113,7 @@
 	((= 2 (length dims))
 	 ;; Grayscale
 	 (case (png-bit-depth png)
-	   (8
+	   ((8 1)
 	    (loop :with pixel
 	       :for y :from 0 :below (png-height png) :do
 	       (loop :for x :from 0 :below (png-width png) :do
@@ -128,7 +128,10 @@
 			(ash (logand #xff00 (png-data-ref png y x))
 			     -8))
 		  (set-pixel array y x pixel pixel pixel +max-alpha+)
-		  )))))
+		  )))
+           (t
+            (error "I don't know how to handle bit depth of ~d in a PNG."
+                   (png-bit-depth png)))))
 	((= 3 (length dims))
 	 ;; Color, probably RGB or RGBA
 	 (case (png-color-type png)
@@ -152,7 +155,10 @@
 			     (png-data-ref png y x 2)
 			     (if use-alpha
 				 (png-data-ref png y x 3)
-				 +max-alpha+)))))))
+				 +max-alpha+)))))
+           (t
+	    (error "I don't know how to handle color type of ~a in a PNG."
+                   (png-color-type png)))))
 	(t
 	 (error "I don't know how to handle ~d dimensions in a PNG."
 		(length dims)))))
@@ -167,6 +173,7 @@
 				   :height (png-height png)
 				   :transparent transparent
 				   :data array))))))
+
 (defun write-png (image file)
   (when (> (length (image-subimages image)) 1)
     (error "PNG files don't support multiple images."))
