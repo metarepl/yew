@@ -2647,13 +2647,13 @@ handler cases."
   (terminal-finish-output tty)
   (let (result)
     (loop
-       :do (setf result (get-key tty))
+       :do (setf result (get-key tty :timeout (terminal-input-timeout tty)))
        :while (not (characterp result)))
     result))
 
 (defmethod terminal-get-key ((tty terminal-x11))
   (terminal-finish-output tty)
-  (get-key tty))
+  (get-key tty :timeout (terminal-input-timeout tty)))
 
 (defun listen-handler (&rest slots
 		       &key display event-key send-event-p &allow-other-keys)
