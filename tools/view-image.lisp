@@ -731,7 +731,7 @@ Some useful functions or macros are:
 	    (if use-serial-map
 		(map-pixels image mod-buffer last-func)
 		(pmap-pixels image mod-buffer last-func))
-	    (incf popi:n)
+	    (incf popi:n popi:inc)
 	    (rotatef image mod-buffer))
 	(condition (c)
 	  (formatted-window "~a~%" c)
@@ -739,6 +739,31 @@ Some useful functions or macros are:
 	  #| (continue) |#
 	  )))
     (invalidate-cache o)))
+
+(defun reset-n (o)
+  "Set N to 0."
+  (setf popi:n 0)
+  (message o "Reset N to 0."))
+
+(defun increment-n (o)
+  "Increment ‘n’ by ‘inc’."
+  (incf popi:n popi:inc)
+  (message o "Increment N to ~s." popi:n))
+
+(defun decrement-n (o)
+  "Decrement ‘n’ by ‘inc’."
+  (decf popi:n popi:inc)
+  (message o "Decrement N to ~s." popi:n))
+
+(defun increment-inc (o)
+  "Increment ‘inc’."
+  (incf popi:inc)
+  (message o "Increment INC to ~s." popi:inc))
+
+(defun decrement-inc (o)
+  "Decrement ‘inc’."
+  (decf popi:inc)
+  (message o "Decrement INC to ~s." popi:inc))
 
 (defmethod image-listen ((inator image-inator))
   "Return true if there is input ready."
@@ -917,6 +942,11 @@ Some useful functions or macros are:
     (,(meta-char #\=)	  . binding-of-key)
     (,(meta-char #\escape) . eval-expression)
     (#\return		  . apply-pixel-expr)
+    (:F8		  . increment-inc)
+    (:S-F8		  . decrement-inc)
+    (:F9		  . increment-n)
+    (:S-F9		  . decrement-n)
+    (:F10		  . reset-n)
     (:F12		  . apply-last-pixel-expr)
     (,(meta-char #\a)     . pixel-expr-loop)
     (:F11		  . pixel-expr-loop)

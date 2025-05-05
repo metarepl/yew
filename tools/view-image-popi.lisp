@@ -14,6 +14,7 @@ for use inside the pixel expression.")
    #:w
    #:h
    #:n
+   #:inc
    ))
 (in-package :view-image-popi)
 
@@ -41,6 +42,7 @@ for use inside the pixel expression.")
 (defvar h 0 "Image height.")
 (defvar n 0 "A convenient variable for you. Reset each new exprssion, but left
 alone otherwise, like when repeating the last expression.")
+(defvar inc 1 "The increment for ‘n’.")
 
 (defun popi-form (form)
   `(lambda (i y x p)
