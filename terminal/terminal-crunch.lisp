@@ -1266,7 +1266,7 @@ changed the screen content."
 		  ;; 	 new-x x y)
 		  (next-line)
 		  (set-char (aref (aref lines y) x) char)
-		  (when (> len 1)
+		  (when (and (> len 1) (< (1+ x) width))
 		    ;; "Underchar removal"
 		    (unset-grid-char (aref (aref lines y) (1+ x))))
 		  (setf x len))))
