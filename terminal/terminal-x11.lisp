@@ -2245,10 +2245,9 @@ If ‘in-region’ is true, constrain to the scrolling region."
        (or (equal fc "0")
 	   (string-equal fc "false")))
      0)
-    (t ;; Assume the most, because so what.
-     ;; (* 256 256 256)
+    (t
      (with-slots (window) tty
-       (drawable-depth window)))))
+       (expt 2 (drawable-depth window))))))
 
 (defmethod terminal-window-foreground ((tty terminal-x11))
   (foreground tty))
