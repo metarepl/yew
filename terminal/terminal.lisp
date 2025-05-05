@@ -404,7 +404,7 @@ current line.")
     :initform nil :type list
     :documentation "List of events enabled.")
    (input-timeout
-    :initarg :input-timeout :accessor terminal-input-timeout
+    :initarg :input-timeout
     :type (or number null) :initform nil
     :documentation "Seconds until reading from the terminal times out."))
   (:default-initargs
@@ -428,7 +428,7 @@ current line.")
    "A terminal that retains the state of it's display."))
 
 (defun has-terminal-attributes (stream)
-  "Return true if we should treat `STREAM` as if it has terminal attributes."
+  "Return true if we should treat ‘stream’ as if it has terminal attributes."
   (or
    ;; It's a straight up terminal.
    (typep stream 'terminal-stream)
@@ -441,7 +441,7 @@ current line.")
 
 ;; Unfortunately interactive-stream-p isn't adequate.
 (defun likely-a-terminal-p (stream)
-  "Return true if we guess that `STREAM` is a terminal."
+  "Return true if we guess that ‘stream’ is a terminal."
   (or
    ;; It's a straight up terminal.
    (typep stream 'terminal-stream)
@@ -451,7 +451,7 @@ current line.")
 
 (defgeneric terminal-default-device-name (type)
   (:documentation "Return the default device name that would be picked if we
-made a terminal of the given TYPE."))
+made a terminal of the given ‘type’."))
 
 (defgeneric terminal-get-size (terminal)
   (:documentation "Get the window size."))
@@ -463,7 +463,7 @@ made a terminal of the given TYPE."))
 (defgeneric terminal-get-cursor-position (terminal)
   (:documentation
    "Try to somehow get the row of the screen the cursor is on. Returns the
-two values ROW and COLUMN."))
+two values ‘row’ and ‘column’."))
 
 (defgeneric terminal-start (terminal)
   (:documentation
@@ -473,11 +473,11 @@ Return state object that should be passed to terminal-end or terminal-done."))
 (defgeneric terminal-end (terminal &optional state)
   (:documentation
    "Put the terminal back to the way it was before we called terminal-start.
-STATE should be an object returned by TERMINAL-START."))
+‘state’ should be an object returned by ‘terminal-start’."))
 
 (defgeneric terminal-done (terminal &optional state)
   (:documentation "Forget about the whole terminal thing and stuff.
-STATE should be an object returned by TERMINAL-START."))
+‘state’ should be an object returned by ‘terminal-start’."))
 
 (defgeneric terminal-reinitialize (terminal)
   (:documentation
@@ -616,21 +616,23 @@ make-instance."
   "True to have default terminal methods throw an error, which can be useful
 for development.")
 
-(defmacro deftt (name (&rest args) doc-string)
+(defmacro deftt (name (&rest args) doc-string &key setter)
   "Defines a terminal generic function along with a macro that calls that
 generic function with *TERMINAL* as it's first arg, for API prettyness."
   (let ((tt-name (symbolify (s+ "TT-" name)))
 	(tt-generic (symbolify (s+ "TERMINAL-" name)))
 	(whole-arg (gensym "DEFTT-WHOLE-ARG"))
-	;;(ignorables (remove-if (_ (char= #\& (char (string _) 0))) args)))
 	(ignorables (lambda-list-vars args :all-p t)))
     `(progn
        (defgeneric ,tt-generic (tt ,@args) (:documentation ,doc-string)
 	 (:method (tt ,@args)
 	   (declare (ignore ,@(lambda-list-vars args :all-p t))
 		    (ignorable tt))
-	   (when  *default-terminal-methods-error*
+	   (when *default-terminal-methods-error*
 	     (error "The terminal is missing a method."))))
+       ,@(if setter
+             `((defgeneric (setf ,tt-generic) (,@args ,@(car setter) tt)
+                 (:documentation ,(cadr setter)))))
        (defmacro ,tt-name (&whole ,whole-arg ,@args)
 	 (declare (ignorable ,@ignorables))
 	 ,doc-string
@@ -660,7 +662,7 @@ allowed.")
 this cannot be determined, then a newline is output anyway. fresh-line
 returns true if it outputs a newline; otherwise it returns false.")
 
-(deftt move-to (row column) "Move the cursor to ROW and COLUMN.")
+(deftt move-to (row column) "Move the cursor to ‘row’ and ‘column’.")
 
 (defun tt-format-at (row column fmt &rest args)
   (tt-move-to row column)
@@ -680,7 +682,7 @@ returns true if it outputs a newline; otherwise it returns false.")
 
 ;; @@@ I'm unsure if this is good idea. But it's very convenient.
 (defun terminal-write-span (terminal span)
-  "Output SPAN to TERMINAL. A span is attributed text as a list, as is 
+  "Output ‘span’ to ‘terminal’. A span is attributed text as a list, as is 
 handled by fatchar:span-to-fat-string."
   (terminal-write-string terminal (fatchar:span-to-fat-string span)))
 
@@ -711,20 +713,20 @@ handled by fatchar:span-to-fat-string."
 (deftt insert-line (&optional n)
   "Insert N blank lines in front of the cursor.")
 
-(deftt backward (&optional n) "Move the cursor backward N characters.")
+(deftt backward (&optional n) "Move the cursor backward ‘n’ characters.")
 
-(deftt forward (&optional n) "Move the cursor forward N character.")
+(deftt forward (&optional n) "Move the cursor forward ‘n’ characters.")
 
-(deftt up (&optional n) "Move the cursor up N rows.")
+(deftt up (&optional n) "Move the cursor up ‘n’ rows.")
 
-(deftt down (&optional n) "Move the cursor down N rows.")
+(deftt down (&optional n) "Move the cursor down ‘n’ rows.")
 
 (deftt scroll-down (n)
-  "Move the cursor down N rows. If at the bottom of the screen or scrolling
+  "Move the cursor down ‘n’ rows. If at the bottom of the screen or scrolling
 region, scroll the screen down.")
 
 (deftt scroll-up (n)
-  "Move the cursor up N rows. If at the top of the screen or scrolling region,
+  "Move the cursor up ‘n’ rows. If at the top of the screen or scrolling region,
 scroll the screen up.")
 
 (deftt scroll-screen-down (&optional n)
@@ -748,7 +750,7 @@ the cursor.")
 (deftt erase-below () "Erase everything below the row the cursor is on.")
 
 (deftt clear (&key saved-p)
-  "Erase the entire screen. If SAVED-P is true, also clear the 'saved' lines
+  "Erase the entire screen. If ‘saved-p’ is true, also clear the 'saved' lines
 scrolled off the top, if the terminal allows it")
 
 (deftt home () "Move the cursor to the first row and column.")
@@ -763,13 +765,13 @@ scrolled off the top, if the terminal allows it")
 (deftt normal () "Reset the text attributes to normal.")
 
 (deftt underline (state)
-  "Turn the underline attribute on or off, depending on the boolean STATE.")
+  "Turn the underline attribute on or off, depending on the boolean ‘state’.")
 
 (deftt bold (state)
-  "Turn the underline attribute on or off, depending on the boolean STATE.")
+  "Turn the underline attribute on or off, depending on the boolean ‘state’.")
 
 (deftt inverse (state)
-  "Turn the inverse attribute on or off, depending on the boolean STATE.")
+  "Turn the inverse attribute on or off, depending on the boolean ‘state’.")
 
 (deftt color (fg bg)
   "Set the text foreground color to ‘fg’, and the background color to ‘bg’.
@@ -782,16 +784,14 @@ set, or exactly what it's set to, depends on the terminal subclass.")
 support color, or NIL if it can't be determined.")
 
 (deftt window-foreground ()
-  "Return the window foreground color, which is probably also the default text foreground color.")
-(defgeneric (setf terminal-window-foreground) (color tt)
-  (:documentation
-   "Set the window foreground color, which is probably also the default text foreground color."))
+  "Return the window foreground color, which is probably also the default text
+foreground color."
+  :setter ((color) "Set the window foreground color, which is probably also the
+default text foreground color."))
 
 (deftt window-background ()
-  "Return the window bacground color.")
-(defgeneric (setf terminal-window-background) (color tt)
-  (:documentation
-   "Set the window background color."))
+  "Return the window bacground color."
+  :setter ((color) "Set the window background color."))
 
 (deftt beep ()
   "Make the terminal emit a sound, or perhaps flash the screen.")
@@ -807,7 +807,7 @@ Attributes are usually keywords.")
   "Turn the given ‘attribute’ on or off, according to the boolean ‘state’.")
 
 (deftt set-scrolling-region (&optional start end)
-  "Set the scrolling region starting at row START and ending at END.")
+  "Set the scrolling region starting at row ‘start’ and ending at ‘end’.")
 
 (deftt finish-output ()
   "Attempts to ensure that any buffered output is sent to the terminal.")
@@ -817,24 +817,28 @@ Attributes are usually keywords.")
 (deftt get-key () "Read a key from the terminal.")
 
 (deftt listen-for (seconds)
-  "Listen for at most N seconds or until input is available. SECONDS can be
-fractional, down to some limit. Returns true if we got an event before SECONDS
+  "Listen for at most N seconds or until input is available. ‘seconds’ can be
+fractional, down to some limit. Returns true if we got an event before ‘seconds’
 elapsed, false otherwise.")
 
 (deftt input-timeout ()
-  "Get the input timeout in seconds. Returns NIL for no timeout.")
-
-(defgeneric (setf terminal-input-timeout) (seconds tt)
-  (:documentation
+  "Get the input timeout in seconds. Returns NIL for no timeout."
+  :setter
+  ((seconds)
    "Set the input timeout to ‘seconds’. Set to NIL for no timeout."))
+
+;; Provide default implementations that just use the slot.
+(defmethod terminal-input-timeout (tt)
+  (slot-value tt 'input-timeout))
+
+(defmethod (setf terminal-input-timeout) (seconds tt)
+  (setf (slot-value tt 'input-timeout) seconds))
 
 (deftt input-mode ()
   "Accessor for the input mode. Modes are :LINE for line at time with echo
-or :CHAR for character at time with no echo.")
-
-(defgeneric (setf terminal-input-mode) (mode tt)
-  (:documentation
-   "Set the input mode to MODE. Modes are :LINE for line at time with echo
+or :CHAR for character at time with no echo."
+  :setter ((mode)
+   "Set the input mode to ‘mode’. Modes are :LINE for line at time with echo
 or :CHAR for character at time with no echo."))
 
 (deftt flush (which)
@@ -854,7 +858,8 @@ or :CHAR for character at time with no echo."))
   "Restore the cursor position, from the last saved postion.")
 
 (deftt alternate-characters (state)
-  "Turn the alternate character translation on or off, depending on the boolean STATE.")
+  "Turn the alternate character translation on or off, depending on the
+boolean ‘state’.")
 
 ;; We don't use DEFTT for these since they don't exactly mirror the generics.
 (defmacro tt-width ()
@@ -867,22 +872,19 @@ or :CHAR for character at time with no echo."))
 
 (deftt size ()
   "Return the size of the terminal window in characters aa list
-of (‘height' ‘width’).")
-
-(defgeneric (setf terminal-size) (size terminal)
-  (:documentation "Set the window size, if possible. ‘size’ should be an
-ordered-collection of which the first element is the height and the second
-element is the width."))
+of (‘height' ‘width’)."
+  :setter ((size)
+   "Set the window size, if possible. ‘size’ should be an ordered-collection of
+which the first element is the height and the second element is the width."))
 
 (deftt char-at (row col)
-  "Return the character at ROW and COL of terminal, or NIL if the  terminal
+  "Return the character at ‘row’ and ‘col’ of terminal, or NIL if the  terminal
 doesn't support it.")
 
 (deftt title ()
-  "Accessor for the terminal title, if it has one.")
-(defgeneric (setf terminal-title) (title tt)
-  (:documentation
-   "Set the terminal title to TITLE, if it has a title."))
+  "Accessor for the terminal title, if it has one."
+  :setter ((title)
+  "Set the terminal title to ‘title’, if it has a title."))
 
 (deftt selection (&key type)
   "Accessor for the terminal selection, if it has one.")
