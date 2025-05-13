@@ -311,6 +311,14 @@ debugger command."
 (defun get-command (keyword)
   (gethash keyword *debugger-commands*))
 
+(defun restart-list (&key condition inside-repl)
+  "Return the list of restartes like ‘compute-restarts’, except if ‘inside-repl’
+is true, omit the restarts from the most recent TINY-REPL. The ‘condition’ is
+passed to ‘compute-restarts’."
+  (if inside-repl
+      (rest (compute-restarts condition))
+      (compute-restarts condition)))
+
 (defun debugger-help ()
   (with-slots (term condition) *deblarg*
     (terminal-format term "Debugger help:~%")
@@ -336,7 +344,7 @@ debugger command."
 	      (:fg-white "Or just type a some lisp code."))))))
      (make-instance 'terminal-table:terminal-table-renderer)
      term :print-titles nil :trailing-spaces nil)
-    (list-restarts (cdr (compute-restarts condition)))))
+    (restart-list :condition condition :inside-repl t)))
 
 (defun debugger-snargle (arg)
   "Magic command just for me."
@@ -493,18 +501,17 @@ keep the current automatic restarts set, otherwise clear them."
 ;; handled it.
 (defun debugger-interceptor (value repl-state)
   "Handle special debugger commands, which are usually keywords."
-  (let ((restarts (cdr (compute-restarts (debugger-condition *deblarg*)))))
+  (let ((restarts (restart-list :condition (debugger-condition *deblarg*)
+                                :inside-repl t)))
     (cond
       ;; We use keywords as commands, just in case you have a variable or some
       ;; other symbol clash. I dunno. I 'spose we could use regular symbols,
       ;; and have a "print" command.
       ((typep value 'keyword)
        (let ((ks (string value)) n)
-	 ;; :r<n> restart keywords - to be compatible with CLisp
+	 ;; :r<n> restart keywords - to be compatible with CLisp and ECL
 	 (if (and (> (length ks) 1) (equal (aref ks 0) #\R)
 		  (setf n (parse-integer ks :start 1 :junk-allowed t)))
-	     ;; (invoke-restart-interactively (nth n (compute-restarts)))))
-	     ;; (format t "[Invoking restart ~d (~a)]~%" n (nth n restarts))
 	     (invoke-restart-interactively (nth n restarts))
 	     (let ((cmd (get-command value)))
 	       (when cmd
@@ -606,7 +613,7 @@ program that messes with the terminal, we can still type at the debugger."
       (with-slots (repeat-condition repeat-restart) *thread*
 	(when repeat-restart
 	  (if (typep condition (type-of repeat-condition))
-	      (do-restart repeat-restart (compute-restarts c) :keep-p t)
+	      (do-restart repeat-restart (restart-list :condition c) :keep-p t)
 	      (clear-auto-restart)))))
 	      ;; (progn
 	      ;; 	(setf repeat-restart nil
@@ -638,7 +645,7 @@ program that messes with the terminal, we can still type at the debugger."
 		(*print-pretty* nil)
 		(*print-circle* nil))
 	    (print-condition c)
-	    (list-restarts (compute-restarts c))
+	    (list-restarts (restart-list :condition c))
 	    (terminal-finish-output (debugger-term *deblarg*))
 	    (tiny-repl :interceptor #'debugger-interceptor
 		       :prompt-func #'debugger-prompt
