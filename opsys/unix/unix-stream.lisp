@@ -345,7 +345,9 @@ only happens the second time we get a zero read. Throw errors if we get 'em."
 		;; Disk is full or maybe some other bullshit?
 		(return-from %flush-buffer
 		  ;; Return the bytes written or nil if no bytes were written.
-		  (- *input-buffer-size* remaining)))
+		  ;; (- *input-buffer-size* remaining)
+                  nil
+                  ))
 	       (t
 		;; Eat some of the buffer and go again.
 		(decf remaining status)
@@ -364,7 +366,9 @@ only happens the second time we get a zero read. Throw errors if we get 'em."
 		  :format-arguments `(,handle ,output-buffer ,remaining)))))
       (when force
 	(syscall (fsync handle)))
-      (- *input-buffer-size* remaining))))
+      ;; (- *input-buffer-size* remaining)
+      (- output-position remaining)
+      )))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; character
