@@ -100,7 +100,13 @@ stream type."))
    (output-fill
     :initarg :output-fill :accessor os-stream-output-fill
     :initform 0 :type fixnum
-    :documentation "Position which the output buffer is filled to."))
+    :documentation "Position which the output buffer is filled to.")
+   (expanding
+    :initarg :expanding :accessor os-stream-expanding :type boolean
+    :initform nil
+    :documentation
+    "True to expand the output buffer. Of course you'll run out of memory if
+you don't call finish-output or force-output."))
   (:documentation
    "An os-stream that does output."))
 

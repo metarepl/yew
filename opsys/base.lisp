@@ -155,6 +155,7 @@
    #:os-stream-output-buffer
    #:os-stream-output-position
    #:os-stream-output-fill
+   #:os-stream-expanding
    #:os-io-stream
    #:os-binary-stream
    #:os-binary-input-stream

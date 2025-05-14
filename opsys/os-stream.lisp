@@ -99,7 +99,7 @@
 			 (if-exists :error if-exists-given)
 			 (if-does-not-exist :error if-does-not-exist-given)
 			 (external-format :default)
-			 share)
+			 share expanding)
 "Return a stream which reads from and/or writes to ‘filename’.
 Defined keywords:
   :DIRECTION         - one of :INPUT, :OUTPUT, :IO, or :PROBE
@@ -107,7 +107,8 @@ Defined keywords:
   :IF-EXISTS         - one of :ERROR, :NEW-VERSION, :RENAME, :RENAME-AND-DELETE,
                        :OVERWRITE, :APPEND, :SUPERSEDE or NIL
   :IF-DOES-NOT-EXIST - one of :ERROR, :CREATE or NIL
-  :SHARE             - If true, allow passing to sub-processes."
+  :SHARE             - If true, allow passing to sub-processes.
+  :EXPANDING         - True to auto-expand the output buffer."
   (declare (ignore if-exists-given if-does-not-exist-given external-format))
   ;; (let* ((type (os-stream-type-for direction element-type))
   ;; 	 (stream (make-instance (os-stream-system-type type))))
@@ -115,7 +116,8 @@ Defined keywords:
     (setf type (os-stream-type-for direction element-type))
     ;; (format t "type = ~s~%" type)
     ;; (format t "os type = ~s~%" (os-stream-system-type type))
-    (setf stream (make-instance (os-stream-system-type type)))
+    (setf stream (make-instance (os-stream-system-type type)
+                                :expanding expanding))
     ;; (format t "stream = ~s~%" stream)
     ;; @@@ Supposedly for if-exists:
     ;;   "The default is :new-version if the version component of filespec is
@@ -221,32 +223,51 @@ use of throw), the file is automatically closed."
 	   (setf position 0))))
   seq)
 
+(defun expand-buffer (stream length)
+  (with-accessors ((output-buffer os-stream-output-buffer)
+		   (output-position os-stream-output-position)) stream
+    (let ((old-buffer output-buffer))
+      ;; Make a new buffer
+      (setf output-buffer (cffi:make-shareable-byte-vector
+                           (max (+ (length output-buffer) length)
+                                (+ (length output-buffer)
+                                   (truncate (* (length output-buffer) 1.3))))))
+      ;; Copy the old buffer
+      (setf (subseq output-buffer 0 output-position) old-buffer))))
+
+(defun flush-or-expand (stream length)
+  (with-accessors ((output-buffer os-stream-output-buffer)
+		   (output-position os-stream-output-position)) stream
+    (when (= output-position (length output-buffer))
+      (cond
+        ((os-stream-expanding stream)
+         (expand-buffer stream length))
+        (t
+         (flush-buffer stream)
+         (setf output-position 0))))))
+
 ;; This is like ‘cl:write-sequence’, but for Gray streams.
 (defmethod stream-write-sequence ((stream os-binary-output-stream) seq start end
 				  &key &allow-other-keys)
   (with-accessors ((output-buffer os-stream-output-buffer)
 		   (output-position os-stream-output-position))
       stream
-    (when (= output-position (length output-buffer))
-      (flush-buffer stream)
-      (setf output-position 0))
-    (loop
-       :with left = (- (or end (length seq)) (or start 0))
-       :and pos = (or start 0)		; position in seq
-       :and copy-size
-       :while (not (zerop left))
-       :do
-	 (setf copy-size (min left (- output-position
-				      (length output-buffer)))
-	       (subseq output-buffer
-		       output-position (+ output-position copy-size))
-	       (subseq seq pos (+ pos copy-size)))
-	 (incf pos copy-size)
-	 (incf output-position copy-size)
-	 (decf left copy-size)
-	 (when (= output-position (length output-buffer))
-	   (flush-buffer stream)
-	   (setf output-position 0))))
+    (let ((left (- (or end (length seq)) (or start 0))))
+      (flush-or-expand stream left)
+      (loop
+        :with pos = (or start 0)		; position in seq
+        :and copy-size
+        :while (not (zerop left))
+        :do
+	  (setf copy-size (min left (- output-position
+				       (length output-buffer)))
+	        (subseq output-buffer
+		        output-position (+ output-position copy-size))
+	        (subseq seq pos (+ pos copy-size)))
+	  (incf pos copy-size)
+	  (incf output-position copy-size)
+	  (decf left copy-size)
+          (flush-or-expand stream left))))
   seq)
 
 (declaim (inline get-byte)
@@ -278,9 +299,7 @@ use of throw), the file is automatically closed."
   (with-accessors ((output-buffer os-stream-output-buffer)
 		   (output-position os-stream-output-position))
       stream
-    (when (= output-position (length output-buffer))
-      (flush-buffer stream)
-      (setf output-position 0))
+    (flush-or-expand stream 1)
     (setf (aref output-buffer output-position) byte)
     (incf output-position))
   byte)
@@ -489,30 +508,25 @@ use of throw), the file is automatically closed."
 (defmethod stream-write-sequence ((stream os-character-output-stream)
 				  seq start end &key &allow-other-keys)
   (with-accessors ((output-buffer os-stream-output-buffer)
-		   (output-position os-stream-output-position))
-      stream
-    (when (= output-position (length output-buffer))
-      (flush-buffer stream)
-      (setf output-position 0))
-    (loop
-       :with left = (- (or end (length seq)) (or start 0))
-       :and pos = (or start 0)		; position in seq
-       :and copy-size
-       :while (not (zerop left))
-       :do
-       ;; (setf copy-size (min left (- output-position
-       ;; 			      (length output-buffer)))
-       (setf copy-size (min left (- (length output-buffer)
-				    output-position))
-	     (subseq output-buffer
-		     output-position (+ output-position copy-size))
-	     (subseq seq pos (+ pos copy-size)))
-       (incf pos copy-size)
-       (incf output-position copy-size)
-       (decf left copy-size)
-       (when (= output-position (length output-buffer))
-	 (flush-buffer stream)
-	 (setf output-position 0))))
+		   (output-position os-stream-output-position)) stream
+    (let ((left (- (or end (length seq)) (or start 0))))
+      (flush-or-expand stream left)
+      (loop
+        :with pos = (or start 0)		; position in seq
+        :and copy-size
+        :while (not (zerop left))
+        :do
+        ;; (setf copy-size (min left (- output-position
+        ;; 			      (length output-buffer)))
+        (setf copy-size (min left (- (length output-buffer)
+				     output-position))
+	      (subseq output-buffer
+		      output-position (+ output-position copy-size))
+	      (subseq seq pos (+ pos copy-size)))
+        (incf pos copy-size)
+        (incf output-position copy-size)
+        (decf left copy-size)
+        (flush-or-expand stream left))))
   seq)
 
 ;; (declaim (inline put-char)
@@ -523,12 +537,7 @@ use of throw), the file is automatically closed."
 		   (output-position os-stream-output-position)
 		   (column os-stream-column))
       stream
-    (when (>= output-position
-	      ;; (length output-buffer)
-	      *output-buffer-size*
-	     )
-      (flush-buffer stream)
-      (setf output-position 0))
+    (flush-or-expand stream 1)
     (unless (eq (os-stream-encoding stream) :utf8)
       (error "Sorry, we don't support a non-UTF8 encoding yet."))
     (let ((oneth char))
