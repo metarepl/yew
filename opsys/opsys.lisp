@@ -299,7 +299,7 @@ actually exists.")
   "Return the operating system handle for a stream. If there is more than one
 system handle, return an arbitrary one, or the one specified by `DIRECTION`,
 which can be `:INPUT` or `:OUTPUT`. If there isn't one, return NIL."
-  #+sbcl (declare (ignore direction))
+  (declare (ignorable direction))
   (when (typep stream 'os-stream)
     (return-from stream-system-handle (os-stream-handle stream)))
   #+sbcl
@@ -363,7 +363,6 @@ which can be `:INPUT` or `:OUTPUT`. If there isn't one, return NIL."
        (multiple-value-bind (in out) (funcall *stream-handles-func* stream)
 	 (if (eql direction :output)
 	     out in)))))
-  #+excl (declare (ignore direction))
   #+excl
   (cond
     ((typep stream 'excl::terminal-simple-stream)
@@ -375,9 +374,7 @@ which can be `:INPUT` or `:OUTPUT`. If there isn't one, return NIL."
      (excl::stream-output-handle stream)))
   #+lispworks nil
   #+abcl nil
-  #+ecl (declare (ignore direction))
   #+ecl (and (typep stream 'file-stream) (ext:file-stream-fd stream))
-  #+clasp (declare (ignore direction))
   #+clasp (and (typep stream 'file-stream) (core:file-stream-fd stream))
   #-(or ccl sbcl cmu clisp lispworks abcl ecl excl clasp)
   (missing-implementation 'stream-system-handle))
