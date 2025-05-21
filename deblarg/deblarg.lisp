@@ -686,7 +686,34 @@ program that messes with the terminal, we can still type at the debugger."
   "Return true if the debugger is set to activate."
   (eq (dd-hook) 'deblarg))
 
+(defun backtrace (&key n (stream *debug-io*) truncated)
+  "Print ‘n’ stack frames to ‘stream’ which defaults to ‘*debug-io*’. Callable
+from outside the debugger. If ‘stream’ is NIL, don't print it, but instead
+return the backtrace as a string. If ‘truncated’ is true, truncate the output
+to the terminal width."
+  (let ((*deblarg* (or *deblarg* (make-deblargger))))
+    ;; @@@ Do I need to make a new method ??? because debugger-frame-top
+    ;; doesn't work since the saved-frame isn't set right.
+    ;; Why isn't the frame right inside the above make-instance??
+    #+sbcl (setf ; (debugger-current-frame *deblarg*) (sb-di:top-frame)
+                 (debugger-saved-frame *deblarg*) (sb-di:top-frame))
+    (flet ((doit ()
+             (if truncated
+                 (dd-backtrace-truncated n)
+                 (dd-backtrace n))))
+      (cond
+        (stream
+         (let ((*debug-io* stream))
+           (with-debugger-io (*deblarg*)
+             (doit))))
+        (t
+         (with-terminal-output-to-string ()
+           (when (and truncated (integerp truncated))
+             (setf (terminal-window-columns *terminal*) truncated))
+           (setf (debugger-term *deblarg*) *terminal*)
+           (doit)))))))
+
 ;; Remove temporary features
 #+tbd-has-breakpoints (d-remove-feature :tdb-has-breakpoints)
 
-;; EOF
+;; End

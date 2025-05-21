@@ -28,8 +28,7 @@ least you can type things using RL.")
    #:activate
    #:deactivate
    #:with-debugger-io
-   #:debugger-backtrace
-   #:debugger-wacktrace
+   #:backtrace
    #:invoke-command
    ))
 (in-package :deblarg)

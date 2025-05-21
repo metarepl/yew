@@ -29,7 +29,7 @@
     "Limit on the length of strings printed in things like stack traces. Should
 be an integer or NIL for unlimited.")
    (term
-    :initarg :term :accessor debugger-term  :type terminal
+    :initarg :term :accessor debugger-term #| :type terminal-stream |#
     :documentation "The terminal for debugger I/O.")
    (visual-mode
     :initarg :visual-mode :accessor debugger-visual-mode
@@ -74,7 +74,7 @@ If ‘quiet’ is true, the default method doesn't apologize."
 		       '*deblargger-implementation-class*
 		       '*deblarg*)))
     `(progn
-       (defgeneric ,generic-name (tt ,@args)
+       (defgeneric ,generic-name (debugger ,@args)
 	 (:documentation ,doc-string)
 	 (:method (d ,@args)
 	   (declare (ignore d) (ignorable ,@ignorables))
