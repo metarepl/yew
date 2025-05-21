@@ -307,7 +307,7 @@ fat-string, set unset effects to be from RENDITION."
 					      (bbox-width e)))))
 	(when (bbox-flex-width e)
 	  (let ((max-width
-		 (loop :for (pos . col) :in endings :maximize col)))
+		 (loop :for (nil . col) :in endings :maximize col)))
 	    (when (< (bbox-width e) max-width)
 	      (setf (bbox-width e) max-width))))
 	(when (bbox-flex-height e)
