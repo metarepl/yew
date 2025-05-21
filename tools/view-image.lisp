@@ -138,10 +138,8 @@
 (defgeneric image-inator-usable-p (type)
   (:documentation "Return true if an image-inator of TYPE can be used.")
   (:method ((type (eql 'image-inator)))
-    (or (equal (symbol-name (type-of *terminal*)) "TERMINAL-ANSI")
-	(equal (symbol-name (type-of *terminal*)) "TERMINAL-CRUNCH")
-	(equal (symbol-name (type-of *terminal*)) "TERMINAL-CURSES")
-	(equal (symbol-name (type-of *terminal*)) "TERMINAL-X11"))))
+    (member (find-terminal-type-for-class (type-of *terminal*))
+            '(:ansi :ansi2 :crunch :curses :x11))))
 
 (defgeneric width (inator)
   (:documentation "Return the width of the image-inator in pixels.")
