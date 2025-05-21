@@ -796,7 +796,7 @@ Some useful functions or macros are:
   (with-slots (show-mode-line) o
     (setf show-mode-line (not show-mode-line))))
 
-(defmethod open-file (o)
+(defmethod open-file ((o image-inator))
   "Open a file."
   (with-slots (image file-format (file-name file-inator::file-name)) o
     (tt-move-to 0 (1- (tt-height)))
@@ -818,7 +818,7 @@ Some useful functions or macros are:
 	)
       (tt-cursor-off))))
 
-(defmethod save-file (o)
+(defmethod save-file ((o image-inator))
   (with-slots (image file-format (file-name file-inator::file-name)) o
     (cond
       (file-name
@@ -827,7 +827,7 @@ Some useful functions or macros are:
       (t
        (save-file-as o)))))
 
-(defmethod save-file-as (o)
+(defmethod save-file-as ((o image-inator))
   (with-slots (image file-format (file-name file-inator::file-name)) o
     (prog* ((file-name (prompt o "Save as: ")))
        (when (nos:file-exists file-name)
