@@ -1433,6 +1433,13 @@ current line."
 	 (omapk (_ (collect (okey _)) (incf len)) table))
        len))))
 
+(defun trailing-whitespace-p (line position)
+  "Return true if ‘line’ has only whitespace after ‘position’."
+  (loop :for i :from position :below (olength line)
+        :when (not (oposition (osimplify (ochar line i)) *whitespace*))
+        :return nil
+        :finally (return t)))
+
 (defun history-prefix-match-ending (e &key line)
   "Return the first ending of the most recent line from history that begins with
 the current line, or NIL if there is none."
@@ -1445,9 +1452,13 @@ the current line, or NIL if there is none."
 	   (when (and (history-entry-line entry)
 		      (setf pos (osearch line (history-entry-line entry)))
 		      (zerop pos)
-		      (> (olength (history-entry-line entry)) (olength line)))
+		      (> (olength (history-entry-line entry)) (olength line))
+                      ;; Don't suggest trailing whitespace.
+                      (not (trailing-whitespace-p (history-entry-line entry)
+                                                  (olength line))))
 	     (return
-	       (osubseq (history-entry-line entry) (olength line)))))))))
+               (ostring-right-trim *whitespace*
+	         (osubseq (history-entry-line entry) (olength line))))))))))
 
 (defun complete-history (context pos all)
   (complete-list context pos all
