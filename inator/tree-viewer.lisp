@@ -650,6 +650,9 @@ been encountered."
 	      (setf top next-top))))
 	(setf current next)))))
 
+(defmethod next ((o tree-viewer))
+  (next-node o))
+
 (defun last-open-subnode (branches)
   (let ((last-node (car (last branches))))
     (if (and (node-open last-node) (node-branches last-node))
@@ -684,6 +687,9 @@ been encountered."
       (when prev
 	(setf current prev)))))
 
+(defmethod previous ((o tree-viewer))
+  (previous-node o))
+
 (defun forward-some (o &optional (n 15))
   "Go forward by a few nodes. Defaults to 15."
   (with-slots (current top bottom-node scroll-hint) o
@@ -697,11 +703,17 @@ been encountered."
        (when after-bottom
 	 (setf top (find-next-node top))))))
 
+(defmethod forward-multiple ((o tree-viewer))
+  (forward-some o))
+
 (defun backward-some (o &optional (n 15))
   "Go backward by a few nodes. Defaults to 15."
   (setf (scroll-hint o) :up)
   (loop :for i :from 1 :to n
      :while (previous-node o)))
+
+(defmethod backward-multiple ((o tree-viewer))
+  (backward-some o))
 
 (defun find-next-hierarchical-node (node)
   "Return the next node after NODE in the linearized tree."
@@ -726,6 +738,9 @@ been encountered."
 	      (setf top next-top))))
 	(setf current next)))))
 
+(defmethod forward-multiple ((o tree-viewer))
+  (next-hierarchical-node o))
+
 (defun find-previous-hierarchical-node (node)
   (let ((parent (get-parent node)))
     (when parent
@@ -748,6 +763,9 @@ been encountered."
     (let ((prev (find-previous-hierarchical-node current)))
       (when prev
 	(setf current prev)))))
+
+(defmethod backard-multiple ((o tree-viewer))
+  (previous-hierarchical-node o))
 
 ;; Page movement is approximate.
 
@@ -777,17 +795,26 @@ been encountered."
   "Shift the view all the way left."
   (setf (left o) 0))
 
+(defmethod move-to-beginning ((o tree-viewer))
+  (shift-beginning o))
+
 (defun shift-end (o)
   "Shift to the end of the rightmost content."
   (with-slots (left current-max-right) o
     (when current-max-right
       (setf left (max 0 (- current-max-right (tt-width)))))))
 
+(defmethod move-to-end ((o tree-viewer))
+  (shift-end o))
+
 (defun goto-first-node (o)
   "Go to the first node."
   (with-slots (current root top) o
     (setf current root
 	  top root)))
+
+(defmethod move-to-top ((o tree-viewer))
+  (goto-first-node o))
 
 (defun goto-bottom-node (o)
   "Go to the last node."
@@ -800,6 +827,9 @@ been encountered."
       (backward-some o (tt-height))
       (setf current last
 	    scroll-hint :down))))
+
+(defmethod move-to-bottom ((o tree-viewer))
+  (goto-bottom-node o))
 
 (defun open-path-to-node (o)
   (declare (ignore o))
@@ -868,6 +898,9 @@ been encountered."
 (defun search-forward-command (o)
   "Search open nodes forward."
   (search-tree-command o :forward))
+
+(defmethod search-command ((o tree-viewer))
+  (search-forward-command o))
 
 (defun search-backward-command (o)
   "Search open nodes backward."
