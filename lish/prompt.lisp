@@ -18,6 +18,11 @@ LISH_LEVEL environment variable.")
   (setf (rl::prompt-string e) (safety-prompt *shell*))
   (redraw-command e))
 
+(defsingle-method inator:resize ((e lish-line-editor))
+  (setf (rl::prompt-string e) (safety-prompt *shell*))
+  ;; Don't call redraw, so the screen isn't cleared when resizing the window.
+  (inator:update-display e))
+
 (defun fixed-homedir ()
   "(user-homedir-pathname) with a trailing slash removed if there was one."
   (let ((h (safe-namestring (truename (user-homedir-pathname)))))
