@@ -411,7 +411,8 @@
   (typecase c
     (simple-condition
      (apply #'show-error c
-	    (s+ "~s : " file-name (simple-condition-format-control c))
+	    (s+ "~s : " (quote-format file-name)
+                (simple-condition-format-control c))
 	    (cons file-name (simple-condition-format-arguments c)))
      ;; (continue)
      )
