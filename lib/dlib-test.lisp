@@ -93,8 +93,9 @@
   (equal "foobarbaz" (s+ "foo" "bar" "baz"))
   (equal "foobarbaz" (s+ "foo" '|bar| "baz"))
   (equal "foo:1bar:2baz:3" (s+ "foo:" 1 "bar:" 2 "baz:" 3))
-  (or (equal "-#C(0.0 3.0)=" (s+ #\- (sqrt -9) #\=))
-      (equal "-#C(0 3)=" (s+ #\- (sqrt -9) #\=)))
+  (with-muffled-notes ;; because only the first may be true at compile time
+    (or (equal "-#C(0.0 3.0)=" (s+ #\- (sqrt -9) #\=))
+        (equal "-#C(0 3)=" (s+ #\- (sqrt -9) #\=))))
   (equal "NIL" (s+ nil))
   "trim"
   (equalp #(#\a #\b #\c #\space #\space)

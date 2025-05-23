@@ -1037,17 +1037,17 @@ with the function ‘test’ which defaults to ‘eql’."
 (defun s6+ (&rest rest)
   (format nil "~{~a~}" rest))
 
-;; This seems likely to make things faster on any implementation,
-;; but probably never happens.
+;; This seems possible to make things faster on any implementation,
+;; but probably rarely happens.
 (define-compiler-macro s+ (&whole whole &rest rest)
-  "Special case for all string arguments."
+  "Special cases for all constant arguments."
   (cond
     ((null rest) (make-string 0))
     ((every #'stringp rest)
-     `(concatenate 'string ,@rest))
+     (apply #'concatenate 'string rest))
     ;; Is this a reasonable thing to do?
     ((every #'constantp rest)
-     (apply #'s+ (mapcar (lambda (x) (if (symbolp x) (symbol-value x) x)) rest)))
+     (apply #'s+ (mapcar #'eval rest)))
     (t whole)))
 
 (defparameter *ascii-whitespace*
