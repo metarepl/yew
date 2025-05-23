@@ -2515,40 +2515,40 @@ definition form, like defun. For example:
 (defparameter *dbug-facility* nil
   "Facilities to debug. A sequence of symbols or something.")
 
+(defconstant +esc+ (code-char 27))
+
+(defun dbug-print (format &rest args)
+  (typecase format
+    (string
+     (apply #'format *dbug-output* format args))
+    (keyword ;; special thingys
+     (case format
+       (:marker (format *dbug-output* "~v{-~}~%" 75 '(t)))
+       (:clear (format *dbug-output* "~c[2J~c[H" +esc+ +esc+))
+       (t
+        (format *dbug-output* "dbugf: Unknown keyword ~s~%" format))))
+    (t
+     (format *dbug-output* "dbugf: Unknown special type ~s ~s~%"
+             (type-of format) format)))
+  (finish-output *dbug-output*))
+
 (defmacro dbug (fmt &rest args)
   "Print a debugging message when debugging is turned on and maybe we're in
 the right package."
   `(when (and dlib:*dbug*
 	      (or (not *dbug-package*)
 		  (equal *dbug-package* (package-name *package*))))
-     (funcall #'format *dbug-output* ,fmt ,@args)
-     (finish-output *dbug-output*)))
+     (dbug-print ,fmt ,@args)))
 
-(defconstant +esc+ (code-char 27))
-
-(defmacro dbugf (facility fmt &rest args)
-  "Print a debugging message when debugging is turned on and maybe we're in
-the right package, and the ‘facility’ is activated."
+(defmacro dbugf (facility format &rest args)
+  "Print a message when debugging is turned on and the ‘facility’ is activated.
+‘format’ can be a format string for the ‘format’ op"
   (when (not (typep facility '(or symbol list)))
     (error "You probably forgot the facility."))
-  (with-names (format)
-    `(when (and #| dlib:*dbug* |# dlib:*dbug-facility*
+  `(when (and #| dlib:*dbug* |# dlib:*dbug-facility*
              (or (member ,facility *dbug-facility*)
                  (member :all *dbug-facility*)))
-       (let ((,format ,fmt))
-         (typecase ,format
-           (string
-            (funcall #'format *dbug-output* ,fmt ,@args))
-           (keyword ;; special thingys
-            (case ,format
-              (:marker (format *dbug-output* "~v{-~}~%" 75 '(t)))
-              (:clear (format *dbug-output* "~c[2J~c[H" +esc+ +esc+))
-              (t
-               (format *dbug-output* "dbugf: Unknown keyword ~s~%" ,format))))
-           (t
-            (format *dbug-output* "dbugf: Unknown special type ~s ~s~%"
-                    (type-of ,format) ,format))))
-       (finish-output *dbug-output*))))
+     (dbug-print ,format ,@args)))
 
 (defmacro if-dbugf ((facility) &body body)
   "Evaluate ‘body’ when debugging is turned on and maybe we're in
