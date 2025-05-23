@@ -663,7 +663,123 @@ of start and end indices."
      :collect
      (subseq sequence range-start (1+ range-end))))
 
+;; for use in with-concat for replace-subseq
+(defmacro with-vector-collector ((sequence) &body body)
+  (with-unique-names (result i total-len)
+    `(let* ((,total-len (length ,sequence))
+            (,result
+              (make-array ,total-len
+                          :fill-pointer 0
+                          :adjustable t
+                          :element-type (array-element-type ,sequence)))
+            (,i 0))
+       (declare (type fixnum ,i ,total-len))
+       (labels ((collect (from)
+                  (let ((from-len (length from)))
+                    (declare (type fixnum from-len))
+                    (when (>= (+ from-len ,i) ,total-len)
+                      (setf ,result
+                            (adjust-array ,result
+                                          (+ from-len (* ,total-len 2)))))
+                    (incf (fill-pointer ,result) from-len)
+                    (setf (subseq ,result ,i (+ ,i from-len)) from)
+                    (incf ,i from-len))))
+         ,@body)
+       ,result)))
+
+;; for replace-subseq
+(defmacro with-concat ((sequence) &body body)
+  "Concatentate elements of ‘list’ into a result of ‘type’, ‘n’ is the length
+of ‘list’. In the ‘body’ the function ‘collect’ concatenates another element.
+‘type’ can be one of 'string, 'list, or 'vector. ‘sequence’ is the reference
+sequence for creating a result type."
+  (with-unique-names (stream)
+    `(etypecase ,sequence
+       (string
+        (with-output-to-string (,stream)
+          (labels ((collect (x) (princ x ,stream)))
+            (declare (inline collect))
+            ,@body)))
+       (vector
+        (with-vector-collector (,sequence) ,@body)))))
+
+;; @@@ This is naively slow, but probably best not to use it anyway?
+(defun list-search (target list)
+  "Return the first sublist of ‘list’ that matches ‘target’, and it's position."
+  (let ((len (length target)))
+    (flet ((matches (target list)
+             (let ((count 0))
+               (and (every (lambda (a b)
+                             (prog1 (equal a b) (incf count))) target list)
+                    (= count len)))))
+      (loop
+        :for l :on list
+        :for i :from 0
+        :when (matches target l)
+          :return (values l i)))))
+
 (defun replace-subseq (target replacement sequence &key count)
+  "Return a copy of ‘sequence’ but with sub-sequences of ‘target’ replaced
+‘replacement’, up to ‘count’ times."
+  (declare (type (or fixnum null) count))
+  (cond
+    ((and (> (length target) 0) (or (not count) (> count 0)))
+     (typecase sequence
+       (list
+        (let* ((start sequence)
+               (match nil)
+               (last-match nil)
+               (pos 0)
+               (len (length target))
+               (result
+                 (loop
+                   :do
+                     (setf (values match pos) (list-search target start))
+                   :while match
+                   :when (plusp pos)
+                     :append (subseq start 0 pos)
+                   :end
+                   :append replacement
+                   :do
+                      (setf start (nthcdr len match)
+                            last-match match))))
+          (when last-match
+            (nconc result start))
+          result))
+       (t ;; vector and string version
+        (let ((pos 0)
+              (target-len (length target))
+	      (i 0)
+	      (n 0))
+          (declare
+           (type fixnum i n target-len)
+           (type (or fixnum null) pos))
+          (with-concat (sequence)
+            (cond
+              ((and count (numberp count))
+               (let ((ncount (ceiling count)))
+                 (declare (type fixnum ncount))
+	         (loop
+                   :while (setf pos (search target sequence :start2 i))
+                   :do
+                      (collect (subseq sequence i pos))
+                      (collect replacement)
+	              (setf i (+ pos target-len))
+	              (incf n)
+	           :until (>= n ncount))))
+              (t
+	       (loop
+                 :while (setf pos (search target sequence :start2 i))
+                 :do
+                    (collect (subseq sequence i pos))
+                    (collect replacement)
+	            (setf i (+ pos target-len)))))
+	    (collect (subseq sequence i)))))))
+    (t ;; zero length target, or zero count, so just copy it.
+     (copy-seq sequence))))
+
+;; old weak version
+(defun old-replace-subseq (target replacement sequence &key count)
   "Return a copy of ‘sequence’ but with sub-sequences of ‘target’ replaced
 ‘replacement’."
   (if (and (> (length target) 0) (or (not count) (> count 0)))
