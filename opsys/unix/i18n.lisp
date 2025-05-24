@@ -6,6 +6,9 @@
 
 (declaim #.`(optimize ,.(getf opsys-config::*config* :optimization-settings)))
 
+(when (eq :gnu (getf opsys-config:*config* :c-library-vendor))
+  (config-feature :os-t-glibc))
+
 (defun language ()
   "Return the system language."
   (let (lang)
@@ -334,14 +337,14 @@ is the empty string, implementations may return the empty string ("").")
     )
   :start #.(nl-item-value +LC-MONETARY+ 0))
 
-#+linux
+#+(and linux os-t-glibc)
 (define-enum-list *nl-items*
   #(#(-PAPER-HEIGHT+     "")
     #(-PAPER-WIDTH+      "")
     #(-PAPER-CODESET+    ""))
   :start #.(nl-item-value +LC-PAPER+ 0))
 
-#+linux
+#+(and linux os-t-glibc)
 (define-enum-list *nl-items*
   #(#(+NL-NAME-NAME-FMT+ "")
     #(+NL-NAME-NAME-GEN+ "")
@@ -352,7 +355,7 @@ is the empty string, implementations may return the empty string ("").")
     #(+NL-NAME-CODESET+ ""))
   :start #.(nl-item-value +LC-NAME+ 0))
 
-#+linux
+#+(and linux os-t-glibc)
 (define-enum-list *nl-items*
     #(#(+NL-ADDRESS-POSTAL-FMT+ "")
       #(+NL-ADDRESS-COUNTRY-NAME+ "")
@@ -371,7 +374,7 @@ is the empty string, implementations may return the empty string ("").")
       )
   :start #.(nl-item-value +LC-ADDRESS+ 0))
 
-#+linux
+#+(and linux os-t-glibc)
 (define-enum-list *nl-items*
     #(#(+NL-TELEPHONE-TEL-INT-FMT+ "")
       #(+NL-TELEPHONE-TEL-DOM-FMT+ "")
@@ -382,7 +385,7 @@ is the empty string, implementations may return the empty string ("").")
       )
   :start #.(nl-item-value +LC-TELEPHONE+ 0))
 
-#+linux
+#+(and linux os-t-glibc)
 (define-enum-list *nl-items*
     #(#(+NL-MEASUREMENT-MEASUREMENT+ "")
       #(+NL-MEASUREMENT-CODESET+ "")
@@ -390,7 +393,7 @@ is the empty string, implementations may return the empty string ("").")
       )
   :start #.(nl-item-value +LC-MEASUREMENT+ 0))
 
-#+linux
+#+(and linux os-t-glibc)
 (define-enum-list *nl-items*
   #(#(+NL-IDENTIFICATION-TITLE+ "")
     #(+NL-IDENTIFICATION-SOURCE+ "")
