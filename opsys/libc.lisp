@@ -403,15 +403,17 @@ it returns a “static” buffer."
 	#(+LC-COLLATE+  3 "String collation routines.")
 	#(+LC-MONETARY+ 4 "For formatting monetary values.")
 	#(+LC-MESSAGES+ 5 "For message catalogs, see catopen(3) function.")
-	#(+LC-ALL+      6 "Entire locale generally.")
-	;; GNU extensions:
-	#(+LC-PAPER+          7 "Settings related to standard paper sizes.")
-	#(+LC-NAME+           8 "Formatting of salutations for persons.")
-	#(+LC-ADDRESS+        9 "Formatting of addresses andd geography.")
-	#(+LC-TELEPHONE+      10 "Settings related to paper sizes.")
-	#(+LC-MEASUREMENT+    11 "Settings about units and measurement.")
-	#(+LC-IDENTIFICATION+ 12 "Locale metadata?")
-	#(+LC-LAST+           13 "Highest locale category + 1."))))
+	#(+LC-ALL+      6 "Entire locale generally.")))
+    (when (eq :gnu (getf opsys-config:*config* :c-library-vendor))
+      (define-to-list *lc-categories*
+        ;; GNU extensions:
+	#(#(+LC-PAPER+          7 "Settings related to standard paper sizes.")
+	  #(+LC-NAME+           8 "Formatting of salutations for persons.")
+	  #(+LC-ADDRESS+        9 "Formatting of addresses andd geography.")
+	  #(+LC-TELEPHONE+      10 "Settings related to paper sizes.")
+	  #(+LC-MEASUREMENT+    11 "Settings about units and measurement.")
+	  #(+LC-IDENTIFICATION+ 12 "Locale metadata?")
+	  #(+LC-LAST+           13 "Highest locale category + 1.")))))
 
   ;; Get rid of the fake LAST entry.
   (setf *lc-categories* (delete '+LC-LAST+ *lc-categories*)))
@@ -455,4 +457,4 @@ signaled."
     (loop :for (k . nil) :in +lc-category-alist+
        :collect (cons k (s+ "LC_" (string-upcase k)))))
 
-;; EOF
+;; End
