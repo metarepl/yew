@@ -482,6 +482,10 @@ returns a list of the branches of ‘thing’. Makes a tree of up to a depth of
     (#\V		. view-node-raw)
     (#\?		. help)
     (,(meta-char #\=)	. describe-key-briefly)
+    (:button-1-press    . move-to-and-toggle)
+    (:button-release    . ignore-event)
+    (:scroll-up         . scroll-up)
+    (:scroll-down       . scroll-down)
     (#\escape		. *tree-escape-keymap*)))
 
 (defparameter *tree-escape-keymap* (build-escape-map *tree-keymap*))
@@ -505,6 +509,10 @@ returns a list of the branches of ‘thing’. Makes a tree of up to a depth of
    (parents
     :initarg :parent :accessor parents :initform nil 
     :documentation "A table of the node parents we have encountered.")
+   (line-index
+    :initarg :line-index :accessor line-index :type hash-table
+    :initform (make-line-index)
+    :documentation "A table storing the node for a display line number.")
    (root
     :initarg :root :accessor root
     :documentation "The root node of the tree.")
@@ -962,6 +970,32 @@ is true."
 	  (sort (node-branches current) #'string<
 		:key (_ (princ-to-string (node-object _)))))))
 
+(defun ignore-event (tree-viewer)
+  (declare (ignore tree-viewer)))
+
+(defgeneric move-to-and-toggle (tree-viewer)
+  (:documentation "Move to the node of the last button press and toggle it.")
+  (:method ((o tree-viewer))
+    (with-slots (line-index current) o
+      (let* ((ev (terminal-inator-last-event-untranslated o))
+             node)
+        (when (and (typep ev 'tt-mouse-event)
+                   (setf node (gethash (tt-mouse-event-y ev) line-index)))
+	  (setf current node)
+          (toggle o))))))
+
+(defgeneric scroll-down (tree-viewer)
+  (:documentation "Scroll the tree down.")
+  (:method ((o tree-viewer))
+    (forward-some o 5)))
+
+(defgeneric scroll-up (tree-viewer)
+  (:documentation "Scroll the tree down.")
+  (:method ((o tree-viewer))
+    (backward-some o 5)))
+
+#|──────────────────────────────────────────────────────────────────────────|#
+
 (defmethod initialize-instance
     :after ((o tree-viewer) &rest initargs &key &allow-other-keys)
   "Initialize a tree-viewer."
@@ -1080,15 +1114,21 @@ output them."))
 
 (defmethod display-node :before ((node node) level)
   (declare (ignore level))
-  (with-slots (current current-position bottom-node) *viewer*
-    (when (eq node current)
-      (setf current-position (terminal-get-cursor-position *terminal*)))
+  (with-slots (current current-position bottom-node line-index) *viewer*
+    (let ((line (terminal-get-cursor-position *terminal*)))
+      (setf (gethash line line-index) node)
+      (when (eq node current)
+        (setf current-position line)))
     (setf bottom-node node)))
 
 (defmethod display-node ((node object-node) level)
   "Display an object node. The object is printed to a string as with ‘princ’,
 and indented properly for multi-line objects."
   (display-object node (node-object node) level))
+
+(defun make-line-index ()
+  "Return a new line index table."
+  (make-hash-table :size 24))
 
 (defgeneric display-tree (viewer tree level)
   (:documentation "Display a tree brower tree."))
@@ -1098,12 +1138,14 @@ and indented properly for multi-line objects."
 
 (defmethod display-tree ((o tree-viewer) tree level)
   "Display a tree."
-  (with-slots (top bottom) o
+  (with-slots (top bottom line-index) o
     ;; (let ((y (getcury *stdscr*)))
     (let ((y (terminal-get-cursor-position *terminal*)))
       (when (< y bottom)
 	(when (eq tree top)
-	  (setf *display-start* t))
+	  (setf *display-start* t)
+          (when (not (zerop (hash-table-count line-index)))
+            (setf line-index (make-line-index))))
 	(when *display-start*
 	  (display-node tree level))
 	(when (and (node-open tree) (node-branches tree))
@@ -1187,7 +1229,8 @@ and indented properly for multi-line objects."
 (defmethod event-loop :around ((o tree-viewer))
   (let ((*viewer* o)
 	(*inator* o))
-    (call-next-method)))
+    (with-enabled-events ('(:resize :mouse-buttons))
+      (call-next-method))))
 
 (defun view-tree (tree &key viewer default-action)
   "Look at ‘tree’, with expandable and collapsible branches. ‘tree’ is a tree of
@@ -1274,9 +1317,9 @@ use. ‘default-action’ is function to call for the default ‘acccept’ meth
        :if (eql :directory (nos:dir-entry-type d))
        :collect (concatenate 'string dir "/" (nos:dir-entry-name d))))
 
-(defun view-foo ()
+(defun view-foo (&optional (dir "."))
   (view-tree
-   (convert-tree (make-tree "." #'subdirs)
+   (convert-tree (make-tree dir #'subdirs)
 		 :type 'foo-node)))
 
 ;; End
