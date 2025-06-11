@@ -9,9 +9,9 @@ This module provides a few things.
   - A set of classes to construct and describe viewable trees.
   - An ‘inator’ user interface piece, to view the trees.
 
-The basic unit of the trees is the class NODE, which has NODE-BRANCHES and an
-NODE-OPEN indicator. A plain node can be made with MAKE-NODE. There are a
-number of sub-classes of NODE which provide for different ways of describing
+The basic unit of the trees is the class ‘node’, which has ‘node-branches’ and
+an ‘node-open’ indicator. A plain node can be made with ‘make-node’. There are a
+number of sub-classes of ‘node’ which provide for different ways of describing
 the tree. The class hierarchy of nodes is like:
 
   node
@@ -19,15 +19,15 @@ the tree. The class hierarchy of nodes is like:
       dynamic-ndoe
         cached-dynamic-node
 
-The OBJECT-NODE is a simple static node which provide a NODE-OBJECT. A static
-tree can be just made out of OBJECT-NODEs. You can make one with
-MAKE-OBJECT-NODE.
+The ‘object-node’ is a simple static node which provide a ‘node-object’.
+A static tree can be just made out of ‘object-node’s. You can make one with
+‘make-object-node’.
 
-A DYNAMIC-NDOE is node that creates it's sub-nodes by calling a function, in the
-slot NODE-FUNC. There is a MAKE-DYNAMIC-NODE.
+A ‘dynamic-ndoe’ is node that creates it's sub-nodes by calling a function, in
+the slot ‘node-func’. There is a ‘make-dynamic-node’.
 
-A CACHED-DYNAMIC-NDOE is a DYNAMIC-NDOE that will save the results of generating
-the branches and subsequently behave like a static OBJECT-NODE.
+A ‘cached-dynamic-ndoe’ is a ‘dynamic-ndoe’ that will save the results of
+generating the branches and subsequently behave like a static ‘object-node’.
 
 There are methods which one can specialize to change the behavior of nodes:
 
@@ -50,11 +50,11 @@ There are functions for dealing with nodes and trees:
    all-subnodes-open-p node => boolean
 
    map-tree func tree &key (max-count 10000)
-     Applies FUNC to each node in TREE, up to max-count nodes. You can set
+     Applies ‘func’ to each node in ‘tree’, up to max-count nodes. You can set
      max-count to nil to try to blow out your stack.
 
    print-tree node &key max-depth (indent 2) key
-     is mostly useful for debugging. If you don't provide a max-depth for a
+     is mostly useful for debugging. If you don't provide a ‘max-depth’ for a
      dynamic tree, you can guess the results.
 
 There are convenience functions for making trees:
@@ -62,10 +62,10 @@ There are convenience functions for making trees:
   make-tree object func &key type max-depth (test #'equal)
     Makes a tree given an object and a function that returns a list of the
     branches of the node given an object. The objects in the branches are then
-    used build sub-trees as the tree is viewed. You can provide a TYPE so one
+    used build sub-trees as the tree is viewed. You can provide a ‘type’ so one
     can build a static or dynamic tree, or some combination thereof determined
-    by the results of calling FUNC. You can limit the tree size by providing
-    MAX-DEPTH. The TEST function can be used to detect cycles.
+    by the results of calling ‘func’. You can limit the tree size by providing
+    ‘max-depth’. The ‘test’ function can be used to detect cycles.
 
 The module also provides methods to customize the display of the tree, in
 general, or for different node types. These are the display methods.
@@ -78,14 +78,14 @@ general, or for different node types. These are the display methods.
    display-tree
 
 Not all of them will be useful to a customizing given node type.
-These methods may need to access the current viewer INATOR in *VIEWER*.
+These methods may need to access the current viewer ‘inator’ in *viewer*.
 
-Once you have a tree all set up, you can call VIEW-TREE:
+Once you have a tree all set up, you can call ‘view-tree’:
 
   view-tree (tree &key viewer default-action)
 
-which fires up an INATOR, of which you can roll your own with the VIEWER, and
-which can be customized by the usual set of INATOR-isms, keymaps, display
+which fires up an ‘inator’, of which you can roll your own with the ‘viewer’,
+and which can be customized by the usual set of ‘inator’-isms, keymaps, display
 methods, and the like.
 ")
   (:nicknames :tb)
@@ -122,8 +122,8 @@ methods, and the like.
 ;; somewhat difficult to use. I'd like to try to imagine easier to use
 ;; interface, while keeping the flexibility and features.
 ;;
-;; Some real documentation and simple examples might go a long way towards making
-;; it easier to use.
+;; Some real documentation and simple examples might go a long way towards
+;; making it easier to use.
 
 (defclass node ()
   ((branches
@@ -202,7 +202,7 @@ methods, and the like.
   ((func
     :initarg :func :accessor node-func
     :documentation
-    "A function that given an OBJECT generates a list of branch objects
+    "A function that given an ‘object’ generates a list of branch objects
 or nodes."))
   (:default-initargs
    :func nil
@@ -233,11 +233,9 @@ function that generates the branches."))
   (not (null (node-func node))))
 
 (defun make-dynamic-tree (thing func)
-  "Return a dynamic tree for THING, where FUNC is a function (FUNC THING)
-which returns a list of the branches of THING."
-  ;; (make-dynamic-node :object thing :func func :open t)
-  (make-dynamic-node :object thing :func func :open nil)
-  )
+  "Return a dynamic tree for ‘thing’, where ‘func’ is a function (func thing)
+which returns a list of the branches of ‘thing’."
+  (make-dynamic-node :object thing :func func :open nil))
 
 ;; Dynamic cached node
 
@@ -368,16 +366,18 @@ other tree types."))
 			:indent indent :max-depth max-depth :key key)))))
 
 (defun print-tree (tree &key max-depth (indent 2) key)
-  "Print a tree up to a depth of MAX-DEPTH. Indent by INDENT spaces for every level. INDENT defaults to 2. Apply KEY function to each element before printing."
+  "Print a tree up to a depth of ‘max-depth’. Indent by ‘indent’ spaces for
+every level. ‘indent’ defaults to 2. Apply ‘key’ function to each element before
+printing."
   (%print-tree tree :max-depth max-depth :indent indent :key key))
 
 (defun %make-tree (thing func &key max-depth (test #'equal)
 				(depth 0) (flat '()))
-  "Generate a list based tree for THING, where FUNC is a function (FUNC THING)
-which returns a list of the branches of THING. Makes a tree of up to a depth
-of MAX-DEPTH. TEST is used to compare THINGS. TEST defaults to EQUAL. DEPTH is
-the current depth in the tree, and FLAT is a flat list of things encountered
-to prevent following infinite cycles."
+  "Generate a list based tree for ‘thing’, where ‘func’ is a function
+(func thing) which returns a list of the branches of ‘thing’. Makes a tree of
+up to a depth of ‘max-depth’. ‘test’ is used to compare ‘thing’s. ‘test’
+defaults to ‘equal’. ‘depth’ is the current depth in the tree, and ‘flat’ is a
+flat list of things encountered to prevent following infinite cycles."
   (declare (ignore test))
   (when (and max-depth (> depth max-depth))
     (return-from %make-tree nil))
@@ -398,12 +398,12 @@ to prevent following infinite cycles."
 ;; I'm not sure this works or is useful?
 (defun %make-tree-with-type (thing func type &key max-depth (test #'equal)
 					  (depth 0) (flat '()))
-  "Generate a tree for THING, where FUNC is a function (FUNC THING) which
-returns a list of the branches of THING. Makes a tree of up to a depth of
-MAX-DEPTH. TEST is used to compare THINGS. TEST defaults to EQUAL. DEPTH is
-the current depth in the tree, and FLAT is a flat list of things encountered
-to prevent following infinite cycles. TYPE must be a node or a subclass
-of node."
+  "Generate a tree for ‘thing’, where ‘func’ is a function (func thing) which
+returns a list of the branches of ‘thing’. Makes a tree of up to a depth of
+‘max-depth’. ‘test’ is used to compare ‘thing’s. ‘test’ defaults to ‘equal’.
+‘depth’ is the current depth in the tree, and ‘flat’ is a flat list of things
+encountered to prevent following infinite cycles. ‘type’ must be a node or a
+subclass of node."
   (when (and max-depth (> depth max-depth))
     (return-from %make-tree-with-type nil))
   (let ((tree (make-instance type))
@@ -422,9 +422,9 @@ of node."
     tree))
 
 (defun make-tree (thing func &key max-depth (test #'equal) type)
-  "Generate a tree for THING, where FUNC is a function (FUNC THING) which ~
-returns a list of the branches of THING. Makes a tree of up to a depth of ~
-MAX-DEPTH. TEST is used to compare THINGS. TEST defaults to EQUAL."
+  "Generate a tree for ‘thing’, where ‘func’ is a function (func thing) which
+returns a list of the branches of ‘thing’. Makes a tree of up to a depth of
+‘max-depth’. ‘test’ is used to compare ‘thing’s. ‘test’ defaults to ‘equal’."
   (if type
       (%make-tree-with-type thing func type :max-depth max-depth :test test)
       (%make-tree thing func :max-depth max-depth :test test)))
@@ -562,12 +562,12 @@ MAX-DEPTH. TEST is used to compare THINGS. TEST defaults to EQUAL."
   "The current tree viewer.")
 
 (defun get-parent (node)
-  "Return the parent of the given NODE in the current tree-viewer, if it's
+  "Return the parent of the given ‘node’ in the current tree-viewer, if it's
 been encountered."
   (gethash node (parents *viewer*)))
 
 (defun set-parent (node parent)
-  "Set the PARENT of the given NODE in the current tree-viewer."
+  "Set the ‘parent’ of the given ‘node’ in the current tree-viewer."
   (setf (gethash node (parents *viewer*)) parent))
 
 (defun pick-object (o)
@@ -615,7 +615,7 @@ been encountered."
   (close-all-subnodes (current o)))
 
 (defun node-after-child (parent child)
-  "Retun the node after CHILD in the PARENT, or NIL is there is none."
+  "Retun the node after ‘child’ in the ‘parent’, or NIL is there is none."
   (loop :with is-next
      :for n :in (node-branches parent) :do
      (cond
@@ -626,7 +626,7 @@ been encountered."
   nil)
 
 (defun find-next-node (node)
-  "Return the next node after NODE in the linearized tree."
+  "Return the next node after ‘node’ in the linearized tree."
   (if (and (node-open node) (node-branches node))
       (first (node-branches node))
       (let ((parent (get-parent node))
@@ -716,7 +716,7 @@ been encountered."
   (backward-some o))
 
 (defun find-next-hierarchical-node (node)
-  "Return the next node after NODE in the linearized tree."
+  "Return the next node after ‘node’ in the linearized tree."
   (let ((parent (get-parent node))
 	(child node))
     (loop :while parent :do
@@ -1026,8 +1026,8 @@ is true."
 (defgeneric display-node-line (node line)
   (:documentation
    "Display a line of node output.
-    If you don't use display-node-line to display your content, you should
-    handle the LEFT offset yourself, if you want left/right scrolling."))
+    If you don't use ‘display-node-line’ to display your content, you should
+    handle the ‘left’ offset yourself, if you want left/right scrolling."))
 
 ;; @@@ probably olength and osubseq in here should be in terms of grid cells
 ;; not cheracter codes, so somehow using display-length.
@@ -1074,8 +1074,8 @@ with PRINC, and indented properly for multi-line objects."
 
 (defgeneric display-node (node level)
   (:documentation "Display a node.
-If you make your own display-node method, you can use display-indent, and
-display-prefix to generate line strings, and then use display-node-line, to
+If you make your own ‘display-node’ method, you can use ‘display-indent’, and
+‘display-prefix’ to generate line strings, and then use ‘display-node-line’, to
 output them."))
 
 (defmethod display-node :before ((node node) level)
@@ -1086,7 +1086,7 @@ output them."))
     (setf bottom-node node)))
 
 (defmethod display-node ((node object-node) level)
-  "Display an object node. The object is printed to a string as with PRINC,
+  "Display an object node. The object is printed to a string as with ‘princ’,
 and indented properly for multi-line objects."
   (display-object node (node-object node) level))
 
@@ -1268,7 +1268,7 @@ use. ‘default-action’ is function to call for the default ‘acccept’ meth
       (display-node-line node string))))
 
 (defun subdirs (dir)
-  "Generating function for filesystem tree starting at DIR."
+  "Generating function for filesystem tree starting at ‘dir’."
     (loop :for d :in (ignore-errors
 		       (nos:read-directory :dir dir :full t :omit-hidden t))
        :if (eql :directory (nos:dir-entry-type d))
