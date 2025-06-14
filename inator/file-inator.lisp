@@ -4,7 +4,7 @@
 
 (defpackage :file-inator
   (:documentation "Inators that use files.")
-  (:use :cl :dlib :inator :keymap :char-util)
+  (:use :cl :dlib :inator :keymap :char-util :view-generic)
   (:export
    ;; Classes
    #:file-inator
@@ -88,12 +88,22 @@
 
 (defgeneric save-file (file-inator)
   (:documentation "Save the current file."))
+
 (defgeneric save-file-as (file-inator)
   (:documentation "Save the current file as a different name."))
+
 (defgeneric revert-file (file-inator)
   (:documentation "Revert the current buffer"))
+
 (defgeneric open-file (file-inator)
-  (:documentation "Open a file."))
+  (:documentation "Open a file.")
+  (:method (inator)
+    ;; @@@ doesn't work yet because terminal-inator:prompt would need rl
+    (let ((file (prompt inator "Open file: ")))
+      (handler-case
+          (view file)
+        (error (c)
+          (message inator "Can't open file: ~a~%~a" file c))))))
 
 ;; This doesn't really have to be an inator specific thing, but it is useful
 ;; for them. The names of the restarts _do_ have to come from somewhere.

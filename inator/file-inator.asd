@@ -10,6 +10,6 @@
     :license            "GPL-3.0-only"
     :source-control	:git
     :long-description   "An inator that uses files."
-    :depends-on (:dlib :inator :keymap :char-util)
+    :depends-on (:dlib :inator :keymap :char-util :view-generic)
     :components
     ((:file "file-inator")))
