@@ -739,6 +739,10 @@ Some useful functions or macros are:
 	  )))
     (invalidate-cache o)))
 
+(defun decrement-and-apply (o)
+  (decf popi:n (* popi:inc 2))
+  (apply-last-pixel-expr o))
+
 (defun reset-n (o)
   "Set N to 0."
   (setf popi:n 0)
@@ -947,6 +951,7 @@ Some useful functions or macros are:
     (:S-F9		  . decrement-n)
     (:F10		  . reset-n)
     (:F12		  . apply-last-pixel-expr)
+    (:S-F12		  . decrement-and-apply)
     (,(meta-char #\a)     . pixel-expr-loop)
     (:F11		  . pixel-expr-loop)
     (,(meta-char #\m)     . toggle-mode-line)
