@@ -30,6 +30,8 @@ The shell command takes any number of file names.
    #:*binary-pager-prompt*
    #:*empty-indicator*
    #:*default-mutate-function*
+   #:*default-byte-style-function*
+   #:byte-style-gray #:byte-style-green #:byte-style-ascii #:byte-style-spectrum
    #:page
    #:page-thing
    ;; Main entry points
@@ -54,6 +56,9 @@ The shell command takes any number of file names.
 
 (defparameter *default-mutate-function* nil
   "Default line mutator function for new pagers.")
+
+(defparameter *default-byte-style-function* nil
+  "Default byte style function for new pagers.")
 
 ;; Since *prompt* is taken on some implementations.
 (defvar *pager-prompt* nil
@@ -352,6 +357,11 @@ from theme value (:program :empty-line-indicator :style)")
     :initarg :position-broken :accessor pager-position-broken :type boolean
     :initform nil
     :documentation "True if file-postion is wrong.")
+   (byte-style-function
+    :initarg :byte-style-function :accessor pager-byte-style-function
+    :initform nil
+    :documentation "Function to style bytes in binary mode. Takes a byte and a
+fatchar and sets the fatchar to the desired rendition for the byte.")
    ;; (start-offset
    ;;  :initarg :start-offset :accessor binary-pager-start-offset
    ;;  :initform 0 :type fixnum
@@ -359,7 +369,8 @@ from theme value (:program :empty-line-indicator :style)")
    ;;  "The offset of the start of the buffer, so it acts like a ring buffer.")
    )
   (:default-initargs
-   :binary t)
+   :binary t
+   :byte-style-function *default-byte-style-function*)
   (:documentation "Pager for binary data."))
 
 (defvar *pager* nil
@@ -417,7 +428,8 @@ but perhaps reuse some resources."))
 	(pager-buffer-start o) 0
 	(pager-byte-count o) 0
 	(pager-byte-pos o) 0
-        (pager-wrong-size o) nil))
+        (pager-wrong-size o) nil
+        (pager-byte-style-function o) nil))
 
 (define-condition user-error (simple-error)
   ()
@@ -1205,7 +1217,7 @@ end."
   (tt-move-to 0 0)
   (tt-erase-below)
   (with-slots (byte-pos buffer buffer-start left page-size color-bytes message
-	       show-modeline search-string search-match-char)
+	       show-modeline search-string search-match-char byte-style-function)
       pager
     (get-theme-settings pager)
     (let ((y 0)
@@ -1214,7 +1226,8 @@ end."
 	  (printable (make-fat-string-output-stream))
 	  (ranges (search-byte-ranges pager search-string))
 	  (in-search nil)
-          (blue-dot (make-fatchar :c #\. :fg :blue)))
+          (blue-dot (make-fatchar :c #\. :fg :blue))
+          (rendition (when byte-style-function (make-fatchar))))
       (assert (>= byte-pos buffer-start))
       (loop
 	 :for i :from (- byte-pos buffer-start) :below (length buffer)
@@ -1227,10 +1240,15 @@ end."
 	      (tt-color (fatchar-fg search-match-char)
 			(fatchar-bg search-match-char)))
 	     (color-bytes
-	      (tt-color (if (> (aref buffer i) 128)
-			    :black
-			    :white)
-			(vector :gray8 (aref buffer i))))
+              (cond
+                (byte-style-function
+                 (funcall byte-style-function (aref buffer i) rendition)
+                 (tt-set-rendition rendition))
+                (t
+	         (tt-color (if (> (aref buffer i) 128)
+			       :black
+			       :white)
+			   (vector :gray8 (aref buffer i))))))
 	     (t
 	      (tt-color :green :black)))
 	   (tt-format "~2,'0x " (aref buffer i))
@@ -2379,17 +2397,69 @@ more files."
       (t
        (set-key key-seq cmd (inator-keymap pager))))))
 
-(defun set-mutate-command (pager)
-  "Set the mutate function interactively."
-  (let* ((cmd (ask-for-function "Mutate function: ")))
+(defun set-mutate-function (pager name slot)
+  (let* ((cmd (ask-for-function (format nil "~@(~a~): " name))))
     (case cmd
       (:empty
-       (message pager "Input empty. Unsetting mutate function.")
-       (setf (pager-mutate-function pager) nil))
+       (message pager "Input empty. Unsetting ~a." name)
+       (setf (slot-value pager slot) nil))
       ((nil)
        (message pager "Not a function."))
       (t
-       (setf (pager-mutate-function pager) cmd)))))
+       (setf (slot-value pager slot) cmd)))))
+
+(defgeneric set-mutate-command (pager)
+  (:documentation "Set the mutate function interactively.")
+  (:method ((o text-pager))
+    (set-mutate-function o "mutate function" 'mutate-function))
+  (:method ((o binary-pager))
+    (set-mutate-function o "byte style function" 'byte-style-function)))
+
+(defun byte-style-gray (byte c)
+  (setf (fatchar-bg c) (vector :gray8 byte)))
+
+(defun byte-style-green (byte c)
+  (setf (fatchar-bg c) (vector :rgb8 0 byte 0)))
+
+(defun byte-style-ascii (byte c)
+  (setf (fatchar-fg c) :green)
+  (cond
+    ;; control char
+    ((<= byte 31)
+     (setf (fatchar-bg c)
+           (vector :rgb8 (+ 127 (round (* byte 128) 31)) 0 0))) ; reddish
+    ;; space
+    ((= byte 32)
+     (setf (fatchar-bg c) :black))
+    ;; printing
+    ((< 32 byte 127)
+     (let ((v (+ 127 (round (* (- byte 32) 128) 94))))
+       (setf (fatchar-bg c) (vector :rgb8 v v v) ; light gray
+             (fatchar-fg c) :black)))
+    ;; delete
+    ((= byte 127)
+     (setf (fatchar-bg c) :red))
+    ;; useless?
+    ((< 127 byte 160)
+     (setf (fatchar-bg c)
+           (vector :rgb8 0 0 (+ 127 (round (* (- byte 128) 128) 31)))))
+    ;; non-breaking space
+    ((= byte 160)
+     (setf (fatchar-bg c) :magenta))
+    ;; latin1 printing
+    ((< 160 byte 256)
+     (let ((v (- 256 byte)))
+       (setf (fatchar-bg c) (vector :rgb 0 v v) ; cyan-ish
+             (fatchar-fg c) :black)))))
+
+(defun byte-style-spectrum (byte c)
+  (case byte
+    (0 (setf (fatchar-bg c) :black (fatchar-fg c) :white))
+    (1 (setf (fatchar-bg c) :white (fatchar-fg c) :black))
+    (otherwise
+     (let ((hue (round (* byte 360) 255)))
+       (setf (fatchar-bg c) (dcolor:convert-color-to (vector :hsv hue 1 1) :rgb8)
+             (fatchar-fg c) :black)))))
 
 (defun eval-expression-command (pager)
   "Prompt for an expression an evaluate it."
