@@ -502,8 +502,8 @@ work. Pressing #\Q will invoke a QUIT restart."
     (test-char #x00a3 "UK pound sign"))))         ; £
 
 (defun draw-box (x y width height &key string)
-  "Draw a box at X Y of WIDTH and HEIGHT. STRING a string of WIDTH to use for
-drawing, which will get overwritten."
+  "Draw a box at ‘x’ ‘y’ of ‘width’ and ‘height’. ‘string’ is a string of
+‘width’ to use for drawing, which will get overwritten."
   (let* ((str-len (- width 2))
          (str (if string
                   (fill string (code-char #x2500) :end str-len)
@@ -1006,35 +1006,43 @@ drawing, which will get overwritten."
               :while (and (= xi 0) (= yi 0)))
            (push (make-blook :color (random-color)
                              :y (random (z-height)) :xinc xi
-                             :x (random (z-width))  :yinc yi) blocks)))
-      (with-input-timeout (t-o)
-        (loop ;; :for i :from 1 :to 2000 :do
-          (tt-move-to 0 0)
-          (tt-erase-below)
-          (center "Ｙｅｓ， ｙｏｕ ｈａｖｅ ＷＩＤＥ ｃｈａｒｓ！" 0)
-          (center "You should see rectangles bouncing around." 1)
-          (center "Press 'n' to add more blocks, 'q' to quit." 2)
-          (loop :for b :in blocks :do
-             (show-blook b)
-             (incf (blook-x b) (blook-xinc b))
-             (incf (blook-y b) (blook-yinc b))
-             (when (<= (blook-x b) 0)               (setf (blook-xinc b) 1))
-             (when (>= (blook-x b) (- (z-width) 8))  (setf (blook-xinc b) -1))
-             (when (<= (blook-y b) 0)               (setf (blook-yinc b) 1))
-             (when (>= (blook-y b) (- (z-height) 7)) (setf (blook-yinc b) -1)))
-          (tt-finish-output)
-
-          (when (setf c (tt-get-key))
-           (case c
-             (#\q (return))
-             (#\n (new-blook))
-             (#\p (setf (tt-input-timeout)
-                        (if (tt-input-timeout)
-                            (prog1 nil (setf t-o (tt-input-timeout)))
-                            t-o)))
-             (#\- (when (>= (tt-input-timeout) .01)
-                    (decf (tt-input-timeout) .01)))
-             (#\+ (incf (tt-input-timeout) .01)))))))))
+                             :x (random (z-width))  :yinc yi) blocks))
+         (fill-screen-with (c)
+           (loop :for y :from 0 :below (z-height) :do
+             (loop :for x :from 0 :below (z-width) :by 2 :do
+               (tt-write-char-at y x c)))))
+      (with-immediate ()
+        (with-terminal-input-timeout (t-o)
+          (uos::with-terminal-signals ()
+          (loop ;; :for i :from 1 :to 2000 :do
+            (tt-move-to 0 0)
+            (tt-erase-below)
+            (fill-screen-with (code-char #x3007)) ; 〇
+            (center "Ｙｅｓ， ｙｏｕ ｈａｖｅ ＷＩＤＥ ｃｈａｒｓ！" 0)
+            (center "You should see rectangles bouncing around." 1)
+            (center "Press 'n' to add more blocks, 'q' to quit." 2)
+            (loop :for b :in blocks :do
+               (show-blook b)
+               (incf (blook-x b) (blook-xinc b))
+               (incf (blook-y b) (blook-yinc b))
+               (when (<= (blook-x b) 0)               (setf (blook-xinc b) 1))
+               (when (>= (blook-x b) (- (z-width) 8))  (setf (blook-xinc b) -1))
+               (when (<= (blook-y b) 0)               (setf (blook-yinc b) 1))
+               (when (>= (blook-y b) (- (z-height) 7)) (setf (blook-yinc b) -1)))
+            (tt-finish-output)
+            (when (setf c (tt-get-key))
+             (case c
+               (#\q (return))
+               (#\n (new-blook))
+               (#.(ctrl #\L)
+                (tt-clear))
+               (#\p (setf (tt-input-timeout)
+                          (if (tt-input-timeout)
+                              (prog1 nil (setf t-o (tt-input-timeout)))
+                              t-o)))
+               (#\- (when (>= (tt-input-timeout) .01)
+                      (decf (tt-input-timeout) .01)))
+               (#\+ (incf (tt-input-timeout) .01)))))))))))
 
 (defun show-real-pallet ()
   "Show the terminal's real pallet directly."
@@ -1079,7 +1087,7 @@ drawing, which will get overwritten."
   (tt-normal))
 
 (defun color-cube (n func)
-  "Output an N * N * N color cube, defined by FUNC."
+  "Output an ‘n’ * ‘n’ * ‘n’ color cube, defined by ‘func’."
   (let (r-val g-val b-val)
     (tt-format "~%~%~d * ~:*~d * ~:*~d cube:~%" n)
     (loop :for r :from 0 :below n :do
@@ -1097,7 +1105,7 @@ drawing, which will get overwritten."
     (tt-normal)))
 
 (defun gray-ramp (n func)
-  "Output a gray ramp of length N, defined by FUNC."
+  "Output a gray ramp of length ‘n’, defined by ‘func’."
   (tt-format "~%~d gray ramp:~%" n)
   (loop :with value
      :for g :from 0 :below n :do
@@ -1133,7 +1141,7 @@ drawing, which will get overwritten."
 
 (defun draw-rgb-colors ()
   "Test to see if the terminal can handle a lot of RGB colors."
-  (let* ((rows (- (z-height) 1))
+  (let* ((rows (z-height))
          (cols (z-width))
          (blue-step (/ 255.0 rows))
          (red-green-step (/ 255.0 cols))
@@ -1186,8 +1194,23 @@ drawing, which will get overwritten."
       ;;        )
       ;; (dbugf :bloop "(~2,'0d ~2,'0d) [~2,'0x ~2,'0x ~2,'0x]~%" x y r g b)
       ;; (center "Press Q to quit." 1)
-      (incf i))
+      (incf i)
+      (when (zerop (mod i 1000))
+        (tt-finish-output)))
     (tt-color :default :default)))
+
+;; @@@ make a tt-erase-region
+(defun erase-region (top left bottom right)
+  ;; clip it
+  (let ((w (1- (tt-width)))
+        (h (1- (tt-height))))
+    (setf top (min (max 0 top) h)
+          left (min (max 0 left) w)
+          bottom (max 0 (min h bottom))
+          right (max 0 (min w right)))
+    (loop :for y :from top :to bottom :do
+      (loop :for x :from left :to right :do
+        (tt-write-char-at y x #\space)))))
 
 (defun test-mouse ()
   (tt-home)
@@ -1196,17 +1219,20 @@ drawing, which will get overwritten."
   (tt-write-line "'m' - Toggle motion events")
   (tt-write-line "'c' - Clear the screen")
   (tt-write-line "'q' - Quit")
-  (flet ((clear-modeline ()
-           (tt-move-to (1- (z-height)) 0)
-           (tt-color :default :default)
-           (tt-erase-to-eol))
-         (write-modeline (e)
-           (tt-move-to (1- (z-height)) 0)
-           (tt-color :default :default)
-           (tt-erase-to-eol)
-           (tt-format "~s" e)))
-    (let ((events-type :mouse-buttons))
-    (unwind-protect
+  (let ((events-type :mouse-buttons)
+        (modeline-width 0))
+    (flet ((clear-modeline ()
+             (tt-move-to (1- (z-height)) 0)
+             (tt-color :default :default)
+             (erase-region (1- (z-height)) 0 (1- (z-height))
+                           (1- modeline-width)))
+           (write-modeline (e)
+             (tt-move-to (1- (z-height)) 0)
+             (tt-color :default :default)
+             (let ((mm (format nil "~s" e)))
+               (setf modeline-width (display-length mm))
+               (tt-write-string mm))))
+      (unwind-protect
          (with-immediate ()
            (tt-enable-events events-type)
            (loop :with e :and color = :default :and quit-flag
@@ -1259,9 +1285,9 @@ drawing, which will get overwritten."
                    ((eql e #\c)
                     (tt-clear)))))
               (tt-finish-output)))
-      ;; disable both just in case
-      (tt-disable-events :mouse-motion)
-      (tt-disable-events :mouse-buttons)))))
+        ;; disable both just in case
+        (tt-disable-events :mouse-motion)
+        (tt-disable-events :mouse-buttons)))))
 
 (defun test-input ()
   (tt-home)
@@ -1368,8 +1394,8 @@ drawing, which will get overwritten."
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defmacro with-maybe-new-terminal ((class no-new) &body body)
-    "Evaluate the BODY but try not to make a new terminal if the class is the
-same as the current and NO-NEW is true."
+    "Evaluate the ‘body’ but try not to make a new terminal if the class is the
+same as the current and ‘no-new’ is true."
     (with-unique-names (thunk class-value)
       `(let ((,class-value ,class))
          (flet ((,thunk () ,@body))
@@ -1401,7 +1427,7 @@ same as the current and NO-NEW is true."
       (format t "~%All done.~%"))))
 
 (defun show-menu (menu current)
-  "Display the MENU with keys for invoking the items."
+  "Display the ‘menu’ with keys for invoking the items."
   (with-slots (name items) menu
     (tt-home)
     (tt-erase-below)
@@ -1419,7 +1445,7 @@ same as the current and NO-NEW is true."
     (tt-format "  [q] Quit. [space] Run the next test. [^L] Redraw the screen. ~%")))
 
 (defun do-menu-item (item)
-  "Either call the function or enter the menu bound to the symbol ITEM."
+  "Either call the function or enter the menu bound to the symbol ‘item’."
   (check-type item symbol)
   (cond
     ((fboundp item) (funcall item))
@@ -1457,6 +1483,9 @@ same as the current and NO-NEW is true."
           ((:down #.(ctrl #\N))
            (when (< current (1- (length (menu-items menu))))
              (incf current)))
+          (#\!
+           (when (find-package :tiny-repl)
+             (symbol-call :tiny-repl :tiny-repl :terminal *terminal*)))
           (#\page
            (tt-clear)))))))
 
