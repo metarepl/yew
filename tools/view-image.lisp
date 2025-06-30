@@ -474,14 +474,15 @@ the first time it fails to identify the image."
 (defun visit-file (o file)
   (with-slots (file-list file-index image file-format
                (file-name file-inator::file-name)) o
-    (let ((old-image image))
-      (setf file-name file)
-      (with-image-error-handling (file-name)
-	(setf (values image file-format)
-	      (perserverant-read-image file-name)))
-      (clear-image o)
-      (when old-image
-	(reset-image o)))))
+    (when (not (equal file file-name))
+      (let ((old-image image))
+        (setf file-name file)
+        (with-image-error-handling (file-name)
+	  (setf (values image file-format)
+	        (perserverant-read-image file-name)))
+        (clear-image o)
+        (when old-image
+	  (reset-image o))))))
 
 (defun visit-first-file (o)
   (visit-file o (oelt (image-inator-file-list o) 0)))
@@ -679,42 +680,42 @@ Some useful functions or macros are:
 	(*package* (find-package :popi)))
     (declare (ignorable warns fails))
     (catch 'flanky
-      (handler-case
-	  (progn
-	    ;;(setf form (list (read-from-string (rl:rl :prompt ": ") nil nil))
-	    (setf raw-form (read-from-string
-			      (rl-widget:widget-read
-			       :width 60 :height 2
-			       :flex-height t
-			       :completion-func #'completion:complete-symbol)
-			      nil nil)
-		  form (list raw-form))
-	    (when (and (typep raw-form '(or string symbol))
-		       (string-equal raw-form "help"))
-	      (popi-help)
-	      (throw 'flanky nil))
-	    (setf real-form (popi:popi-form form)
-		  popi:w (width o)
-		  popi:h (height o)
-		  popi:n 0
-		  (values func warns fails) (compile nil real-form))
-	    ;; (format t "Warnings ~s Errors ~s~%" warns fails)
-	    ;; (format t "Real form ~s~%" (macroexpand real-form))
-	    (with-slots (image mod-buffer last-func use-serial-map) o
-	      (when (not mod-buffer)
-		(setf mod-buffer (make-blank-copy image)))
-	      (if use-serial-map
-		  (map-pixels image mod-buffer func)
-		  (pmap-pixels image mod-buffer func))
-	      (setf last-func func)
-	      (rotatef image mod-buffer)))
-	(error (c)
-	  (formatted-window "Form: ~w~%~a" form c)
-	  ;; (sb-debug:print-backtrace)
-	  (throw 'flanky nil)
-	  #| (continue) |#
-	  )
-	)))
+      (handler-bind
+          ((error (lambda (c)
+	            ;; (formatted-window "Form: ~w~%~a" form c)
+                    (with-simple-restart (continue "Continue.")
+                      (show-error c "Form: ~w~%~a" form c))
+	            ;; (sb-debug:print-backtrace)
+	            (throw 'flanky nil)
+	            #| (continue) |#
+	            )))
+	;;(setf form (list (read-from-string (rl:rl :prompt ": ") nil nil))
+	(setf raw-form (read-from-string
+			(rl-widget:widget-read
+			 :width 60 :height 2
+			 :flex-height t
+			 :completion-func #'completion:complete-symbol)
+			nil nil)
+	      form (list raw-form))
+	(when (and (typep raw-form '(or string symbol))
+		   (string-equal raw-form "help"))
+	  (popi-help)
+	  (throw 'flanky nil))
+	(setf real-form (popi:popi-form form)
+	      popi:w (width o)
+	      popi:h (height o)
+	      popi:n 0
+	      (values func warns fails) (compile nil real-form))
+	;; (format t "Warnings ~s Errors ~s~%" warns fails)
+	;; (format t "Real form ~s~%" (macroexpand real-form))
+	(with-slots (image mod-buffer last-func use-serial-map) o
+	  (when (not mod-buffer)
+	    (setf mod-buffer (make-blank-copy image)))
+	  (if use-serial-map
+	      (map-pixels image mod-buffer func)
+	      (pmap-pixels image mod-buffer func))
+	  (setf last-func func)
+	  (rotatef image mod-buffer)))))
   (tt-cursor-off)
   (invalidate-cache o)
   (redraw o))
@@ -1558,6 +1559,11 @@ Key arguments:
 	   image format *image-viewer*)
       (when (not inator-type)
 	(error "Can't find a usable image viewer."))
+
+      ;; Make a file-list of one if it wasn't provided.
+      (when (and (not file-list) image-designator)
+        (setf file-list (list image-designator)))
+
       (etypecase image-designator
 	(image
 	 (setf *image-viewer*
@@ -1590,8 +1596,7 @@ Key arguments:
 	 (setf *image-viewer*
 	       (make-instance inator-type
 			      :initial-command 'visit-first-file
-			      :file-list (or file-list
-					     (list image-designator))
+			      :file-list file-list
 			      :own-window own-window
 			      :debug debug
 			      :use-half-block (not use-full)
@@ -1612,7 +1617,7 @@ Key arguments:
 	(null
 	 (when (not file-list)
 	   (error "Must provide an image or a file-list."))
-	  (setf *image-viewer*
+	 (setf *image-viewer*
 		(make-instance inator-type
 			       :initial-command 'vist-first-file
 			       :file-list file-list
@@ -1622,11 +1627,13 @@ Key arguments:
                                :use-ascii ascii))))
       (set-auto-looping image)
       (unwind-protect
-        (progn
+        (with-slots (file-index file-list) *image-viewer*
 	  (tt-cursor-off)
 	  (fix-scrolling nil)
-	  (let ((*inator* *image-viewer*))
-	    (run *image-viewer*)))
+          (with-file-list (file file-list :index file-index)
+	    (let ((*inator* *image-viewer*))
+              (visit-file *image-viewer* file)
+	      (run *image-viewer*))))
 	(tt-cursor-on)
 	(fix-scrolling t)
 	(tt-finish-output))
