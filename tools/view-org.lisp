@@ -106,7 +106,9 @@
 |#
 
 (defclass org-table-renderer (terminal-box-table-renderer)
-  ()
+  ((buttons
+    :initarg :buttons :accessor org-table-renderer-buttons :initform nil
+    :documentation "List of buttons."))
   (:documentation "Render org-mode tables."))
 
 (defmethod write-box-line ((renderer org-table-renderer) style sizes)
@@ -129,6 +131,53 @@
   (when (< (terminal-get-cursor-position *destination*)
 	   (1- (terminal-window-rows *destination*)))
     (call-next-method)))
+
+
+#|──────────────────────────────────────────────────────────────────────────╮
+ │                                                                          │
+ │ "[" "[" <link> "]" "[" <description> "]" "]"                             │
+ │                                                                          │
+ │ "\" in <link> and <description> escapes the "]"                          │
+ │ So:                                                                      │
+ │ "\" and "]" need to be escaped in link and description,                  │
+ │ but probably only if they're right before a "]]" or a "][".              │
+ │                                                                          │
+ │ Links:                                                                   │
+ │   <some text>                                                            │
+ │      Try these in order:                                                 │
+ │        A node with NAME tag of <some text>, e.g. "#+NAME: foo"           │
+ │        Search for "<<" <some text> ">>"                                  │
+ │        Search for just <some text>                                       │
+ │    #<id>                                                                 │
+ │      Go to a node with CUSTOM_ID propery of <id>                         │
+ │                                                                          │
+ ├──────────────────────────────────────────────────────────────────────────┤
+ │  External links we could handle:
+ │  file
+ │  http https
+ │  id
+ │  info?
+ ╰──────────────────────────────────────────────────────────────────────────|#
+
+(defclass button ()
+  ((x :initarg :x :accessor button-x :type fixnum :initform 0
+      :documentation "Horizontal.")
+   (y :initarg :y :accessor button-y :type fixnum :initform 0
+      :documentation "Vertical.")
+   (text
+    :initarg :text :accessor button-text :type string :initform ""
+    :documentation "Content."))
+  (:documentation "Thing that can be pressed into action."))
+
+(defun display-link (link description)
+  (let ((x)
+	(y))
+    ;; (push
+    (make-instance 'button :x x :y y :text (or description link))
+  ))
+
+;; (defmethod display-node-line ((node ))
+;;   )
 
 (defmethod display-node ((node heading-node) level)
   "Display an org-node heading node."
@@ -434,6 +483,9 @@ dashes (a.k.a. #\\hyphen-minus), convert it to the symbol |-|."
 (defclass org-viewer (tree-viewer file-inator fancy-inator)
   ()
   (:documentation "A viewer for Emacs Org Mode files."))
+
+;; (defmethod update-display ((o org-viewer))
+;;   (call-next-method))
 
 (defmethod revert-file ((o org-viewer))
   (with-slots ((file-name         file-inator::file-name)
