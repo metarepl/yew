@@ -784,21 +784,20 @@ Don't do anything with less than 2 characters."
     (when (and mark (/= point mark))
       (let* ((start (min point mark))
 	     (end (max point mark))
-	     (new (with-output-to-string (str)
+	     (new (with-output-to-fat-string (str)
 		    (write-char #\" str)
 		    (loop :for i :from start :below end
 		       :do
-			 (if (ochar= (buffer-char buf i) #\")
-			     (progn
-			       (write-char #\\ str)
-			       (write-char #\" str))
-			     (write-char (buffer-char buf i) str)))
+			 (when (or (ochar= (buffer-char buf i) #\")
+                                   (ochar= (buffer-char buf i) #\\))
+			   (write-char #\\ str))
+			 (princ (buffer-char buf i) str))
 		    (write-char #\" str))))
 	(buffer-delete e start end point)
 	(buffer-insert e start new point)
 	;; Adjust the point to be at the end of the replacement.
 	(when (= point end)
-	  (incf point (- (length new) (- end start))))))))
+	  (incf point (- (olength new) (- end start))))))))
 
 (defmethod maybe-record-command ((e line-editor) function args)
   "Record ‘event’ if we have event recording turned on."
