@@ -873,6 +873,10 @@ to ‘eql’."
   (let ((pos (mismatch suffix thing :test test :from-end t)))
     (and pos (zerop pos))))
 
+;; @@@ We should make the sequence be the second arg in remove-(suf|pre)fix
+;; for better use in pipelines. Too bad it's used a lot. Likewise for most other
+;; things, and future things, that operate on a sequence.
+
 (defun remove-prefix (sequence prefix &key (test #'eql))
   "Return a copy of ‘sequence’ with ‘prefix’ removed. ‘sequence’ and ‘prefix’
 are both sequences. If ‘sequence’ is is not prefixed by ‘prefix’, just return
