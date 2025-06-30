@@ -9,7 +9,7 @@
   (:use :cl :dlib :dlib-misc :dtime :char-util :unicode :inator :view-image
 	;; :image
 	:xlib
-	:terminal)
+	:terminal :inator)
   (:shadowing-import-from :xlib #:process-event)
   (:export
    #:x11-image-inator
@@ -818,7 +818,8 @@ XIMAGES-MASK array."
   (with-slots (need-to-redraw) o
     (setf need-to-redraw t)
     ;;(update-display o)
-    ))
+    (when (inator-universal-argument o)
+      (tt-clear))))
 
 (defmethod image-inator-usable-p ((type (eql 'image-x11-inator)))
   (and (get-display-from-environment) t))
