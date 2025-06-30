@@ -2424,6 +2424,9 @@ more files."
 (defun byte-style-ascii (byte c)
   (setf (fatchar-fg c) :green)
   (cond
+    ;; nul
+    ((zerop byte)
+     (setf (fatchar-bg c) :black))
     ;; control char
     ((<= byte 31)
      (setf (fatchar-bg c)
