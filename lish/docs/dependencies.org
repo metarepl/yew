@@ -57,10 +57,6 @@ Lish Dependencies                                        -*- org -*-
 **** deblarg
 **** rl
 **** lish
-*** Interactively examining dependencies
-    Or if you allready have it running, you can say:
-    : (view-lisp:view-system "lish")
-   and look under the "Depends On" branch.
 ** External Lisp packages in Quicklisp, are probably:
 *** lish
     - asdf
