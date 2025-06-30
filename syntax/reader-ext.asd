@@ -11,7 +11,7 @@
     :source-control	:git
     :long-description   "Common Lisp reader extensions."
     :depends-on (:dlib
-		 #-has-read-intern :eclector
-		 #-has-read-intern :cl-unicode)
+		 (:feature (:not :has-read-intern) :eclector)
+		 (:feature (:not :has-read-intern) :cl-unicode))
     :components
     ((:file "reader-ext")))
