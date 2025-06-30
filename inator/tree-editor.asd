@@ -10,6 +10,6 @@
     :license            "GPL-3.0-only"
     :source-control	:git
     :long-description   "Tree editor."
-    :depends-on (:tree-viewer :fui :rl-widget :keymap :ostring)
+    :depends-on (:keymap :ostring :tree-viewer :fui :rl-widget :fancy-inator)
     :components
     ((:file "tree-editor")))

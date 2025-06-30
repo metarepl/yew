@@ -5,7 +5,7 @@
 (defpackage :tree-editor
   (:documentation "Edit trees.")
   (:use :cl :dlib :terminal :keymap :char-util :ostring :inator :tree-viewer
-	:rl-widget)
+	:rl-widget :fancy-inator)
   (:export
    #:tree-editor
    #:edit-tree
@@ -23,7 +23,7 @@
     (#\e		. edit-node)
     ))
 
-(defclass tree-editor (tree-viewer)
+(defclass tree-editor (tree-viewer fancy-inator)
   ((widget
     :initarg :widget :accessor widget :initform nil
     :documentation "The input widget.")
