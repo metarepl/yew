@@ -4,9 +4,9 @@
 
 ;; Because I don't like having another bogus stream class hierarchy.
 ;; I'm also not fond of possibly extra method calls. Of course it's pointless
-;; because if other shit uses trival-gray-streams then the the bogus stuff is
+;; because if other things use trival-gray-streams then the the bogus stuff is
 ;; back, and this is yet another useless package. In a world where CL wasn't
-;; dead, and all this shit would have been fixed long long ago.
+;; un-dead, and all this junk would have been fixed long long ago.
 
  #-(or sbcl clisp ecl openmcl allegro cmu clasp)
 (error "We don't know how to use gray streams on ~s." (lisp-implementation-type))
@@ -28,7 +28,7 @@
 		 #:fundamental-character-output-stream
 		 #:fundamental-binary-input-stream
 		 #:fundamental-binary-output-stream
-		 ;; functions
+		 ;; methods
 		 #:stream-read-char
 		 #:stream-unread-char #:stream-read-char-no-hang
 		 #:stream-peek-char #:stream-listen #:stream-read-line
@@ -57,7 +57,6 @@
 	    (:documentation
 	     "Thinnest portability wrapper around Gray streams.")))))
   (stupid))
-
 
 (defpackage :dgray-defaults
   (:use :cl :dgray)
