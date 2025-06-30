@@ -109,29 +109,30 @@
 ;; for them. The names of the restarts _do_ have to come from somewhere.
 
 (defmacro with-file-list ((var list &key index) &body body)
-  "Evaluate the BODY in a return-able loop with next-file and previous-file
-restarts set up to move through the LIST, and FILE bind to the current file."
+  "Evaluate the ‘body’ in a return-able loop with next-file and previous-file
+restarts set up to move through the ‘list’, and ‘var’ bound to the current file.
+Provide ‘index’ to use a custom index variable."
   (with-unique-names (i files len)
-    (let ((ii (or index i)))
-      `(let* ((,ii 0)
+    (let ((%index (or index i)))
+      `(let* ((,%index 0)
 	      (,files (coerce ,list 'vector))
 	      (,len (length ,files))
 	      ,var)
 	 (block nil
-	   (loop :while (< ,ii ,len) :do
+	   (loop :while (< ,%index ,len) :do
 	     (restart-case
 		 (progn
-		   (setf ,var (aref ,files ,ii))
+		   (setf ,var (aref ,files ,%index))
 		   ,@body
-                   (incf ,ii))
+                   (incf ,%index))
 	       (file-inator:next-file ()
 		 :report "Go to the next file."
-		 (when (< ,ii ,len)
-		   (incf ,i)))
+		 (when (< ,%index ,len)
+		   (incf ,%index)))
 	       (file-inator:previous-file ()
 		 :report "Go to the previous file."
-		 (when (> ,ii 0)
-		   (decf ,ii)))
+		 (when (> ,%index 0)
+		   (decf ,%index)))
                (file-inator:done-with-files ()
                  (return)))))))))
 
