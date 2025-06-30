@@ -47,21 +47,20 @@ Lish Dependencies                                        -*- org -*-
 **** dlib-interactive
 **** magic
 **** <maybe others ...>
-*** https://codeberg.org/nibbula/opsys.git
 **** opsys
 **** opsys-base
 **** opsys-<system>
-*** https://codeberg.org/nibbula/terminal.git
 **** terminal
 **** terminal-crunch
 **** terminal-ansi
 **** terminal-dumb
-*** https://codeberg.org/nibbula/deblarg.git
 **** deblarg
-*** https://codeberg.org/nibbula/rl.git
 **** rl
-*** https://codeberg.org/nibbula/lish.git
 **** lish
+*** Interactively examining dependencies
+    Or if you allready have it running, you can say:
+    : (view-lisp:view-system "lish")
+   and look under the "Depends On" branch.
 ** External Lisp packages in Quicklisp, are probably:
 *** lish
     - asdf
@@ -70,10 +69,8 @@ Lish Dependencies                                        -*- org -*-
       - alexandria
       - trivial-features
       - babel
-    - trivial-gray-streams
     - cl-ppcre
       - cl-unicode
-    - cl-base64
     - chipz
     - bordeaux-threads
 *** with los?
