@@ -2521,7 +2521,14 @@ definition form, like defun. For example:
 
 (defconstant +esc+ (code-char 27))
 
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-constant +marker-doc+ "or one of the keywords:
+  :marker - Mark a spot in the output, usually with a horizontal line.
+  :clear  - Try to clear the screen."))
+
 (defun dbug-print (format &rest args)
+  #.(format nil "Print for dbug ‘format’ can be a format string for the ‘format’
+function, ~a" +marker-doc+)
   (typecase format
     (string
      (apply #'format *dbug-output* format args))
@@ -2545,8 +2552,9 @@ the right package."
      (dbug-print ,fmt ,@args)))
 
 (defmacro dbugf (facility format &rest args)
-  "Print a message when debugging is turned on and the ‘facility’ is activated.
-‘format’ can be a format string for the ‘format’ op"
+  #.(format nil "Print a message when debugging is turned on and the ‘facility’
+is activated. ‘format’ can be a format string for the ‘format’ function, ~a"
+            +marker-doc+)
   (when (not (typep facility '(or symbol list)))
     (error "You probably forgot the facility."))
   `(when (and #| dlib:*dbug* |# dlib:*dbug-facility*
