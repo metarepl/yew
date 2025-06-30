@@ -310,7 +310,8 @@ standard functions that take a pathname designator, such as OPEN."
        (loop :for c :across namestring :do
 	  (when (position c *need-quoting*)
 	    (princ #\\ str))
-	  (princ c str))))))
+	  (princ c str))))
+    (t namestring))) ;; @@@ Or should we error?
 
 #|  (let ((result namestring))
       (flet ((possibly-quote (c)
@@ -342,7 +343,8 @@ Unfortunately if you do this to an O/S filename string, it can make it invalid."
 	    (incf i))
 	   (t
 	    (princ (char namestring i) str))))
-       (princ (char namestring (1- (length namestring))) str)))))
+       (princ (char namestring (1- (length namestring))) str)))
+    (t namestring))) ;; @@@ Or should we error?
 
 (declaim (ftype (function (t) string) safe-namestring))
 (defun safe-namestring (pathname)
