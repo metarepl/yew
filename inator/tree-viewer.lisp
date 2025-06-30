@@ -711,17 +711,11 @@ been encountered."
        (when after-bottom
 	 (setf top (find-next-node top))))))
 
-(defmethod forward-multiple ((o tree-viewer))
-  (forward-some o))
-
 (defun backward-some (o &optional (n 15))
   "Go backward by a few nodes. Defaults to 15."
   (setf (scroll-hint o) :up)
   (loop :for i :from 1 :to n
      :while (previous-node o)))
-
-(defmethod backward-multiple ((o tree-viewer))
-  (backward-some o))
 
 (defun find-next-hierarchical-node (node)
   "Return the next node after ‘node’ in the linearized tree."
