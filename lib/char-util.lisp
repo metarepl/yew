@@ -23,6 +23,7 @@
    #:zero-width-char-p
    #:control-char-graphic
    #:display-length
+   #:display-width
    #:display-to-char-index
    #:do-graphemes
    #:graphemes
@@ -1177,6 +1178,9 @@ GRAPHEME-VARs will be, which defaults to character so it's compatable with a
 (defgeneric display-length (obj)
   (:documentation "Return how long the object should be when displayed."))
 
+;; @@@ We should switch to this. I think "width" is a better word for this.
+(defalias 'display-width 'display-length)
+
 ;; @@@ Perhaps this should so be somewhere else.
 ;; (defun double-wide-p (c)
 ;;   #+(and sbcl has-sb-unicode) (eq (sb-unicode:east-asian-width c) :w)
@@ -1422,5 +1426,4 @@ GRAPHEME-VARs will be, which defaults to character so it's compatable with a
     		      :collect (char-util::momo s i))
     		   '(0 1 1 2 2 3 3 4)))))
 
-
-;; EOF
+;; End
