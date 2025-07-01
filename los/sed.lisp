@@ -51,6 +51,8 @@ Functions:
   (p &optional thing)            Print ‘thing’ or the current line.
   (split regex &optional thing)  Split ‘thing’ or the current line, by ‘regex’.
   (w &optional n)                After split, return the Nth thing.
+  (m &optional n)                Register ‘n’ from regexp address or the match.
+  (c &optional value)            Collect ‘value’ or the line into output.
 "))
 
 (setf (documentation (find-package :sed) t)
@@ -154,6 +156,12 @@ end number."))
   (missing-newline nil :type boolean) ; True if the newline was missing
   (collect nil :type boolean)	      ; True to collect output lines
   words			              ; An array of words from split.
+  vars                                ; Wrap a let around it
+  funcs                               ; Wrap a labels around it
+  package                             ; The package for the form
+  (match (cons nil nil) :type cons)   ; (start . end) of match or (NIL . NIL)
+  regs-start                          ; array of match register start indexes
+  regs-end                            ; array of match register end indexes
   ;; A hash table of regexp scanners for the current script.
   (scanners (make-hash-table :test #'equal) :type hash-table)
   ;; A hash table of file names to open streams.
@@ -162,8 +170,8 @@ end number."))
 (defvar *state* nil
   "The dynamic stream editor state.")
 
-(defvar *matches* nil
-  "Current matches from a single regex address.")
+;; (defvar *matches* nil
+;;   "Current matches from a single regex address.")
 
 (defun get-scanner (regex)
   "Get a cached regex scanner."
@@ -190,11 +198,16 @@ the currrent line number. ‘eof-p’ is true if we're at the last line."))
       (<= count (address-value address))))
 
 (defmethod address-matches ((address regex-address) line count eof-p)
-  (multiple-value-bind (result strings)
+  (multiple-value-bind (s e ss ee)
       (ppcre:scan (address-scanner address) line)
-    (when result
-      (setf *matches* strings))
-    (and result t)))
+      ;; (ppcre:scan-to-strings (address-scanner address) line)
+    (when s
+      (with-slots (match regs-start regs-end) *state*
+        (setf (car match) s
+              (cdr match) e
+              regs-start ss
+              regs-end ee))
+      (and s t))))
 
 (defmethod address-matches ((address symbol-address) line count eof-p)
   (case (address-value address)
@@ -393,6 +406,26 @@ integer."
     (when words
       (if n (elt words n) words))))
 
+(defun m (&optional (n 0))
+  "Register ‘n’ from regexp address or the match or the line."
+  (with-slots (line match regs-start regs-end) *state*
+    (case n
+      (0
+       (and (car match) (subseq line (car match) (cdr match))))
+      (t
+       (cond
+         ((and regs-start regs-end
+               (< n (1+ (length regs-start)))
+               (< n (1+ (length regs-end))))
+          (subseq line (aref regs-start (1- n)) (aref regs-end (1- n))))
+         (t nil))))))
+
+(defun c (&optional value)
+ "Collect ‘value’ or the line into output."
+  (with-slots (line output collect) *state*
+    (when collect
+      (push (or value line) output))))
+
 ;; @@@ This whole idea seems too heavy. But how else to do it?
 #|
 (defun make-code-package ()
@@ -407,7 +440,10 @@ symbols we need for a command form."
 
 ;; @@@ This is stupid, but I don't really want to switch *package* here.
 (defun wrap-form (form)
-  (flet ((flurb (s) (or (find-symbol (string-upcase s) *package*) s)))
+  (flet ((flurb (s)
+           (or (find-symbol (string-upcase s)
+                            (or (state-package *state*) *package*))
+               s)))
     (let ((%count            (flurb 'count))
 	  (%line             (flurb 'line))
 	  (%next             (flurb 'next))
@@ -422,6 +458,8 @@ symbols we need for a command form."
 	  (%s                (flurb 's))
 	  (%split            (flurb 'split))
 	  (%w                (flurb 'w))
+	  (%m                (flurb 'm))
+	  (%c                (flurb 'c))
 	  ;; (%command-result   (flurb 'command-result))
 	  )
       `(lambda (state)
@@ -434,15 +472,17 @@ symbols we need for a command form."
 	      (,%stop-flag sed::stop-flag))
 	     state
 	   (declare (ignorable ,%count ,%line ,%next ,%clip ,%eof-p ,%stop-flag))
-	   (flet ((,%stop () (funcall 'sed::stop))
-		  (,%next-line () (funcall 'sed::next-line))
-		  (,%append-next-line () (funcall 'sed::append-next-line))
-		  (,%next-file-line (file) (funcall 'sed::next-file-line file))
-		  (,%p (thing) (funcall 'sed::p thing))
-		  (,%s (re rep &key all) (funcall 'sed::s re rep :all all))
+	   (flet ((,%stop ()                 (funcall 'sed::stop))
+		  (,%next-line ()            (funcall 'sed::next-line))
+		  (,%append-next-line ()     (funcall 'sed::append-next-line))
+		  (,%next-file-line (file)   (funcall 'sed::next-file-line file))
+		  (,%p (thing)               (funcall 'sed::p thing))
+		  (,%s (re rep &key all)     (funcall 'sed::s re rep :all all))
 		  (,%split (re &optional tt) (funcall 'sed::split re tt))
-		  (,%w (&optional n) (funcall 'sed::w n))
-		  ;; (,%command-result () (funcall 'sed::command-result))
+		  (,%w (&optional n)         (funcall 'sed::w n))
+		  (,%m (&optional n)         (funcall 'sed::m n))
+		  (,%c (&optional n)         (funcall 'sed::c n))
+		  ;; (,%command-result ()       (funcall 'sed::command-result))
 		  )
 	     (declare
 	      (ignorable (function ,%stop)
@@ -453,6 +493,8 @@ symbols we need for a command form."
 			 (function ,%s)
 			 (function ,%split)
 			 (function ,%w)
+			 (function ,%m)
+			 (function ,%c)
 			 ;; (function ,%command-result)
 			 )
 	      (optimize (speed 0) (safety 3) (debug 3)
@@ -461,7 +503,10 @@ symbols we need for a command form."
 	      ;; 		(space 0) (compilation-speed 0))
 	      #+sbcl (sb-ext:muffle-conditions
 		      sb-ext:compiler-note))
-	     (command-result ,form)))))))
+	     (command-result
+              (let ,(state-vars *state*)
+                (labels ,(state-funcs *state*)
+                  ,form)))))))))
 
 (defun compile-form (form #|package |#)
   (let (func)
@@ -576,12 +621,13 @@ delete the backup file at the end."
 			   (output *standard-output*)
 			   script-file quiet in-place backup-pattern
 			   delete-backup
-			   collect)
+			   collect vars funcs package)
   #.(s+ "Edit a stream. Run the ‘script’ and/or the contents of ‘script-file’ on
 ‘input’. Write the results to ‘output’. " *doc*)
   (when (and in-place collect)
     (error "in-place doesn't make sense with collect."))
-  (let* ((*state* (make-state :input input :output output :collect collect))
+  (let* ((*state* (make-state :input input :output output :collect collect
+                              :vars vars :funcs funcs :package package))
 	 ;; (code-package (make-code-package))
 	 (preface nil)
 	 (prepared
@@ -624,6 +670,8 @@ delete the backup file at the end."
 		    :do
 		       (setf result (funcall func *state*))
 		       (maybe-print-result result)))
+            ;; @@@ Actually we need to compile the whole loop for vars and funcs
+            ;; to work
 	    (loop :with result :and matches
 		  :do
 		     (next-line)
