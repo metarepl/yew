@@ -109,6 +109,8 @@
     ;; (,(meta-char #\escape) 	. eval-expression)
     (,(ctrl #\t)		. toggle-debug)
     ;; (,(ctrl #\u)		. universal-argument)
+    (:button-1-press            . pointer-go-to-line)
+    (:button-release            . ignore-event)
     (#\escape			. *puca-escape-keymap*)))
 
 (defparameter *puca-escape-keymap* (build-escape-map *puca-keymap*))
@@ -1367,6 +1369,19 @@ for the command-function).")
 ;;   (draw-screen p)
 ;;   ;(refresh)
 ;;   )
+
+(defgeneric pointer-go-to-line (puca-app)
+  (:documentation "Go to the line indicated by the press event.")
+  (:method ((p puca-app))
+  (with-slots ((point inator::point) item-count top bottom first-line) p
+    (let* ((ev (terminal-inator-last-event-untranslated p)))
+      (when (and (typep ev 'tt-mouse-event)
+		 (< (1- first-line) (tt-mouse-event-y ev)
+                    (1+ (+ first-line bottom))))
+	(setf point (+ top (- (tt-mouse-event-y ev) first-line))))))))
+
+(defun ignore-event (p)
+  (declare (ignore p)))
 
 (defun toggle-debug (p)
   (setf (puca-debug p) (not (puca-debug p)))
