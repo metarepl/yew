@@ -1089,10 +1089,10 @@ Some useful functions or macros are:
 	 (start-y (if (> y si-y) (- y si-y) 0))
 	 (end-x (min width (- width
 			      (- (+ si-x width)
-				 (+ x (* step (1- view-width)))))))
+				 (+ x (* step view-width))))))
 	 (end-y (min height (- height
 			       (- (+ si-y height)
-				  (+ y (1- (* step (1- view-height)))))))))
+				  (+ y (* step view-height)))))))
     (values start-x end-x start-y end-y)))
 
 (defun term-mover (dir n)
