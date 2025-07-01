@@ -128,7 +128,7 @@
    #:with-style
    #:with-immediate
    #:without-immediate
-   #:with-input-timeout)
+   #:with-terminal-input-timeout)
   (:documentation
    "The TERMINAL package provides a generic interface to terminals.
 
@@ -1175,8 +1175,8 @@ afterwards."
 	 (when (not (eq ,mode :line))
 	   (setf (terminal-input-mode ,ztty) ,mode))))))
 
-(defmacro with-input-timeout ((seconds &optional tty) &body body)
-  "Evaluate the body with the read timeout set to ‘seconds’."
+(defmacro with-terminal-input-timeout ((seconds &optional tty) &body body)
+  "Evaluate the ‘body’ with the read timeout set to ‘seconds’."
   (with-names (tty-var previous-timeout)
     `(let* ((,tty-var (or ,tty *terminal*))
             (,previous-timeout (terminal-input-timeout ,tty-var)))
