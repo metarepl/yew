@@ -1169,6 +1169,21 @@ work. Pressing #\Q will invoke a QUIT restart."
   (draw-rgb-colors)
   (prompt-next :message nil :redraw-func #'draw-rgb-colors))
 
+(defun draw-fill-screen ()
+  (let* ((rows (z-height))
+         (cols (z-width)))
+    (tt-clear)
+    (tt-home)
+    (loop :for row :from 0 :below rows
+       :do
+       (loop :for col :from 0 :below cols :do
+          (tt-write-char (digit-char (mod row 10))))))
+  (center "You should see the numbers." 0))
+
+(defun test-fill-screen ()
+  (draw-fill-screen)
+  (prompt-next :message nil :redraw-func #'draw-fill-screen))
+
 (defun test-random-colors ()
   (blurp ()
     (loop
@@ -1373,6 +1388,7 @@ work. Pressing #\Q will invoke a QUIT restart."
      ("Wide characters"               . test-wide-characters)
      ("Pallet colors"                 . test-pallet-colors)
      ("RGB 24-bit colors"             . test-rgb-colors)
+     ("Fill screen"                   . test-fill-screen)
      ("Random Colors"                 . test-random-colors)
      ("Mouse events"                  . test-mouse)
      ("Input and Keys"                . test-input)
@@ -1474,7 +1490,7 @@ same as the current and ‘no-new’ is true."
            (let ((r (find-restart 'back)))
              (when r
                (invoke-restart r))))
-          (#\space
+          ((#\space #\return #\newline)
            (do-menu-item (cdr (nth current (menu-items menu))))
            (when (< current (1- (length (menu-items menu))))
              (incf current)))
