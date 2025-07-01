@@ -890,7 +890,7 @@ doesn't support it.")
   "Accessor for the terminal selection, if it has one.")
 (defgeneric (setf terminal-selection) (selection tt &key type)
   (:documentation
-   "Set the terminal selection to SELECTION, if it can."))
+   "Set the terminal selection to ‘selection’, if it can."))
 
 (deftt has-attribute (attribute)
   "Return true if the terminal can display the character attribute.")
@@ -965,7 +965,7 @@ doesn't support it.")
   (:documentation "Keyboard focus lost."))
 
 (deftt enable-events (events)
-  "Allow tt-get-* to return non-key events. EVENTS is a keyword or list of
+  "Allow tt-get-* to return non-key events. ‘events’ is a keyword or list of
 keywords specifiying events to alllow. Events supported by different terminal
 types vary, but you specify :ALL or :NONE for any terminal. If a terminal
 doesn't support an event type, it silently ignores it, but should return NIL
@@ -991,7 +991,7 @@ when given that event alone. The starting state is to allow no events.")
 ;; to the enabled events list.
 
 (defmethod terminal-enable-events (terminal events)
-  "Enable the EVENTS and return true if the terminal supports the events."
+  "Enable the ‘events’ and return true if the terminal supports the events."
   (with-accessors ((events-enabled terminal-events-enabled)) terminal
     (let (result)
       (loop :for e :in (if (atom events) (list events) events)
@@ -1005,7 +1005,7 @@ when given that event alone. The starting state is to allow no events.")
       result)))
 
 (defmethod terminal-disable-events (terminal events)
-  "Disable the EVENTS and return true if the terminal supports the events."
+  "Disable the ‘events’ and return true if the terminal supports the events."
   (with-accessors ((events-enabled terminal-events-enabled)) terminal
     (let (result)
       (loop :for e :in (if (atom events) (list events) events)
@@ -1034,7 +1034,7 @@ when given that event alone. The starting state is to allow no events.")
 
 (defgeneric terminal-enable-event (tty event)
   (:documentation
-   "Enable EVENT and return true if the terminal can enable it.")
+   "Enable ‘event’ and return true if the terminal can enable it.")
   ;; A default method which doesn't handle any special events.
   (:method (tty event)
     (declare (ignore tty event))
@@ -1042,14 +1042,15 @@ when given that event alone. The starting state is to allow no events.")
 
 (defgeneric terminal-disable-event (tty event)
   (:documentation
-   "Disable EVENT and return true if it was enabled.")
+   "Disable ‘event’ and return true if it was enabled.")
   ;; A default method which doesn't handle any special events.
   (:method (tty event)
     (declare (ignore tty event))
     nil))
 
 (defmacro with-enabled-events ((events &key (tty '*terminal*)) &body body)
-  "Evaluate BODY with EVENTS enabled for TTY which defaults to *TERMINAL*."
+  "Evaluate ‘body’ with ‘events’ enabled for ‘tty’ which defaults
+to ‘*terminal*’."
   (with-names (tt ev saved-events)
     `(let* ((,tt ,tty)
 	    (,ev ,events)
@@ -1077,8 +1078,8 @@ position. Return the primary result of evaluating the body."
 ;; @@@ move to terminal-utils?
 (defmacro with-terminal-output-to-string
     ((&optional (type :ansi-stream)) &body body)
-  "Evaluate the body with *TERMINAL* bound to a terminal-stream which outputs to
-a string and return the string."
+  "Evaluate the ‘body’ with ‘*terminal*’ bound to a terminal-stream which
+outputs to a string. Return the string."
   (with-names (stream terminal-state result otype)
     `(with-output-to-string (,stream)
        (let ((,otype ,type))
@@ -1108,7 +1109,7 @@ a string and return the string."
 ;; fatchar depends on us, so maybe consider moving part of that code here?
 
 (defmacro with-style ((&rest style) &body body)
-  "Evaluate the BODY with the style set to SYTLE. Unfortunately we can't set
+  "Evaluate the ‘body’ with the style set to ‘sytle’. Unfortunately we can't set
 the color back to what it was, since terminals necessarily support querying
 the current color, so the caller will have to do that itself."
   (with-names (fg bg color-set s)
@@ -1148,7 +1149,7 @@ characters, such as line drawing characters, into some antique representation."
      (tt-alternate-characters nil)))
 
 (defmacro with-immediate ((&optional tty) &body body)
-  "Evaluate BODY with the terminal input mode set to :CHAR, and restore it
+  "Evaluate ‘body’ with the terminal input mode set to :CHAR, and restore it
 afterwards."
   (with-names (mode ztty)
     `(let* ((,ztty (or ,tty *terminal*))
@@ -1162,7 +1163,7 @@ afterwards."
 	   (setf (terminal-input-mode ,ztty) ,mode))))))
 
 (defmacro without-immediate ((&optional tty) &body body)
-  "Evaluate BODY with the terminal input mode set to :LINE, and restore it
+  "Evaluate ‘body’ with the terminal input mode set to :LINE, and restore it
 afterwards."
   (with-names (mode ztty)
     `(let* ((,ztty (or ,tty *terminal*))
