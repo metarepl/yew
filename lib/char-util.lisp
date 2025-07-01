@@ -34,6 +34,9 @@
    ))
 (in-package :char-util)
 
+;; @@@ Stuff which is specific to unicode, maybe should be moved to the unicode
+;; package. E.g. normalize-string, combining-char-p.
+
 #+sbcl
 ;; Older versions of SBCL don't have this.
 (eval-when (:compile-toplevel :load-toplevel :execute)
@@ -1029,7 +1032,8 @@ out of an element of it. RESULT-TYPE is the type of vector which the
 GRAPHEME-VARs will be, which defaults to character so it's compatable with a
 'normal' string."
   (with-names (class last-class c i)
-    (let ((grapheme-maker `(make-stretchy-vector 4 :element-type ',result-type))
+    ;; The length of 2 seems quicker on sbcl.
+    (let ((grapheme-maker `(make-stretchy-vector 2 :element-type ',result-type))
 	  (cc (if key `(,key ,c) c)))
       `(progn
 	 (let ((,grapheme-var ,grapheme-maker))
