@@ -277,6 +277,13 @@ using the selected files and only use the current line."))
   (:documentation "Take a line and add stuff to items and/or *errors*. Return
 true if an item was added."))
 
+(defgeneric item-style (backend status)
+  (:documentation "Return a style for ‘status’ on ‘backend’."))
+
+(defgeneric post-process (backend)
+  (:documentation
+   "Allow a backend to do something after the status list is parsed."))
+
 (defgeneric add-ignore (backend file)
   (:documentation "Add FILE to the list of ignored files."))
 
@@ -332,6 +339,21 @@ if an item was added."
 	   (setf (item-extra-lines (svref items i)) (nreverse extra))
 	   (setf extra nil))
 	 t)))))
+
+(defmethod item-style ((backend backend) status)
+  "Set the color based on the status character."
+  (case (aref status 0)
+    (#\M (or (theme:value ; modified
+	      '(:program :version-control :modified :style)) '(:red)))
+    (#\? (or (theme:value
+	      '(:program :version-control :unknown  :style)) '(:white)))
+    (#\C (or (theme:value
+	      '(:program :version-control :conflict :style)) '(:magenta)))
+    (t   (or (theme:value ; updated
+	      '(:program :version-control :other    :style)) '(:green)))))
+
+(defmethod post-process ((backend backend))
+  (declare (ignore backend)))
 
 (defmethod get-status-list ((backend backend))
   "This is for backends which just have a fixed list command."
@@ -393,6 +415,9 @@ if an item was added."
   ;; This default method assumes the list brances command prints the branches
   ;; one per line.
   (lish:!_ (backend-list-branches backend)))
+
+(defmethod item-path-name ((backend backend) item)
+  (item-filename item))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; CVS
@@ -719,8 +744,131 @@ if an item was added."
   (check-dir-and-command ".hg" "hg"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Fossil
 
-(defparameter *backends* '(:git :cvs :svn :hg)
+(defclass fossil (backend)
+  ((properties
+    :initarg :properties :accessor fossil-properties :initform nil
+    :documentation "Repository properties from status."))
+  (:default-initargs
+   :name		"fossil"
+   :list-command	'("fossil" "status")
+   :add			"fossil add ~{~a ~}"
+   :reset		"fossil revert ~{~a ~}"
+   :checkout		"fossil revert ~{~a ~}" ;; @@@ Is it the same??
+   :diff		"fossil diff ~{~a ~} | pager"
+   :diff-repo		"fossil diff ~{~a ~} | pager"
+   :commit		"fossil commit ~{~a ~}"
+   :update		"fossil pull ~{~a ~}?"
+   :update-all		"fossil pull"
+   :push		"fossil push")
+  (:documentation "Backend for Fossil."))
+
+(defmethod check-existence ((type (eql :fossil)))
+  (check-dir-and-command ".fslckout" "fossil"))
+
+(defmethod parse-line ((backend fossil) line i)
+  "Parse a status line ‘line’ for Fossil. ‘i’ is the line number. Return true
+if an item was added."
+  (with-slots (items errors extra) *puca*
+    (let (match words tag file)
+      (multiple-value-setq (match words)
+	(scan-to-strings "\\s*(\\S+)\\s+(.*)$" line))
+      (when (and match words)
+	(setf tag (elt words 0)
+	      file (elt words 1)))
+      ;; (debug-msg "~s ~s (~s) (~s)" line words tag file)
+      (cond
+	;; If the first word is more than 1 char long, save it as extra
+	((eql #\: (char tag (1- (length tag))))
+	 ;; (push (keywordify (subseq tag 0 (1- (length tag))))
+	 (push (subseq tag 0 (1- (length tag)))
+               (fossil-properties backend))
+	 (push file (fossil-properties backend))
+	 ;; (push (format nil "~d: ~a" i line) errors)
+	 nil)
+	;; skip blank lines
+	((or (not match) (not words))
+	 nil)
+	(t
+	 (setf (svref items i)
+	       (make-item :modified tag :filename file))
+	 ;; If we've accumulated extra lines add them to this line.
+	 (when extra
+	   (setf (item-extra-lines (svref items i)) (nreverse extra))
+	   (setf extra nil))
+	 t)))))
+
+(defmethod item-style ((backend fossil) status)
+  "Set the color based on the status character."
+  (dbugf :fossil "status ~s~%" status)
+  (case (keywordify status)
+    (:edited
+     (or (theme:value ; modified
+	  '(:program :version-control :modified :style)) '(:red)))
+    (:unchanged
+     (or (theme:value
+	  '(:program :version-control :unknown  :style)) '(:white)))
+    (:conflict
+     (or (theme:value
+	  '(:program :version-control :conflict :style)) '(:magenta)))
+    ((:updated :updated_by_merge :updated_by_integrate)
+     (or (theme:value ; updated
+	  '(:program :version-control :other    :style)) '(:green)))))
+
+(defmethod get-status-list ((backend fossil))
+  (with-slots (backend) *puca*
+    (let* ((cmd (backend-list-command backend))
+	   (cmd-name (car cmd))
+	   (cmd-args (cdr cmd))
+	   (i 0)
+	   line result)
+
+      (when (puca-show-all-tracked *puca*)
+        (setf cmd-args (append cmd-args '("--all"))))
+
+      (setf (fossil-properties backend) nil
+            result
+	    (with-process-output (stream cmd-name cmd-args)
+	      (loop :while (setf line (read-line stream nil nil))
+		 :do
+		 (incf i)
+		 ;; (message *puca* "Listing...~d" i)
+		 ;; (tt-finish-output)
+		 :collect line))))))
+
+(defmethod banner ((backend fossil))
+  "Print something useful at the top of the screen."
+  (let* ((line (terminal-get-cursor-position *terminal*))
+	 (col 5)
+         (label-width 15))
+    (labels ((do-line (label str)
+	       (tt-move-to (incf line) col)
+	       (when label
+	         (tt-write-span
+		  `(,(themed-string '(:program :label :style)
+                                    ;;(s+ label ":")
+                                    (format nil "~va : " label-width label)
+                                    ))))
+	       (tt-write-span
+	        `(,(themed-string
+		    '(:program :data :style)
+		    (osubseq str 0 (min (olength str)
+				        (- (tt-width) col 1))))))))
+      (setf label-width
+            (loop :for p :on (fossil-properties backend) :by #'cddr
+              :maximize (length (car p))))
+      (loop :for p :on (fossil-properties backend) :by #'cddr :do
+        (do-line (car p) (cadr p)))
+      (tt-newline))))
+
+(defmethod post-process ((backend fossil))
+  (when (fossil-properties backend)
+    (setf (fossil-properties backend) (nreverse (fossil-properties backend)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defparameter *backends* '(:git :cvs :svn :hg :fossil)
   "The availible backends.")
 
 (defun output-message (message)
@@ -741,19 +889,6 @@ if an item was added."
   ;; (refresh)
   )
 
-;; @@@ I guess this should come from the theme.
-(defun item-style (status-char)
-  "Set the color based on the status character."
-  (case status-char
-    (#\M (or (theme:value ; modified
-	      '(:program :version-control :modified :style)) '(:red)))
-    (#\? (or (theme:value
-	      '(:program :version-control :unknown  :style)) '(:white)))
-    (#\C (or (theme:value
-	      '(:program :version-control :conflict :style)) '(:magenta)))
-    (t   (or (theme:value ; updated
-	      '(:program :version-control :other    :style)) '(:green)))))
-
 (defun search-a-matize (string style)
   "Return a fat-string version of ‘string’ with the search-string indicated."
   (with-slots (search-string) *puca*
@@ -771,9 +906,10 @@ if an item was added."
 
 (defmethod draw-item ((puca puca) i)
   "Draw the item, with the appropriate color."
-  (with-slots (items top first-line) *puca*
+  (with-slots (items top first-line backend) *puca*
     (let ((g (svref items i)))
-      (let* ((style (item-style (aref (item-modified g) 0))))
+      ;; (let* ((style (item-style (aref (item-modified g) 0))))
+      (let* ((style (item-style backend (item-modified g))))
 	(tt-move-to (+ (- i top) first-line) 4)
 	;; (clrtoeol)
 	;; (tt-color color :default)
@@ -829,6 +965,9 @@ if an item was added."
 	(setf point 0))
       (when (>= top point)
 	(setf top (max 0 (- point 10)))))
+
+    (post-process (puca-backend *puca*))
+
     (when (not no-message)
       (message *puca* "Listing...done"))))
 
@@ -1983,13 +2122,14 @@ a link with a fully loaded lish.
 |#
 
 (lish:defcommand puca
-  (("cvs" boolean :short-arg #\c :help "True to use CVS.")
-   ("svn" boolean :short-arg #\s :help "True to use SVN.")
-   ("git" boolean :short-arg #\g :help "True to use GIT.")
-   ("hg"  boolean :short-arg #\m :help "True to use Mercurial."))
-  "Putative Muca interface to your version control software.
-Arguments are: -c for CVS, -s for SVN, -g GIT, -m Mercurial."
-  (puca :backend-type (cond (cvs :cvs) (svn :svn) (git :git) (hg :hg))))
+  (("cvs"    boolean :short-arg #\c :help "True to use CVS.")
+   ("svn"    boolean :short-arg #\s :help "True to use SVN.")
+   ("git"    boolean :short-arg #\g :help "True to use GIT.")
+   ("hg"     boolean :short-arg #\m :help "True to use Mercurial.")
+   ("fossil" boolean :short-arg #\f :help "True to use Fossil."))
+  "Putative Muca interface to your version control software."
+  (puca :backend-type
+        (cond (cvs :cvs) (svn :svn) (git :git) (hg :hg) (fossil :fossil))))
 
 ; Joe would probably like the name but not the software.
 
