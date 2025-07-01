@@ -45,15 +45,19 @@ for various operations through the ‘output-cost’ methods.
 ;; (declaim
 ;;  (optimize (speed 3) (safety 0) (debug 1) (space 0) (compilation-speed 0)))
 
-;; As you may know, many of the world's lovely scripts, do not fit perfectly
-;; into a character grid, so neither will all unicode characters. This will only
-;; really work for those scripts that do. But we do at least try to make it a
-;; grid of unicode graphemes, instead of just characters. That means there can
-;; be multiple characters per screen cell, or sort of hidden empty cells that
-;; are under double wide characters.
-;;
-;; So, grid-char is like a fatchar with coalesced graphemes.
-;; @@@ Someday do the experiment to make them a class and see what happens.
+#|──────────────────────────────────────────────────────────────────────────╮
+ │ As you may know, many of the world's lovely scripts, do not fit          │
+ │ perfectly into a character grid, so neither will all unicode             │
+ │ characters. This will only really work for those scripts that do. But    │
+ │ we do at least try to make it a grid of unicode graphemes, instead of    │
+ │ just characters. That means there can be multiple characters per screen  │
+ │ cell, and some sort of hidden empty cells that are under double wide     │
+ │ characters.                                                              │
+ │                                                                          │
+ │ So, grid-char is like a fatchar with coalesced graphemes.                │
+ │ @@@ BUT, guess what? Since I made fatchars graphemes we should be able   │
+ │ to get rid of grid-chars.                                                │
+ ╰──────────────────────────────────────────────────────────────────────────|#
 
 (defstruct (grid-char (:copier nil))
   "A grapheme with attributes."
@@ -1150,6 +1154,58 @@ is zero, but for inserting and deleting is the current line."
     (setf (start-line tty) (max 0 (- (start-line tty) n)))
     (incf (really-scroll-amount tty) n)))
 
+#|──────────────────────────────────────────────────────────────────────────╮
+ │                                                                          │
+ │ ANSI terminals have a thing which I call autowrap-delay, which is        │
+ │ usually on by default. It has the weird behavior that when we output a   │
+ │ character at the rightmost column and would usually wrap around to the   │
+ │ next line, it will delay the wrapping until another character is         │
+ │ output. Also moving the cursor before normal character output, cancels   │
+ │ wrapping. We keep track of this with the delay-scroll slot. Also the     │
+ │ terminal reports if it has this feature with                             │
+ │ terminal-has-autowrap-delay method.                                      │
+ │                                                                          │
+ │ The benefit of this, is that we can output a character in the bottom     │
+ │ right corner, without necessarily scrolling and having the whole screen  │
+ │ get messed up, as well as outputting a full line be potentially cheaper  │
+ │ if we don't have to move back. Unfortunately this means that             │
+ │ conceptually the cursor is in some weird hyperspace, past the end of     │
+ │ the line, but virtually on the next line. In fact the usually cursor     │
+ │ stays at the end of line until we actually do the wrap.                  │
+ │                                                                          │
+ ╰──────────────────────────────────────────────────────────────────────────|#
+
+(declaim (inline scroll-one-line))
+(defun scroll-one-line (tty)
+  (no-hints tty)
+  (scroll tty 1)
+  (setf (screen-x (new-screen tty)) 0))
+
+(defun delayed-scroll (tty)
+  "Do the delayed scroll on autowrap if we need to. Return true if something
+changed."
+  (with-slots (x y width height) (new-screen tty)
+    (let (changed)
+      (when (delay-scroll tty)
+        (setf (delay-scroll tty) nil)
+        ;; Actually scroll when in the bottom right corner.
+        ;; (when (and (= y (1- height))
+        ;;    	(= x (1- width)))
+        (when (= x (1- width))
+          (cond
+            ((< y (1- height))
+             (zdbug :fuk "Delayed >wrap< NOW ----~%")
+             (incf y)
+             (setf x 0)
+             (setf changed t))
+            ((= y (1- height))
+             ;; Actually scroll when in the bottom right corner.
+             (zdbug :fuk "Delayed >scroll< NOW ----~%")
+             (setf x 0)
+	     (scroll-one-line tty)
+             (setf changed t)))))
+      changed)))
+
 (defun copy-char (tty char)
   "Put the CHAR at the current screen postion. Return true if we actually
 changed the screen content."
@@ -1197,35 +1253,34 @@ changed the screen content."
 		      (when (not (grid-char= gc char))
 			(set-grid-char gc char)
 			(setf changed t)))))
-		 (scroll-one-line ()
-		   (no-hints tty)
-		   (scroll tty 1)
-		   (setf x 0 changed t))
-		 (delayed-scroll ()
-		   (when (delay-scroll tty)
-		     (setf (delay-scroll tty) nil)
-		     ;; Actually scroll when in the bottom right corner.
-		     (when (and (= y (1- height))
-				(= x (1- width)))
-		       ;; (zdbug :crunch "Delayed scroll~%")
-		       (scroll-one-line))))
+		 (%scroll-one-line ()
+                   (scroll-one-line tty)
+                   (setf changed t))
+		 (%delayed-scroll ()
+                   (setf changed (delayed-scroll tty)))
 		 (next-line ()
 		   (if (< y (1- height))
 		       (progn
-			 (incf y)
-			 (setf x 0))
+		         (incf y)
+		         (setf x 0))
 		       (when (allow-scrolling tty)
 			 (if (= x (1- width))
 			     (progn
-			       ;; @@@ horrible
-			       ;; (zdbug :crunch "Delaying scroll @ ~d ~d~%" x y)
+			       (zdbug :fuk "Delaying scroll @ ~d ~d~%" x y)
 			       (setf (delay-scroll tty) t))
 			     (progn
-			       ;; (zdbug :crunch "next-line scroll-one-line~%")
-			       (scroll-one-line)))))))
+			       (zdbug :fuk "next-line scroll-one-line~%")
+			       (%scroll-one-line))))))
+                 (wrap ()
+		   (cond
+                     ((and (= y (1- height))
+			   (= x (1- width)))
+                      (next-line))
+                     (t
+		      (setf (delay-scroll tty) t)))))
 	  (case (char-char char)
 	    (#\newline
-	     (delayed-scroll)
+	     ;; (%delayed-scroll)
 	     ;; (terminal-erase-to-eol tty)
 	     (setf x 0 changed t)
 	     (next-line))
@@ -1238,14 +1293,14 @@ changed the screen content."
 	       ;; @@@ should tabs actually wrap?
 	       (setf x (min new-x (1- width)))))
 	    (t
-	     (delayed-scroll)
+	     (%delayed-scroll)
 	     (let* ((len (display-length char))
 		    (new-x (+ x len)))
 	       (cond
 		 ;; Normal, no wrap
 		 ((< new-x width)
-		  ;; (zdbug :fuk "Normal, no wrap. new-x = ~s x ~s y ~s~%"
-		  ;; 	 new-x x y)
+		  (zdbug :fuk "Normal, no wrap. new-x = ~s x ~s y ~s~%"
+			 new-x x y)
 		  (set-char (aref (aref lines y) x) char)
 		  (when (> len 1)
 		    ;; "Underchar removal"
@@ -1253,18 +1308,20 @@ changed the screen content."
 		  (setf x new-x))
 		 ;; Single cell wrap
 		 ((= new-x width)
-		  ;; (zdbug :fuk "Single cell wrap. new-x = ~s x ~s y ~s~%"
-		  ;; 	 new-x x y)
+		  (zdbug :fuk "Single cell wrap. new-x = ~s x ~s y ~s~%"
+			 new-x x y)
 		  (set-char (aref (aref lines y) x) char)
 		  (when (> len 1)
 		    ;; "Underchar removal"
 		    (unset-grid-char (aref (aref lines y) (1+ x))))
-		  (next-line))
+		  ;;(next-line)
+                  (wrap))
 		 ;; Multi-cell character wrap
 		 ((> new-x width)
-		  ;; (zdbug :fuk "Multi-cell wrap. new-x = ~s x ~s y ~s~%"
-		  ;; 	 new-x x y)
-		  (next-line)
+		  (zdbug :fuk "Multi-cell wrap. new-x = ~s x ~s y ~s~%"
+			 new-x x y)
+		  ;; (next-line)
+                  (wrap)
 		  (set-char (aref (aref lines y) x) char)
 		  (when (and (> len 1) (< (1+ x) width))
 		    ;; "Underchar removal"
@@ -1299,6 +1356,17 @@ changed the screen contents."
 	 (setf changed t))
        ;;(incf i)
        :finally (return changed))))
+
+(declaim (inline set-position))
+(defun set-position (tty y x)
+  "Set the cursor coordinates for ‘tty’ to ‘y’ ‘x’. Either coordinate can be
+NIL to avoid setting it."
+  (when y
+    (setf (screen-y (new-screen tty)) y))
+  (when x
+    (setf (screen-x (new-screen tty)) x))
+  (when (or x y)
+    (setf (delay-scroll tty) nil)))
 
 (defun no-hints (tty)
   "Can't do any easy optimizations."
@@ -1466,25 +1534,22 @@ i.e. the terminal is 'line buffered'."
     t))
 
 (defmethod terminal-move-to ((tty terminal-crunch-stream) row col)
-  (setf (screen-y (new-screen tty))
-	(max 0 (min row (1- (screen-height (new-screen tty)))))
-	(screen-x (new-screen tty))
-	(max 0 (min col (1- (screen-width (new-screen tty))))))
+  (set-position tty
+                (max 0 (min row (1- (screen-height (new-screen tty)))))
+                (max 0 (min col (1- (screen-width (new-screen tty))))))
   (when (not (zerop (start-line tty)))
     ;; (if-zdbug (:crunk) (when (< row (start-line tty))
     ;; 		       (zdbug :crunk "moving start-line to ~s" row)))
     (setf (start-line tty) (max 0 (min (start-line tty) row)))))
 
 (defmethod terminal-move-to-col ((tty terminal-crunch-stream) col)
-  (setf (screen-x (new-screen tty))
-	(max 0 (min col (1- (screen-width (new-screen tty)))))))
+  (set-position tty nil (max 0 (min col (1- (screen-width (new-screen tty)))))))
 
 (defmethod terminal-move-to-row ((tty terminal-crunch-stream) row)
-  (setf (screen-y (new-screen tty))
-	(max 0 (min row (1- (screen-height (new-screen tty)))))))
+  (set-position tty (max 0 (min row (1- (screen-height (new-screen tty))))) nil))
 
 (defmethod terminal-beginning-of-line ((tty terminal-crunch-stream))
-  (setf (screen-x (new-screen tty)) 0))
+  (set-position tty nil 0))
 
 (defmethod terminal-delete-char ((tty terminal-crunch-stream) &optional (n 1))
   (with-slots (x y width lines) (new-screen tty)
@@ -1507,7 +1572,7 @@ i.e. the terminal is 'line buffered'."
     (clampf n 0 (- height y))
     (when (not (zerop n))
       ;; deleting lines forces the cursor to the left edge
-      (setf (screen-x (new-screen tty)) 0)
+      (set-position tty nil 0)
 
       ;; deleting is like scrolling up as if the current line is the top
       (scroll-copy n height lines #'line-blanker y)
@@ -1519,45 +1584,22 @@ i.e. the terminal is 'line buffered'."
     (clampf n 0 (- height y))
     (when (not (zerop n))
       ;; inserting lines forces the cursor to the left edge
-      (setf (screen-x (new-screen tty)) 0)
+      (set-position tty nil 0)
 
       ;; inserting is like scrolling down as if the current line is the top
       (scroll-copy (- n) height lines #'line-blanker y)
       (scroll-copy (- n) height index #'index-blanker y))
       (no-hints tty)))
 
-;; @@@ Actually this is wrong. We do. :(
-;;
-;; Note that we don't have to replicate the somewhat bizarre line wrapping
-;; behavior of real terminals or emulators. If you relied on such things in
-;; other terminals, like terminal-ansi, than I'm sorry, but don't. On the
-;; other hand, if it works on terminal-crunch, it should work (almost
-;; entirely**) the same on other terminals too. One of the few problems comes
-;; in when we are at bottom right corner of the screen. To output a character
-;; there without scrolling, we have to have some way of telling it not to
-;; scroll. Most full screen applications don't want automatic bottom line
-;; scrolling anyway.
-;;
-;; ** I'm guessing the exceptions are: being better at getting the current
-;; cursor position, and perhaps the fact that we can pretend to know
-;; what characters are on the screen at a given time. Also the end of line
-;; ‘hyperspace’ behaviour in terminals.
-;;
-;; Except that it turns out we have little choice but to implement a form
-;; of ‘hyperspace’ in the bottom right corner with "delay-scroll".
-
 (defmethod terminal-backward ((tty terminal-crunch-stream) &optional (n 1))
-  (setf (screen-x (new-screen tty))
-	(max 0 (- (screen-x (new-screen tty)) n))))
+  (set-position tty nil (max 0 (- (screen-x (new-screen tty)) n))))
 
 (defmethod terminal-forward ((tty terminal-crunch-stream) &optional (n 1))
-  (setf (screen-x (new-screen tty))
-	(min (1- (screen-width (new-screen tty)))
-	     (+ (screen-x (new-screen tty)) n))))
+  (set-position tty nil (min (1- (screen-width (new-screen tty)))
+	                     (+ (screen-x (new-screen tty)) n))))
 
 (defmethod terminal-up ((tty terminal-crunch-stream) &optional (n 1))
-  (setf (screen-y (new-screen tty))
-	(max 0 (- (screen-y (new-screen tty)) n)))
+  (set-position tty (max 0 (- (screen-y (new-screen tty)) n)) nil)
   (when (not (zerop (start-line tty)))
     ;; (if-zdbug (:crunk) (when (< (screen-y (new-screen tty)) (start-line tty))
     ;; 			 (zdbug :crunk "moving start-line to ~s"
@@ -1566,9 +1608,8 @@ i.e. the terminal is 'line buffered'."
 	  (max 0 (min (start-line tty) (screen-y (new-screen tty)))))))
 
 (defmethod terminal-down ((tty terminal-crunch-stream) &optional (n 1))
-  (setf (screen-y (new-screen tty))
-	(min (1- (screen-height (new-screen tty)))
-	     (+ (screen-y (new-screen tty)) n))))
+  (set-position tty (min (1- (screen-height (new-screen tty)))
+	                 (+ (screen-y (new-screen tty)) n)) nil))
 
 (defmethod terminal-scroll-down ((tty terminal-crunch-stream) n)
   ;; Even if allow-scrolling is false.
@@ -1640,8 +1681,7 @@ i.e. the terminal is 'line buffered'."
   (no-hints tty))
 
 (defmethod terminal-home ((tty terminal-crunch-stream))
-  (setf (screen-x (new-screen tty)) 0
-	(screen-y (new-screen tty)) 0)
+  (set-position tty 0 0)
   (when (not (zerop (start-line tty)))
     ;; (zdbug :crunk "home start-line = 0~%")
     (setf (start-line tty) 0)))
@@ -1762,7 +1802,7 @@ XTerm or something."
 
 (defmethod terminal-has-autowrap-delay ((tty terminal-crunch))
   "Return true if the terminal delays automatic wrapping at the end of a line."
-  nil)
+  t)
 
 (defmethod terminal-events-enabled ((tty terminal-crunch))
   "Allow event and return true if the terminal can allow event."
@@ -2251,7 +2291,7 @@ duplicated sequences, and can have worst case O(n*m) performance."
 	       start-line really-scroll-amount) tty
 
     (if-zdbug (:crunch) (dump-screen tty))
-    
+
     ;; Set starting point.
     (setf (update-x tty) (screen-x old)
 	  (update-y tty) (screen-y old))
@@ -2460,8 +2500,7 @@ duplicated sequences, and can have worst case O(n*m) performance."
       (setf (last-time tty) (terminal-device-time wtty)
 	    (last-time-start-line tty) (start-line tty))
       (setf (touched tty) nil))
-    (setf really-scroll-amount 0
-	  (delay-scroll tty) nil)
+    (setf really-scroll-amount 0)
     (reset-hints tty)))
 
 (defmethod terminal-finish-output ((tty terminal-crunch-stream))
