@@ -92,8 +92,8 @@ without any particular knowledge of it's Lisp programming features.")
    #:arg-optional #:arg-hidden #:arg-prompt #:arg-help #:arg-short-arg
    #:arg-long-arg
    ;; argument types
-   #:arg-boolean #:arg-number #:arg-integer #:arg-float #:arg-character
-   #:arg-string #:arg-symbol #:arg-keyword #:arg-object
+   #:arg-boolean #:arg-number #:arg-integer #:arg-fixnum #:arg-float
+   #:arg-character #:arg-string #:arg-symbol #:arg-keyword #:arg-object
    #:arg-case-preserving-object #:arg-sequence #:arg-list #:arg-function
    #:arg-package #:arg-date #:arg-pathname #:arg-directory #:arg-choice
    #:arg-choices #:arg-choice-labels #:arg-choice-test

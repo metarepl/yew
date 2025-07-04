@@ -241,6 +241,32 @@
     (error (c)
       (arg-error "Can't convert arg ~w to an integer: ~a" value c))))
 
+(defclass arg-fixnum (arg-integer) () (:documentation "A fixnum."))
+(defmethod convert-arg ((arg arg-fixnum) (value string) &optional quoted)
+  (declare (ignore quoted))
+  (handler-case
+      (let ((int (parse-integer-with-radix value)))
+	(if (and int (integerp int) (typep int 'fixnum))
+	    int
+            (arg-error
+             (typecase int
+               (integer "~w won't fit into a fixnum")
+               (t "Can't convert ~w to an fixnum."))
+             value)))
+    ;; Make the error be a little more descriptive.
+    (error (c)
+      (arg-error "Can't convert arg ~w to a fixnum: ~a" value c))))
+
+(defmethod convert-arg ((arg arg-fixnum) (value integer) &optional quoted)
+  (declare (ignore quoted))
+  (when (not (typep value 'fixnum))
+    (arg-error "~w won't fit into a fixnum" value)))
+
+(defmethod convert-arg ((arg arg-fixnum) (value t) &optional quoted)
+  (declare (ignore quoted))
+  (when (not (typep value 'fixnum))
+    (arg-error "~s isn't a fixnum" value)))
+
 (defclass arg-float (arg-number) ()
   (:documentation "An floating point number."))
 (defmethod convert-arg ((arg arg-float) (value string) &optional quoted)
