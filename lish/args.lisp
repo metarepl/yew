@@ -241,7 +241,8 @@
     (error (c)
       (arg-error "Can't convert arg ~w to an integer: ~a" value c))))
 
-(defclass arg-fixnum (arg-integer) () (:documentation "A fixnum."))
+(defclass arg-fixnum (arg-integer) ()
+  (:documentation "Limit the argument to be a fixnum."))
 (defmethod convert-arg ((arg arg-fixnum) (value string) &optional quoted)
   (declare (ignore quoted))
   (handler-case
