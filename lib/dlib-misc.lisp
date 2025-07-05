@@ -210,8 +210,8 @@
 	   (* number 1024)))))))
 
 (defun group-by-alist (function sequence &key test)
-  "Return an alist of lists the items of SEQUENCE, grouped by the results of
-calling FUNCTION on them. Equality is test by TEST, as usual."
+  "Return an alist of lists the items of ‘sequence’, grouped by the results of
+calling ‘function’ on them. Equality is test by ‘test’, as usual."
   (when (not test)
     (setf test #'equal))
   (let (result item key)
@@ -226,8 +226,8 @@ calling FUNCTION on them. Equality is test by TEST, as usual."
 (defparameter *empty-hash* (gensym "gabba"))
 
 (defun group-by-hash (function sequence &key test)
-  "Return a hash table of lists the items of SEQUENCE, grouped by the results of
-calling FUNCTION on them. Equality is test by TEST, as usual."
+  "Return a hash table of lists the items of ‘sequence’, grouped by the results
+of calling ‘function’ on them. Equality is test by ‘test’, as usual."
   (when (not test)
     (setf test #'equal))
   (let ((result (make-hash-table :test test)))
@@ -237,20 +237,20 @@ calling FUNCTION on them. Equality is test by TEST, as usual."
     result))
 
 (defun group-by (result-type function sequence &key test)
-  "Return a RESULT-TYPE of the items of SEQUENCE, grouped by the results of
-calling FUNCTION on them. RESULT-TYPE can be :HASH or :ALIST. Equality is test
-by TEST, as usual. This is just wrapper around the group-by-hash and
+  "Return a ‘result-type’ of the items of ‘sequence’, grouped by the results of
+calling ‘function’ on them. ‘result-type’ can be :hash or :alist. Equality is
+test by ‘test’, as usual. This is just wrapper around the group-by-hash and
 group-by-alist functions."
   (case (keywordify result-type)	; sorry, more junk keywords
     (:hash (group-by-hash function sequence :test test))
     ((or :list :alist) (group-by-alist function sequence :test test))))
 
 (defun frequencies (sequence &key (test #'eql) table func)
-  "Return a hash table with the counts of occurrences the elements of ‘sequence’.
-‘test’ is the hash table test function to use, which defaults to #'eql.
-If ‘table’ is given, use it as the starting table and update it's counts.
-‘func’ is a one argument function which takes the existing count and returns
-an updated count. If ‘func’ is NIL it defaults to 1+."
+  "Return a hash table with the counts of occurrences the elements of
+‘sequence’. ‘test’ is the hash table test function to use, which defaults to
+#'eql. If ‘table’ is given, use it as the starting table and update it's
+counts. ‘func’ is a one argument function which takes the existing count and
+returns an updated count. If ‘func’ is NIL it defaults to 1+."
   (when (and table (not (eq (coerce (hash-table-test table) 'function)
 			    (coerce test 'function))))
     (error "The test function argument ~s doesn't match the test in the table ~
@@ -326,10 +326,10 @@ useful information.
 
 ;; @@@ Perhaps this could be merged with the one in RL?
 (defun scan-over-string (string pos direction &key function not-in)
-  "If FUNCTION is provied move over characters for which FUNCTION is true.
-If NOT-IN is provied move over characters for which are not in it.
-DIRECTION is :forward or :backward. Moves over characters in STRING starting
-at POS. Returns the new position after moving."
+  "If ‘function’ is provied move over characters for which ‘function’ is true.
+If ‘not-in’ is provied move over characters for which are not in it.
+‘direction’ is :forward or :backward. Moves over characters in ‘string’ starting
+at ‘pos’. Returns the new position after moving."
   (when (and (not function) not-in)
     (setf function #'(lambda (c) (not (oposition c not-in)))))
   (if (eql direction :backward)
@@ -349,11 +349,11 @@ at POS. Returns the new position after moving."
  ╰|#
 
 (defmacro add-hook (var func)
-  "Add a hook function FUNC to the hook variable VAR."
+  "Add a hook function ‘func’ to the hook variable ‘var’."
   `(pushnew ,func ,var))
 
 (defmacro remove-hook (var func)
-  "Remove hook function FUNC from the hook variable VAR."
+  "Remove hook function ‘func’ from the hook variable ‘var’."
   `(setf ,var (delete ,func ,var)))
 
 (defun run-hooks (var &rest args)
@@ -399,29 +399,51 @@ which defaults to zero."
   (let ((len             (olength text))
 	(i               0)
 	(last-word-start 0)
+	(last-word-col   0)
 	(first-word      t)
 	(column          start-column)
 	(sep-len	 (display-length separator))
 	(prefix-len      (display-length prefix)))
-    (declare (type fixnum len i last-word-start column))
-    (flet ((write-word ()
-	     (if (< (+ column (if first-word 0 sep-len)) cols)
-		 (progn
-		   (when (not first-word)
-		     (princ separator stream)
-		     (incf column sep-len))
-		   (setf first-word nil)
-		   (princ (osubseq text last-word-start (min i len)) stream))
-		 (progn
-		   (princ #\newline stream)
-		   (if prefix
-		       (progn
-			 (princ prefix stream)
-			 (setf column prefix-len))
-		       (setf column 0))
-		   (princ (osubseq text last-word-start i) stream)
-		   (incf column (+ (display-length
-				    (osubseq text last-word-start i))))))))
+    (declare (type fixnum len i last-word-start last-word-col column))
+    (labels ((new-line ()
+	       (write-char #\newline stream)
+	       (if prefix
+		   (progn
+		     (princ prefix stream)
+		     (setf column prefix-len))
+		   (setf column 0)))
+             (word-separator ()
+	       (when (not first-word)
+		 (princ separator stream)
+		 (incf column sep-len))
+	       (setf first-word nil))
+             (write-word ()
+               (cond
+                 ;; Fits on the current line
+	         ((<= (+ column (if first-word 0 sep-len)) cols)
+                  (word-separator)
+		  (princ (osubseq text last-word-start (min i len)) stream))
+                 ;; The word is longer than a line, so char wrap it.
+                 ((> (- column last-word-col) (- cols prefix-len))
+                  (let ((saved-first-word first-word))
+                    (word-separator)
+                    ;; @@@ too slow, fix to do in line chunks
+                    (loop :with col = (+ last-word-col
+                                         (if saved-first-word 0 sep-len))
+                      :for c :from last-word-start :below i :do
+                      (princ (oelt text c) stream)
+                      (incf col (display-length (oelt text c)))
+                      (when (= col cols)
+                        (when (< c (1- len))
+                          (new-line))
+                        (setf col 0))
+                      :finally (setf column col))))
+                 ;; Start a new line
+                 (t
+                  (new-line)
+		  (princ (osubseq text last-word-start i) stream)
+		  (incf column (+ (display-length
+				   (osubseq text last-word-start i))))))))
       (when (and prefix (not omit-first-prefix))
 	(princ prefix stream)
 	(setf column (+ prefix-len start-column)))
@@ -431,15 +453,11 @@ which defaults to zero."
 	 (cond
 	   ((char= (simplify-char (oelt text i)) #\Newline)
 	    (write-word)
-	    (write-char #\newline stream)
-	    (if prefix
-		(progn
-		  (princ prefix stream)
-		  (setf column prefix-len))
-		(setf column 0))
+            (new-line)
 	    (setf first-word t)
 	    (incf i)
-	    (setf last-word-start i))
+	    (setf last-word-start i
+                  last-word-col column))
 	   ((char= (simplify-char (oelt text i)) separator)
 	    (write-word)
 	    (incf i)
@@ -447,22 +465,24 @@ which defaults to zero."
 	    (loop :while (and (< i len)
 			      (char= (simplify-char (oelt text i)) separator))
 	       :do (incf i))
-	    (setf last-word-start i))
+	    (setf last-word-start i
+                  last-word-col column))
 	   (t
 	    (incf column (display-length (oelt text i)))
 	    (incf i))))
       (when (< last-word-start i)
-	(write-word)))))
+	(write-word))
+      (values))))
 
 ;; This is only broken into two parts for the convenience of output to a
 ;; string when ‘stream’ is nil.
 (defun justify-text (text &key (cols 80) (stream *standard-output*)
 			    (prefix "") (separator #\space) omit-first-prefix
 			    (start-column 0))
-  "Try to output substrings of TEXT to STREAM, separated by SEPARATOR, so that
-they fit in COLS columns of fixed sized characters. Output PREFIX before each
-line. If OMIT-FIRST-PREFIX is true, don't output the prefix on the first line.
-If STREAM is nil, return a string of the output."
+  "Try to output substrings of ‘text’ to ‘stream’, separated by ‘separator’,
+so that they fit in ‘cols’ columns of fixed sized characters. Output ‘prefix’
+before each line. If ‘omit-first-prefix’ is true, don't output the prefix on the
+first line. If ‘stream’ is nil, return a string of the output."
   (if stream
       (%justify-text text :cols cols :stream stream
 		     :prefix prefix :separator separator
@@ -483,13 +503,13 @@ If STREAM is nil, return a string of the output."
   "Return a list of pairs of character positions and columns, in reverse order
 of character position, which should be the end of the displayed lines in the
 buffer.
-  buffer          The string to compute endings for.
-  start-column    The column number of the first character in ‘buffer’.
-  end-column      The number columns in the view, after which it wraps.
-  spots           An alist of character indexes to set the line and column of.
-  column-spots    An alist of line and column pairs to set the character
-                  indexes of.
-  autowrap-delay  True if the intended output device has autowrap delay."
+  ‘buffer’          The string to compute endings for.
+  ‘start-column’    The column number of the first character in ‘buffer’.
+  ‘end-column’      The number columns in the view, after which it wraps.
+  ‘spots’           An alist of character indexes to set the line and column of.
+  ‘column-spots’    An alist of line and column pairs to set the character
+                    indexes of.
+  ‘autowrap-delay’  True if the intended output device has autowrap delay."
   (let (endings
 	(col start-column)		; Start after the prompt
 	(char-width 0)
@@ -512,7 +532,10 @@ buffer.
 	     (when (and column-spots
 			(setf spot (assoc `(,line ,col) column-spots
 					  :test #'equal)))
-	       (rplacd spot i))))
+	       (rplacd spot i)))
+           ;; (last-index (ii) (max 0 (1- ii)))
+           (last-index (ii) (1- ii)) ;; @@@@ Why can't we do the above?
+           )
       (loop :while (< i (olength buffer))
 	 :do
 	   (setf c (oelt buffer i)
@@ -521,12 +544,12 @@ buffer.
 	   (if (and (characterp cc) (char= cc #\newline))
 	       (progn
 		 (when (and (not autowrap-delay) (past-edge))
-		   (push (cons (1- i) last-col) endings)
+		   (push (cons (last-index i) last-col) endings)
 		   (setf last-col col)
 		   (setf col 0) ;; @@@ left-margin
 		   (incf line)
 		   (set-spot "newline wrap"))
-		 (push (cons (1- i) last-col) endings)
+		 (push (cons (last-index i) last-col) endings)
 		 (setf last-col col)
 		 ;; (when (< col (1- end-column))
 		 ;;   (incf col))		; just for the cursor?
@@ -539,7 +562,7 @@ buffer.
 		 (setf char-width (display-length (oelt buffer i)))
 		 (if (past-edge)
 		     (progn
-		       (push (cons (1- i) last-col) endings)
+		       (push (cons (last-index i) last-col) endings)
 		       (when autowrap-delay
 			 (set-spot "wrap"))
 		       (setf last-col col)
@@ -556,7 +579,7 @@ buffer.
 
       ;; Make sure we get the last one
       (when (past-edge)
-	(push (cons (1- i) last-col) endings))
+	(push (cons (last-index i) last-col) endings))
 
       ;; Spot in empty buffer
       (when (and spots (zerop (olength buffer)) (setf spot (assoc 0 spots)))
@@ -613,10 +636,10 @@ lexical variables."
 
 (defun print-values-of (value-list object &key (stream t) prefix (error-p t)
 					    (value-format "~S"))
-  "Print a vertical list of results of applying functions to OBJECT.
-VALUE-LIST is a list of symbols who are functions of one argument, which can
-be OBJECT. PREFIX is optionally a prefix to remove from symbols in the value
-list before printing. VALUE-FORMAT is a format string with which the value
+  "Print a vertical list of results of applying functions to ‘object’.
+‘value-list’ is a list of symbols who are functions of one argument, which can
+be ‘object’. ‘prefix’ is optionally a prefix to remove from symbols in the value
+list before printing. ‘value-format’ is a format string with which the value
 is printed. This is useful for printing, e.g. slots of a structure or class."
   (let* ((fixed-list (if prefix
 			 (mapcar (_ (remove-prefix (string _) (string prefix)))
@@ -643,7 +666,7 @@ is printed. This is useful for printing, e.g. slots of a structure or class."
   "Minimum spaces between columns for ‘print-columns’.")
 
 (defun format-length (object format-char)
-  "Return the length in characters to print OBJECT with FORMAT-CHAR."
+  "Return the length in characters to print ‘object’ with ‘format-char’."
   (cond
     ;; ((and (stringp object) (eql format-char #\a))
     ((and (typep object 'standard-class)
@@ -654,8 +677,8 @@ is printed. This is useful for printing, e.g. slots of a structure or class."
      (display-length (format nil (s+ "~" format-char) object)))))
 
 (defun smush-output (list cols height format-char stream row-limit screen-width)
-  "Output LIST to STREAM in column major COLS and HEIGHT lines, limited to
-ROW-LIMIT. Items are printed with FORMAT-CHAR."
+  "Output ‘list’ to ‘stream’ in column major ‘cols’ and ‘height’ lines, limited
+to ‘row-limit’. Items are printed with ‘format-char’."
   (loop
      :with len = (length list)
      :and format-str      = (format nil "~~v~a" format-char)
@@ -684,9 +707,10 @@ ROW-LIMIT. Items are printed with FORMAT-CHAR."
        (terpri stream))))
 
 (defun smush-columns (list cols rows lengths)
-  "Return a list of the smallest column sizes for the putting the LIST in COLS
-and ROWS. Return nil if the list can't fit. Second value is the extra space in
-the last column, or the reason it didn't fit, either :TOO-NARROW or :TOO-WIDE."
+  "Return a list of the smallest column sizes for the putting the ‘list’
+in ‘cols’ and ‘rows’. Return nil if the list can't fit. Second value is the
+extra space in the last column, or the reason it didn't fit, either :too-narrow
+or :too-wide."
   (let (col-list extra max-len (l list) (col 0) row)
     (loop :with i = 0
        :do
@@ -848,8 +872,8 @@ columns and the maximum width of a column."
     (values rows cols max-len)))
 
 (defun print-columns-array (list rows cols)
-  "Return an array with the size given by ROWS and COLS, filled in with items
-from LIST in column-major order."
+  "Return an array with the size given by ‘rows’ and ‘cols’, filled in with
+items from ‘list’ in column-major order."
   (let ((a (make-array `(,cols ,rows) :initial-element nil)))
     (loop :with col = 0 :and row = 0
        :for c :in list
@@ -869,12 +893,12 @@ from LIST in column-major order."
 (defun print-columns (list &rest keys
 		      &key (columns 80) (stream *standard-output*)
 			(format-char #\a) prefix suffix smush row-limit)
-  "Print the LIST on STREAM with as many columns as will fit in COLUMNS fixed
-width character cells. Items are sorted down the columns, then across. Return
-the number of rows.
-FORMAT-CHAR is used to print the items, as with FORMAT.
-PREFIX is a string to prepend to each row.
-SUFFIX is a string to append to each row."
+  "Print the ‘list’ on ‘stream’ with as many columns as will fit in ‘columns’
+fixed width character cells. Items are sorted down the columns, then across.
+Return the number of rows. Other arguments are:
+  ‘format-char’ used to print the items, as with ‘format’.
+  ‘prefix’      a string to prepend to each row.
+  ‘suffix’      a string to append to each row."
   (declare (ignorable columns))
   (when smush
     (return-from print-columns (apply #'print-columns-smush list keys)))
@@ -949,21 +973,21 @@ SUFFIX is a string to append to each row."
 			  (traditional t)
 			  (binary t)
 			  (format "~:[~3,1f~;~d~]~@[ ~a~]~@[~a~]"))
-  "Print a size with standard binary units.
-If LONG is true, print the long unit name.
-If UNIT is supplied, it should be a string of the unit to be prefixed.
-UNIT defaults to ‘B’ or “byte” depending on LONG.
-ABBREVS is a custom list of size abbreviations.
-If TRADITIONAL is true, use traditional units for binary units, e.g.
+  "Print a ‘size’ with standard binary units to ‘stream’.
+if ‘long’ is true, print the long unit name.
+If ‘unit’ is supplied, it should be a string of the unit to be prefixed.
+‘unit’ defaults to ‘B’ or “byte” depending on ‘long’.
+‘abbrevs’ is a custom list of size abbreviations.
+If ‘traditional’ is true, use traditional units for binary units, e.g.
 kilobyte instead of the kibibyte.
-If BINARY is true (the default), use powers of two sizes, otherwise use powers
-of ten sizes. If BINARY is false, TRADITIONAL defaults to true.
-FORMAT is the format to print the number with, which gets passed 4 values:
+If ‘binary’ is true (the default), use powers of two sizes, otherwise use powers
+of ten sizes. If ‘binary’ is false, ‘traditional’ defaults to true.
+‘format’ is the format to print the number with, which gets passed 4 values:
   1 - a boolen indicating if the number is an integer or not
   2 - the number
   3 - the prefix
   3 - the unit
-FORMAT defaults to \"~:[~3,1f~;~d~]~@[ ~a~]~@[~a~]\""
+‘format’ defaults to \"~:[~3,1f~;~d~]~@[ ~a~]~@[~a~]\""
   (setf unit (or unit (or (and long "byte") "B")))
   (let ((prefixes (if traditional
 		      +traditional-size-prefixes+
@@ -1093,9 +1117,9 @@ isn't 1, the result will potentially not be exactly ‘width’ wide."
 
 (defmacro with-spin ((&key spin-string)
 		     &body body)
-  "Evaluate the BODY with things set up so that you can call (SPIN)
+  "Evaluate the ‘body’ with things set up so that you can call (spin)
 repeatedly to get the next frame of the spinner animation displayed.
-SPIN-STRING can be given and defaults to the value of *DEFAULT-SPIN-STRING*."
+‘spin-string’ can be given and defaults to the value of ‘*default-spin-string*’."
   `(let* ((*spin-string* ,(or spin-string
 			      '(symbol-value '*default-spin-string*)))
 	  (*spin-length* (length *spin-string*))
@@ -1221,12 +1245,12 @@ configuration is changed."
 	*quickloadable-systems* nil))
 
 (defun ensure-package (package)
-  "Try to load PACKAGE as an ASDF system if we can't find it as a package."
+  "Try to load ‘package’ as an ASDF system if we can't find it as a package."
   (when (not (find-package package))
     (asdf:load-system package)))
 
 (defun unintern-conflicts (package conflicting-package)
-  "Unintern all symbols in PACKAGE that conflict with CONFLICTING-PACKAGE."
+  "Unintern all symbols in ‘package’ that conflict with ‘conflicting-package’."
   (when (not (packagep package))
     (setf package (find-package package)))
   (when (not (packagep conflicting-package))
@@ -1240,11 +1264,12 @@ configuration is changed."
 
 ;; Simple mindless ASDF autoloader.
 (defmacro d-autoload (symbol system doc-string &optional macro)
-  "Define a function to load an ASDF system which contains a redefinition of
-that function, and call it. In other words, define a stub function which
-automatically loads the real function from a package and then calls it. The
-actual package should be the same name as the ASDF package and define function
-with the same name. If it's a macro, pass MACRO as true, mmkay?"
+  "Define a function named ‘symbol’ to load an ASDF ‘system’ which contains a
+redefinition of that function, and call it. In other words, define a stub
+function which automatically loads the real function from a package and then
+calls it. The actual package should be the same name as the ASDF package and
+define function with the same name. If it's a macro, pass ‘macro’ as true,
+mmkay?"
   (let ((doit
 	 (if macro
 	     `(eval (list* (intern (string ',symbol) ,system) args))
@@ -1332,7 +1357,7 @@ name. If ‘names-p’ is true return system names instead of system objects."
       results)))
 
 (defun system-pathnames (system)
-  "Return a list of pathnames that are components of SYSTEM, including the
+  "Return a list of pathnames that are components of ‘system’, including the
 system definition file."
   (let ((sys (asdf/system:find-system system)))
     (append (mapcar (_ (asdf/component:component-pathname _))
@@ -1457,13 +1482,13 @@ elements."
     result))
 
 (defun slurp-binary (file &key count)
-  "Return an array of octets, with the contents read from FILE. If COUNT is
-non-nil, only read that many elements. This just a shorthand for calling SLURP
-with the appropriate ELEMENT-TYPE."
+  "Return an array of octets, with the contents read from ‘file’. If ‘count’ is
+non-nil, only read that many elements. This just a shorthand for calling ‘slurp’
+with the appropriate ‘element-type’."
   (slurp file :element-type '(unsigned-byte 8) :count count))
 
 (defun spit (file object)
-  "Write OBJECT to FILE. If FILE is a file name, create it."
+  "Write ‘object’ to ‘file’. If ‘file’ is a file name, create it."
   (with-open-file (stream file
 			  :direction :output
 			  :if-does-not-exist :create)
@@ -1474,8 +1499,8 @@ with the appropriate ELEMENT-TYPE."
        (princ object stream)))))
 
 (defun spit-append (file object)
-  "Write OBJECT to FILE. If FILE is a file name, open it and append to it. If
-it doesn't exist, create it."
+  "Write ‘object’ to ‘file’. If ‘file’ is a file name, open it and append to
+it. If it doesn't exist, create it."
   (with-open-file (stream file
 			  :direction :output
 			  :if-does-not-exist :create
@@ -1525,9 +1550,9 @@ exist, it is created."
 			 (input *standard-input*)
 			 (confirming-input #\y)
 			 (eof-confirms t))
-  "A general confirmer using streams. ACTION is a description of the action
-you want to confirm. CONFIRMING-INPUT can be either a character or a string,
-which defaults to #\\y. If EOF-CONFIRMS is true (the default), then and end of
+  "A general confirmer using streams. ‘action’ is a description of the action
+you want to confirm. ‘confirming-input’ can be either a character or a string,
+which defaults to #\\y. If ‘eof-confirms’ is true (the default), then and end of
 file is accepted as confirmation."
   (assert (or (stringp confirming-input) (characterp confirming-input)))
   (format output "~%Do you really want to ~a? " action)
@@ -1541,8 +1566,8 @@ file is accepted as confirmation."
 			       (equalp (aref l 0) confirming-input))))))))
 
 (defun get-file-local-variables (file)
-  "Return an alist of file local variables, like Emacs, e.g. variables that
-are in the first couple of lines that are like:
+  "Return an alist of local variables in ‘file’, like Emacs, e.g. variables
+that are in the first couple of lines that are like:
   -*- MODE-NAME -*-
 or
   '-*-' [ <variable> ':' <value> ';' ]* '-*-'
@@ -1577,11 +1602,11 @@ Return NIL if we can't find local variables or if the format is messed up.
 		   result)))))))
 
 ;; Objectible version of one in dlib.
-(defun oquote-format (s)
+(defun oquote-format (ostring)
   "Quote a thing to send to format, so that any possible format directives
 are printed rather than interpreted as directives, which really just means:
 repleace a single tilde with double tidles."
-  (oreplace-subseq "~" "~~" s))
+  (oreplace-subseq "~" "~~" ostring))
 
 ;; Old Mac EOL style is hopefully dead.
 ;; I think this is mostly useful when you don't want potentially endless lines
@@ -1591,13 +1616,14 @@ repleace a single tilde with double tidles."
 ;; approach.
 (defun read-limited-line (&optional (stream *standard-input*) (limit 88)
 			    (eof-error-p t) eof-value)
-  "Read a line from STREAM, but no longer than LIMIT. If the line is longer than
-LIMIT, the line up until that is returned, and the rest of the line is consumed
-and discarded. STREAM defaults to *standard-input*. Note that this only supports
-unix EOL style. But it will at least function with windows EOL style, it will
-just include the #\return. EOF-ERROR-P and EOF-VALUE should behave as in
-READ-LINE. Returns the line and MISSING-NEWLINE-P similar to READ-LINE, except
-MISSING-NEWLINE-P is also true if we hit the limit before the newline."
+  "Read a line from ‘stream’, but no longer than ‘limit’. If the line is longer
+than ‘limit’, the line up until that is returned, and the rest of the line is
+consumed and discarded. ‘stream’ defaults to *standard-input*. Note that this
+only supports unix EOL style. But it will at least function with windows EOL
+style, it will just include the #\return. ‘eof-error-p’ and ‘eof-value’ should
+behave as in READ-LINE. Returns the line and MISSING-NEWLINE-P similar to
+READ-LINE, except MISSING-NEWLINE-P is also true if we hit the limit before
+the newline."
   (let* ((count 0) c (missing-newline-p t)
 	 (line
 	  (with-output-to-string (out)
