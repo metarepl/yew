@@ -1314,13 +1314,19 @@ it in the list of keymaps."
   (let* ((file (read-filename :prompt "Save line to file: "
 			      :allow-nonexistent t)))
     (if file
+        ;; @@@@ should ask to overwrite or supersede
+        ;; (when (nos:file-exists file)
+        ;;   (
 	(use-first-context (e)
           (with-context ()
-	    (with-open-file (stream file :direction :output
-				    :if-does-not-exist :create)
-	      (write-string (buffer-string (buf e)) stream)
-	      (terpri stream))))
-	(tmp-message e "Not a function."))))
+            (handler-case
+	        (with-open-file (stream file :direction :output
+				             :if-does-not-exist :create)
+	          (write-string (buffer-string (buf e)) stream)
+	          (terpri stream))
+              (error (c)
+                (tmp-message e "Error: ~a" c)))))
+	(tmp-message e "Not a file."))))
 
 (defsingle add-cursor-on-next-line (e)
   "Add a cursor where next-line would take us."
