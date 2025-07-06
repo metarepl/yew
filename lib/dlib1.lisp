@@ -1906,17 +1906,20 @@ and elements are equal."
 ;;    ;; `(function (lambda ,(cdr form))))
 ;;    `(lambda ,@(cdr form)))
 
-;; Still doesn't work everywhere? WHY?
+;; This doesn't really work.
 ;; Also this doesn't work: (defalias 'λ 'lambda)
-;; I think there's some set of places in standard CL where something does a
-;; (eq 'lambda x) in a context that doesn't macro expand, but what is that set?
-;; How about?
 #-(or lispworks clasp)
 (defmacro λ (args &body body) `(lambda ,args ,@body))
 
-;; Is it really worth doing this? Is this gratuitous language mutation?
-;; This is weird. Why do I love using it so much? I wonder if there is a better
-;; symbol to use?
+;; Maybe this is the only way to make it work consistently, but then it still
+;; has the problems:
+;;  - It's not robust to other readtable monkeying.
+;;  - It doesn't respect the scoping boundaries of packages, so could interfere
+;;    with other code.
+;; (set-macro-character #\λ (lambda (stream char)
+;;                            (declare (ignore stream char))
+;;                            'cl:lambda) t)
+
 (defmacro _ (&rest exprs)
   "Shorthand for single argument lambda. The single argument is named '_'."
   `(lambda (_)
