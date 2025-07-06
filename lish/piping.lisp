@@ -329,15 +329,26 @@ stream, or NIL if we can't."
 
 ;; This is useful for commands which want to take a list of files as an argument
 ;; or as *input*.
-(defmacro with-files-or-input ((arg &key on-unknown-input-type arg-list)
+(defmacro with-files-or-input ((arg &key arg-list
+                                      keep-unknown
+                                      on-unknown-input-type)
 			       &body body)
   "Evaluate ‘body’ adding ‘*input*’ to ‘arg’ if it could be a file
 or list of files. ‘arg’ should probably be the name of command argument that
-could be a list of files. If ‘arg-list’ is given, it is the name of the command
-argument plist, as provided to :args-as, and ‘arg’ is the keyword."
-  (let ((place (if arg-list
-		   `(getf ,arg-list (keywordify ,arg))
-		   arg)))
+could be a list of files. By default, warn and omit it if we can't guess
+that ‘*input*’ contains file names. Other arguments are:
+  ‘arg-list’               The name of the command argument plist containing
+                           files, as provided to :args-as, in which case ‘arg’
+                           will be used as the keyword.
+  ‘keep-unknown’           Push unknown types on ‘arg’.
+  ‘on-unknown-input-type’  Evalutate if ‘*input*’ is an unknown type."
+  (let* ((place (if arg-list
+		    `(getf ,arg-list (keywordify ,arg))
+		    arg))
+         (unknown (or on-unknown-input-type
+                      (and keep-unknown `(push lish:*input* ,place))
+                      '(warn "Unknown type in shell input."))))
+
     `(block nil
        (cond
 	 ((possible-file-name-p lish:*input*)
@@ -349,7 +360,7 @@ argument plist, as provided to :args-as, and ‘arg’ is the keyword."
 	 (t
 	  ;; What to do for *input* that we can't determine is a file name.
 	  ;; By default, just ignore it.
-	  ,on-unknown-input-type))
+          ,unknown))
        ,@body)))
 
 ;; (defun spread (command &rest commands)
