@@ -320,16 +320,7 @@ or a system command, designated by either a string, or a list of
    (things case-preserving-object :repeating t :optional t
     :help "The things to view."))
   "Look at something."
-  ;; (when (not things)
-  ;;   (setf things (or (and lish:*input*
-  ;; 			  (if (listp lish:*input*)
-  ;; 			      lish:*input*
-  ;; 			      (list lish:*input*)))
-  ;; 		     (list (pick-file)))))
-  ;; (if raw
-  ;;     (view-raw-things things)
-  ;;     (view-things things)))
-  (lish:with-files-or-input (things)
+  (lish:with-files-or-input (things :keep-unknown t)
     ;; Because this is shell command, assume that a symbol whose string is
     ;; a file name, is a file name and convert it to a string.
     (view-things (mapcar (_ (if (and (symbolp _)
