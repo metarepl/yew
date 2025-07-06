@@ -987,7 +987,8 @@ command, which is a :PIPE, :AND, :OR, :SEQUENCE.
     (with-slots (in-pipe out-pipe environment flipped-io pipe-plus pipe-dot
 		 background)
 	*context*
-      (setf flipped-io nil)
+      (unless no-expansions
+        (setf flipped-io nil))
       (macrolet
 	  ((eval-compound (test new-pipe)
 	     "Do a compound command. TEST determines whether the next~
