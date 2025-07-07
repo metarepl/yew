@@ -357,6 +357,7 @@ that ‘*input*’ contains file names. Other arguments are:
 	  ;; We only check first item, but whatever.
 	  (when (possible-file-name-p (first lish:*input*))
 	    (setf ,place (append lish:*input* ,place))))
+         ((null lish:*input*))
 	 (t
 	  ;; What to do for *input* that we can't determine is a file name.
 	  ;; By default, just ignore it.
