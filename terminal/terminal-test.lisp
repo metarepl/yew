@@ -982,23 +982,26 @@ work. Pressing #\Q will invoke a QUIT restart."
   xinc yinc)
 
 (defun show-blook (b)
-  (tt-color (blook-color b) :default)
+  (if (eq (blook-color b) :black)
+      (tt-color :black :white)
+      (tt-color (blook-color b) :default))
   (draw-block (blook-y b) (blook-x b))
   (tt-color :default :default))
 
 ;; I know this isn't really a very good test, but at least it's a little fun.
 (defun test-wide-characters ()
   (tt-clear)
-  (let ((blocks
-         (list
-          (make-blook :color :red    :y 10 :x 20 :xinc  1 :yinc 1)
-          (make-blook :color :blue   :y 10 :x 30 :xinc  1 :yinc 0)
-          (make-blook :color :green  :y 20 :x 20 :xinc -1 :yinc 0)
-          (make-blook :color :yellow :y 20 :x 40 :xinc -1 :yinc -1)))
-        (t-o .05)
-        xi yi c)
+  (let ((t-o .05) (xi 0) (yi 0) c blocks)
     (labels
-        ((random-color ()
+        ((init-blocks ()
+           (setf blocks
+                 (list
+                  (make-blook :color :red    :y 10 :x 20 :xinc  1 :yinc 1)
+                  (make-blook :color :blue   :y 10 :x 30 :xinc  1 :yinc 0)
+                  (make-blook :color :green  :y 0  :x  0 :xinc -1 :yinc 0)
+                  (make-blook :color :yellow :y 3  :x 71 :xinc -1 :yinc -1)
+                  )))
+         (random-color ()
            (elt *simple-colors*
                 (random (length *simple-colors*))))
          (new-blook ()
@@ -1014,7 +1017,9 @@ work. Pressing #\Q will invoke a QUIT restart."
       (with-immediate ()
         (with-terminal-input-timeout (t-o)
           (uos::with-terminal-signals ()
-          (loop ;; :for i :from 1 :to 2000 :do
+          (init-blocks)
+          (loop :with ignore ;; :for i :from 1 :to 2000 :do
+            :do
             (tt-move-to 0 0)
             (tt-erase-below)
             (fill-screen-with (code-char #x3007)) ; 〇
@@ -1022,27 +1027,89 @@ work. Pressing #\Q will invoke a QUIT restart."
             (center "You should see rectangles bouncing around." 1)
             (center "Press 'n' to add more blocks, 'q' to quit." 2)
             (loop :for b :in blocks :do
-               (show-blook b)
-               (incf (blook-x b) (blook-xinc b))
-               (incf (blook-y b) (blook-yinc b))
-               (when (<= (blook-x b) 0)               (setf (blook-xinc b) 1))
-               (when (>= (blook-x b) (- (z-width) 8))  (setf (blook-xinc b) -1))
-               (when (<= (blook-y b) 0)               (setf (blook-yinc b) 1))
-               (when (>= (blook-y b) (- (z-height) 7)) (setf (blook-yinc b) -1)))
+               (show-blook b))
             (tt-finish-output)
             (when (setf c (tt-get-key))
-             (case c
-               (#\q (return))
-               (#\n (new-blook))
-               (#.(ctrl #\L)
-                (tt-clear))
-               (#\p (setf (tt-input-timeout)
-                          (if (tt-input-timeout)
-                              (prog1 nil (setf t-o (tt-input-timeout)))
-                              t-o)))
-               (#\- (when (>= (tt-input-timeout) .01)
-                      (decf (tt-input-timeout) .01)))
-               (#\+ (incf (tt-input-timeout) .01)))))))))))
+              (setf ignore t)
+              (case c
+                (#\q (return))
+                (#\n (new-blook))
+                (#.(ctrl #\L)
+                 (tt-clear))
+                (#\r (init-blocks))
+                (#\p (setf (tt-input-timeout)
+                           (if (tt-input-timeout)
+                               (prog1 nil (setf t-o (tt-input-timeout)))
+                               t-o)))
+                (#\- (when (>= (tt-input-timeout) .01)
+                       (decf (tt-input-timeout) .01)))
+                (#\+ (incf (tt-input-timeout) .01))
+                (t (setf ignore nil))))
+            (unless ignore
+              (loop :for b :in blocks :do
+                (incf (blook-x b) (blook-xinc b))
+                (incf (blook-y b) (blook-yinc b))
+                (when (<= (blook-x b) 0)
+                  (setf (blook-xinc b) 1))
+                (when (>= (blook-x b) (- (z-width) 8))
+                  (setf (blook-xinc b) -1))
+                (when (<= (blook-y b) 0)
+                  (setf (blook-yinc b) 1))
+                (when (>= (blook-y b) (- (z-height) 7))
+                  (setf (blook-yinc b) -1)))))))))))
+
+(defun simple-test-wide-characters ()
+  (tt-clear)
+  (let (;; (lu::fizzle t)
+        (blocks
+         (list
+          (make-blook :color :green :y 0 :x 0 :xinc  1 :yinc 1)
+          ))
+        (nums "０１２３４５６７８９")
+        c ignore)
+    (labels ((fill-screen ()
+               (loop :for y :from 0 :below (z-height) :do
+                 (loop :for x :from 0 :below (z-width) :by 2 :do
+                   (tt-write-char-at y x (aref nums (mod (truncate x 2) 10))))))
+             (update-block (b)
+               (incf (blook-x b) (blook-xinc b))
+               (incf (blook-y b) (blook-yinc b))
+               (when (<= (blook-x b) 0)
+                 (setf (blook-xinc b) 1))
+               (when (>= (blook-x b) (- (z-width) 8))
+                 (setf (blook-xinc b) -1))
+               (when (<= (blook-y b) 0)
+                 (setf (blook-yinc b) 1))
+               (when (>= (blook-y b) (- (z-height) 7))
+                 (setf (blook-yinc b) -1))))
+      (with-immediate ()
+        (uos::with-terminal-signals ()
+          (loop
+            (tt-move-to 0 0)
+            (tt-erase-below)
+            ;; (fill-screen-with (code-char #x3007)) ; 〇
+            (fill-screen)
+            ;; (center "Ｙｅｓ， ｙｏｕ ｈａｖｅ ＷＩＤＥ ｃｈａｒｓ！" 0)
+            (tt-write-string-at 0 1
+              "Ｙｅｓ， ｙｏｕ ｈａｖｅ ＷＩＤＥ ｃｈａｒｓ！")
+            (loop :for b :in blocks :do
+               (show-blook b))
+            (tt-finish-output)
+            (when (setf c (tt-get-key))
+              (setf ignore t)
+              (case c
+                (#\q (return))
+                (#\r (let ((b (first blocks)))
+                       (setf (blook-x b) 0 (blook-y b) 0
+                             (blook-xinc b) 1 (blook-yinc b) 1)))
+                (#.(ctrl #\L)
+                 (tt-clear))
+                (otherwise
+                 (setf ignore nil))))
+            (unless ignore
+              (loop :for b :in blocks :do
+                 (update-block b)
+                 (setf ignore nil)))))))))
 
 (defun show-real-pallet ()
   "Show the terminal's real pallet directly."
@@ -1386,6 +1453,7 @@ work. Pressing #\Q will invoke a QUIT restart."
      ("Text colors"                   . test-colors)
      ("Alternate characters"          . test-alternate-characters)
      ("Wide characters"               . test-wide-characters)
+     ;; ("Wide characters SIMPLE"        . simple-test-wide-characters)
      ("Pallet colors"                 . test-pallet-colors)
      ("RGB 24-bit colors"             . test-rgb-colors)
      ("Fill screen"                   . test-fill-screen)
