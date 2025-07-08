@@ -1207,7 +1207,7 @@ changed."
       changed)))
 
 (defun copy-char (tty char)
-  "Put the CHAR at the current screen postion. Return true if we actually
+  "Put the ‘char’ at the current screen postion. Return true if we actually
 changed the screen content."
   (with-slots (fg bg attrs delay-scroll) tty
     (with-slots (x y width height scrolling-region lines) (new-screen tty)
@@ -1253,6 +1253,12 @@ changed the screen content."
 		      (when (not (grid-char= gc char))
 			(set-grid-char gc char)
 			(setf changed t)))))
+                 (set-space (c)
+                   (setf (grid-char-c     c)	#\space
+	                 (grid-char-fg    c)	nil
+	                 (grid-char-bg    c)	nil
+	                 (grid-char-line  c)	0
+	                 (grid-char-attrs c)	nil))
 		 (%scroll-one-line ()
                    (scroll-one-line tty)
                    (setf changed t))
@@ -1301,10 +1307,31 @@ changed the screen content."
 		 ((< new-x width)
 		  (zdbug :fuk "Normal, no wrap. new-x = ~s x ~s y ~s~%"
 			 new-x x y)
-		  (set-char (aref (aref lines y) x) char)
+                  ;; Underchar removal
 		  (when (> len 1)
-		    ;; "Underchar removal"
-		    (unset-grid-char (aref (aref lines y) (1+ x))))
+                     (zdbug :uuu "under ~a ~a~%" char
+                            (aref (aref lines y) (1+ x)))
+                     (when (> (display-length (aref (aref lines y) (1+ x))) 1)
+                       (set-space (aref (aref lines y) (+ x 2))))
+		     (unset-grid-char (aref (aref lines y) (1+ x))))
+
+                  ;; Remove right half of occulded char.
+                  (when (and (< x (1- width))
+                             (> (display-length (aref (aref lines y) x)) 1))
+                    (zdbug :uuu "right ~a ~a~%" char
+                           (aref (aref lines y) (1+ x)))
+                    (if (> len 1)
+                        (unset-grid-char (aref (aref lines y) (1+ x)))
+                        (set-space (aref (aref lines y) (1+ x)))))
+
+                  ;; Remove wide char when overwriting right half
+                  (when (and (not (zerop x))
+                             (> (display-length (aref (aref lines y) (1- x))) 1))
+                    (zdbug :uuu "left ~a ~a~%" char
+                           (aref (aref lines y) (1- x)))
+                    (set-space (aref (aref lines y) (1- x))))
+                  ;; Actually set it
+                  (set-char (aref (aref lines y) x) char)
 		  (setf x new-x))
 		 ;; Single cell wrap
 		 ((= new-x width)
@@ -2071,7 +2098,7 @@ Set the current update position UPDATE-X UPDATE-Y in the TTY."
 	       (note-change-end i)))
 	 (when (> (setf disp-len (display-length (aref new-line i))) 1)
 	   ;; Skip over occluded cells
-	   (zdbug :crunch "skipping occluded cells at ~s~%" i)
+	   ;; (zdbug :crunch "skipping occluded cells at ~s~%" i)
 	   (loop :for zz :from (1+ i) :below (min (+ i disp-len)
 						  (length new-line))
 	      :do
@@ -2101,7 +2128,9 @@ Set the current update position UPDATE-X UPDATE-Y in the TTY."
 	    (dump-screen tty)
 	    (cerror "Forget about it."
 		    "We thought we had to update line ~s, but we didn't?" line))
-	  (return-from update-line)))
+          (progn
+           (zdbug :crunch "no line changes~%")
+	   (return-from update-line))))
 
     ;; @@@ problems:
     ;;   - unbuffered write of each line?
@@ -2132,6 +2161,7 @@ Set the current update position UPDATE-X UPDATE-Y in the TTY."
 	     ;; 	  (grid-to-fat-string new-line
 	     ;; 			      :start start
 	     ;; 			      :end (min (1+ end) (length new-line)))))
+             ;; @@@ potentially consing!
 	     (setf fs (ostring-right-trim
 		       (list *nul-char*)
 		       (grid-to-fat-string
@@ -2139,7 +2169,7 @@ Set the current update position UPDATE-X UPDATE-Y in the TTY."
 			:start start
 			:end (min (1+ end) (length new-line))
 			#| :no-nulls t |#)))
-	     ;; (zdbug :koo "floob len ~s ~s~%" (olength fs) fs)
+	     (zdbug :crunch "floob len ~s ~s~%" (olength fs) fs)
 	     (terminal-write-string wtty fs)
 	     (touch tty)
 	     ;; (zdbug :crunch "write-string ~s ->~s<-~%"
@@ -2169,6 +2199,7 @@ Set the current update position UPDATE-X UPDATE-Y in the TTY."
 	  ;; (terminal-write-string wtty (ostring-right-trim
 	  ;; 			       (list *nul-char*) fs))
 	  (terminal-write-string wtty fs)
+	  (zdbug :crunch "huu len ~s ~s~%" (olength fs) fs)
 	  ;;(setf (update-x tty) (1+ last-change))
 	  (setf (update-x tty) ;; @@@ useless subseq
 		(display-length fs)
@@ -2710,32 +2741,33 @@ duplicated sequences, and can have worst case O(n*m) performance."
 
 (defun dump-hashes (tty)
   (let ((old-hashes (screen-hashes (old-screen tty)))
-	(new-hashes (screen-hashes (new-screen tty))))
+        (new-hashes (screen-hashes (new-screen tty))))
     (format *dbug-output* "Old -> New~%")
     (loop :for i :from 0 :below (length old-hashes) :do
        (format *dbug-output*
-	       "~s ~s~%" (aref old-hashes i) (aref new-hashes i)))))
+               "~s ~s~%" (aref old-hashes i) (aref new-hashes i)))))
 
 (defun dump-screen (tty)
   (let ((old-lines (screen-lines (old-screen tty)))
-	(new-lines (screen-lines (new-screen tty))))
+        (new-lines (screen-lines (new-screen tty))))
     (format *dbug-output* "Old ~s ~s -> New ~s ~s +~s~%"
-	    (screen-x (old-screen tty))
-	    (screen-y (old-screen tty))
-	    (screen-x (new-screen tty))
-	    (screen-y (new-screen tty))
-	    (start-line tty))
+            (screen-x (old-screen tty))
+            (screen-y (old-screen tty))
+            (screen-x (new-screen tty))
+            (screen-y (new-screen tty))
+            (start-line tty))
     (flet ((line-str (line)
-	     (let (str)
-	       (with-terminal-output-to-string ()
-		 (setf str (grid-to-fat-string line))
-		 (when str
-		   (tt-write-string str))))))
+             (let (str)
+               (with-terminal-output-to-string ()
+                 (setf str (grid-to-fat-string line))
+                 (when str
+                   (tt-write-string str))))))
       (loop :for i :from 0 :below (length old-lines) :do
-	 (format *dbug-output* "[~a]~vt[~a]~%"
-		 (line-str (aref old-lines i))
-                 (+ (screen-width (old-screen tty)) 3)
-		 (line-str (aref new-lines i))))))
+        ;; (format *dbug-output* "[~a]~vt[~a]~%"
+        (format *dbug-output* "[~a]   [~a]~%"
+                (line-str (aref old-lines i))
+                ;; (+ (screen-width (old-screen tty)) 3)
+                (line-str (aref new-lines i))))))
   (finish-output *dbug-output*))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
