@@ -40,6 +40,7 @@ be used at a REPL, but not as likely to be called by other programs.")
    #:trace-package
    #:trace-out
    #:dbug-out
+   #:debug-out
 
    #:file-matches
    #:not-file-matches			; this is inconsistent
@@ -713,7 +714,8 @@ functions too."
     count))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
-  (defmacro define-redirector (name stream-variable)
+  (defmacro define-redirector (name stream-variable
+                               &optional (direction :output))
     "Define a stream redirector function and variable."
     (let ((save-name (symbolify (s+ "*SAVED-" stream-variable))))
       `(progn
@@ -732,7 +734,7 @@ functions too."
 	     ((and (not ,save-name) file)
 	      (format t ,(s+ stream-variable " redirection to ~s.~%") file)
 	      (shiftf ,save-name ,stream-variable
-		      (open file :direction :output :if-exists :append
+		      (open file :direction ,direction :if-exists :append
 			    :if-does-not-exist :create)))
 	     (t
 	      (format t ,(s+ stream-variable
@@ -742,28 +744,7 @@ functions too."
 
 (define-redirector trace-out *trace-output*)
 (define-redirector dbug-out *dbug-output*)
-
-#|
-(defvar *saved-trace-output* nil)
-
-(defun trace-out (&optional file)
-  "Toggle tracing to a FILE. If FILE is omitted, restore the previous
-*TRACE-OUTPUT*, and close the file."
-  (cond
-    (*saved-trace-output*
-     (format t "Trace redirection off.~%")
-     (let (old)
-       (shiftf old *trace-output* *saved-trace-output* nil)
-       (close old)))
-    ((and (not *saved-trace-output*) file)
-     (format t "Trace redirection to ~s.~%" file)
-     (shiftf *saved-trace-output* *trace-output*
-	     (open file :direction :output :if-exists :append)))
-    (t
-     (format t "Trace output isn't already redirected. Give me a file name ~
-                to redirect to.~%")))
-  (values))
-|#
+(define-redirector debug-out *debug-io* :io)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; file-filter
@@ -1026,6 +1007,5 @@ Tags are:~%~a" *file-tag-doc*))
          (finish-output)
 	 (format t "~a~%" (cffi:foreign-string-to-lisp pointer))))
       (setf last-pointer pointer))))
-
 
 ;; End
