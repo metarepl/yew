@@ -1567,7 +1567,9 @@ string. Sometimes gets it wrong for words startings with 'U', 'O', or 'H'."
    (names string :repeating t
     :help "Names to describe."))
   "Describe what kind of command the name is."
-  (when names
+  (when (or names *input*)
+    (when (and (not names) *input*)
+      (setf names (if (consp *input*) *input* (list *input*))))
     (loop :with args = names :and n = nil :and did-one
        :while args :do
        (setf n (car args)
@@ -1600,11 +1602,17 @@ string. Sometimes gets it wrong for words startings with 'U', 'O', or 'H'."
 		      paths)
 	      (setf *output* (append *output* paths))
 	      (setf did-one t)))
-	  (let* ((obj (read-from-string n)))
-	    (when (and (symbolp obj) (fboundp obj))
-	      (format t "~a is the function ~s~%" n (symbol-function obj))
-	      (push (symbol-function obj) *output*)
-	      (setf did-one t)))
+          (typecase n
+            (string
+	     (let* ((obj (read-from-string n)))
+	       (when (and (symbolp obj) (fboundp obj))
+	         (format t "~a is the function ~s~%" n (symbol-function obj))
+	         (push (symbol-function obj) *output*)
+	         (setf did-one t))))
+            (t
+	     (format t "~a is a ~s~%" n (type-of n))
+	     (push (type-of n) *output*)
+	     (setf did-one t)))
 	  (when (not did-one)
 	    (format t "~a is unknown~%" n)))
 	 (t
