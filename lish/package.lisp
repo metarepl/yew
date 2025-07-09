@@ -28,6 +28,7 @@ without any particular knowledge of it's Lisp programming features.")
    ;; variables
    #:*lish-level*
    #:*lish-user-package*
+   #:*lish-default-keymap*
    #:*shell-name*
    #:*shell*
    #:*old-pwd*
