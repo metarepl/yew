@@ -345,4 +345,8 @@ statistics."
   :help "True to dig through various places to find external command usage."
   :default t)
 
-;; EOF
+(defoption help-does-doc () boolean
+  :help "True to have help call ‘doc’ if it can't find anything."
+  :default t)
+
+;; End

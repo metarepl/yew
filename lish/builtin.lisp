@@ -389,7 +389,7 @@ Lish version ~a help:
   This is Lish, a command line shell with Lisp.
   A brief summary of what to type:
 
-  command [arg*...]   Run a program in your path with the given ARGs.
+  command [arg*...]   Run a program in your path with the given ‘arg’s.
   ([expressions]...)  Evaluate Lisp expressions.
   help [subject]      Show help on the subject.
   exit                Exit the shell.
@@ -590,13 +590,12 @@ Shell options:~%")
 		   x))
 	   *command-list*)))
 
-(define-builtin-arg-type help-subject (arg-choice)
+(define-builtin-arg-type help-subject (arg-lenient-choice)
   "Something which we can get help on."
   ()
   (:default-initargs
-   :choice-func
-      #+clisp 'help-choices		; I'm not sure why.
-      #-clisp #'help-choices))
+   :quiet t
+   :choice-func 'help-choices))
 
 (defbuiltin help
   ((subject help-subject :help "Subject to get help on."))
@@ -618,7 +617,11 @@ available."
 	   (fdoc (format t "Lisp function:~%~a~%" fdoc))
 	   (cmd  (format t "Sorry, there's no help for \"~a\".~%" subject)))))
       (t
-       (format t "I don't know about the subject \"~a\"~%" subject)))))
+       (if (and *shell* (lish-help-does-doc *shell*))
+           (!doc :thing (or (and (stringp subject)
+                                 (ignore-errors (safe-read-from-string subject)))
+                            subject))
+           (format t "I don't know about the subject \"~a\"~%" subject))))))
 
 (defmethod documentation ((b command) (doctype (eql 'function)))
   "Return the documentation string for the given shell command."
