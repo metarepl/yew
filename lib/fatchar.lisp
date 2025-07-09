@@ -47,7 +47,7 @@ Define a TEXT-SPAN as a list representation of a FAT-STRING.
    #:fat-string-to-span
    #:fatchar-string-to-span
    #:span-to-thing
-   #:span-to-fat-string #:ß
+   #:span-to-fat-string #:ß #:ss
    #:span-to-fatchar-string
    #:fatten
    #:get-nearest-xterm-color-index
@@ -1419,6 +1419,7 @@ attr | iiiiiiii
 
 ;; Wherein I inappropriately appropriate more of latin1.
 (defalias 'ß 'span-to-fat-string)
+(defalias 'ss 'span-to-fat-string)
 
 #|
 ;; @@@ Consider dealing with the overlap between this and terminal:with-style.
