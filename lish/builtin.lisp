@@ -441,6 +441,8 @@ Some notable keys are:
  <Control-B>  Move the cursor back one character. Also the <Left Arrow> key.
  <Control-F>  Move the cursor forward one character. Also the <Right Arrow> key.
  <Control-Q>  Quote next character, like if you want to really type '?'.
+
+The current key bindings can be shown by the ‘bind’ builtin, e.g. \"bind -p\".
 ")
 ;; This doesn't really work unless you start lish from inside a tiny-repl, so we
 ;; probably shouldn't advertise it. It's relatively pointless anyway.
