@@ -526,6 +526,8 @@ innermost N contexts, if we can."
   sb-ext:*invoke-debugger-hook*)
 
 (defmethod debugger-set-hook ((d (eql 'sbcl-deblargger)) function)
+  ;; Supposedly using this instead of *debugger-hook* will allow us to be
+  ;; called by BREAK.
   (setf sb-ext:*invoke-debugger-hook* function))
 
-;; EOF
+;; End

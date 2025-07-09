@@ -216,6 +216,13 @@ printing the stack.")
       (cons ;; assume it's a span
        (terminal-write-span term mark)))))
 
+(defun clip-to-display-width (string width &key (start 0))
+  (let ((endings
+          (nreverse (calculate-line-endings string start width nil nil nil))))
+    (if (caar endings)
+        (osubseq string 0 (1+ (caar endings)))
+        string)))
+
 (defun print-stack-line (line &key width)
   "Print a stack LINE, which is a cons of (line-numbner . string)."
   (destructuring-bind (num . str) line
@@ -223,9 +230,9 @@ printing the stack.")
     (print-span `((:fg-yellow ,(format nil "~3d" num) " ")))
     (debugger-print-string
      (if width
-	 (osubseq str 0 (min (olength str) (- width 4)))
+         (clip-to-display-width str (terminal-window-columns (output-term))
+                                :start 4)
 	 str))
-    ;;(terpri *terminal*)
     (terminal-write-char (output-term) #\newline)))
 
 ;; End
