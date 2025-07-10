@@ -1311,7 +1311,9 @@ changed the screen content."
 		  (when (> len 1)
                      (zdbug :uuu "under ~a ~a~%" char
                             (aref (aref lines y) (1+ x)))
-                     (when (> (display-length (aref (aref lines y) (1+ x))) 1)
+                     (when (and
+                            (> (display-length (aref (aref lines y) (1+ x))) 1)
+                            (< (+ x 2) width))
                        (set-space (aref (aref lines y) (+ x 2))))
 		     (unset-grid-char (aref (aref lines y) (1+ x))))
 
