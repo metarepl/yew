@@ -611,7 +611,7 @@ two values ROW and COLUMN."
     (let ((v value)
 	  (i integer))
       (loop :do
-	(setf v (logand (* (logxor v i) *fnv64-prime*) +cut-off+))
+	(setf v (logand (* (logxor v i) *fnv32-prime*) +cut-off+))
 	:while (> i +cut-off+)
 	:do
 	(setf i (ash +cut-off+ +cut-off-shift+)))
