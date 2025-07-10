@@ -1003,7 +1003,7 @@ work. Pressing #\Q will invoke a QUIT restart."
                   )))
          (random-color ()
            (elt *simple-colors*
-                (random (length *simple-colors*))))
+                (1+ (random (1- (length *simple-colors*))))))
          (new-blook ()
            (loop :do (setf xi (- (random 3) 1) yi (- (random 3) 1))
               :while (and (= xi 0) (= yi 0)))
@@ -1011,9 +1011,10 @@ work. Pressing #\Q will invoke a QUIT restart."
                              :y (random (z-height)) :xinc xi
                              :x (random (z-width))  :yinc yi) blocks))
          (fill-screen-with (c)
-           (loop :for y :from 0 :below (z-height) :do
-             (loop :for x :from 0 :below (z-width) :by 2 :do
-               (tt-write-char-at y x c)))))
+           (let ((len (display-length c)))
+             (loop :for y :from 0 :below (z-height) :do
+               (loop :for x :from 0 :to (- (z-width) len) :by len :do
+                 (tt-write-char-at y x c))))))
       (with-immediate ()
         (with-terminal-input-timeout (t-o)
           (uos::with-terminal-signals ()
@@ -1065,12 +1066,31 @@ work. Pressing #\Q will invoke a QUIT restart."
          (list
           (make-blook :color :green :y 0 :x 0 :xinc  1 :yinc 1)
           ))
-        (nums "０１２３４５６７８９")
+        ;; (nums "０１２３４５６７８９")
+        (bg "０１２３４01234")
         c ignore)
     (labels ((fill-screen ()
                (loop :for y :from 0 :below (z-height) :do
-                 (loop :for x :from 0 :below (z-width) :by 2 :do
-                   (tt-write-char-at y x (aref nums (mod (truncate x 2) 10))))))
+                 ;; (loop :for x :from 0 :to (- (z-width) 2) :by 2 :do
+                 ;;   (tt-write-char-at y x (aref nums (mod (truncate x 2) 10))))))
+                 (loop :with i = 0 :and len :and x = 0
+                  :while (<= (+ x (setf len (display-width (aref bg i))))
+                             (z-width))
+                  :do
+                  (tt-write-char-at y x (aref bg i))
+                  (incf x len)
+                  (when (= (incf i) (length bg))
+                    (setf i 0)))))
+             (random-color ()
+               (elt *simple-colors*
+                    (1+ (random (1- (length *simple-colors*))))))
+             (new-block ()
+               (let ((xi 0) (yi 0))
+                 (loop :do (setf xi (- (random 3) 1) yi (- (random 3) 1))
+                       :while (and (= xi 0) (= yi 0)))
+                 (push (make-blook :color (random-color)
+                                   :y (random (z-height)) :xinc xi
+                                   :x (random (z-width))  :yinc yi) blocks)))
              (update-block (b)
                (incf (blook-x b) (blook-xinc b))
                (incf (blook-y b) (blook-yinc b))
@@ -1089,7 +1109,7 @@ work. Pressing #\Q will invoke a QUIT restart."
             (tt-erase-below)
             ;; (fill-screen-with (code-char #x3007)) ; 〇
             (fill-screen)
-            ;; (center "Ｙｅｓ， ｙｏｕ ｈａｖｅ ＷＩＤＥ ｃｈａｒｓ！" 0)
+            (center "Ｙｅｓ， ｙｏｕ ｈａｖｅ ＷＩＤＥ ｃｈａｒｓ！" 0)
             (tt-write-string-at 0 1
               "Ｙｅｓ， ｙｏｕ ｈａｖｅ ＷＩＤＥ ｃｈａｒｓ！")
             (loop :for b :in blocks :do
@@ -1102,6 +1122,7 @@ work. Pressing #\Q will invoke a QUIT restart."
                 (#\r (let ((b (first blocks)))
                        (setf (blook-x b) 0 (blook-y b) 0
                              (blook-xinc b) 1 (blook-yinc b) 1)))
+                (#\n (new-block))
                 (#.(ctrl #\L)
                  (tt-clear))
                 (otherwise
