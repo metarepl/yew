@@ -426,7 +426,9 @@ with ‘start-inator’."))
 	   (cond
 	     ((setf val (assoc keymap-init-arg
 			       (mop:class-direct-default-initargs class)))
-	      (pushnew (funcall (third val)) (slot-value o 'keymap)))
+              ;; @@@ we should figure out what to do about this for real
+	      (pushnew (funcall (#-cmucl third #+cmucl second val))
+                       (slot-value o 'keymap)))
 	     ((and (not no-ii) (setf val (getf initargs keymap-init-arg)))
 	      (pushnew val (slot-value o 'keymap)))))
 	 (push-supers (class)
