@@ -243,8 +243,9 @@ colinc, and the space character for padchar.
 ;; (defmethod close ((stream fat-string-output-stream) &key abort)
 ;;   )
 
-(defmethod stream-file-position ((stream fat-string-output-stream)
-				 &optional position-spec)
+(defmethod stream-file-position
+  #-cmucl ((stream fat-string-output-stream) &optional position-spec)
+  #+cmucl ((stream fat-string-output-stream))
   "Used by ‘file-position’. Returns or changes the current position within
 ‘stream’."
   (declare (ignore position-spec))
