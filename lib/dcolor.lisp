@@ -166,6 +166,7 @@ support. And finally:
    #:component-to-8bit
    #:color-to-xcolor
    #:xcolor-to-color
+   #:dark-p
    ))
 (in-package :dcolor)
 
@@ -904,5 +905,17 @@ handle device independant color spaces yet, e.g. CIELab."
 		    (- (aref ends i) (aref starts i)))))))
       (t
        (error "Can't parse the color string ~s." string)))))
+
+(defun dark-p (color)
+  "Return true if the color should be considered dark for color schemes."
+  (let* ((rgb (convert-color-to color :rgb))
+         (r (color-component rgb :red))
+         (g (color-component rgb :green))
+         (b (color-component rgb :blue))
+         ;; "perceived" color lightness
+         (hsp (sqrt (+ (* 0.299 r r)
+                       (* 0.587 g g)
+                       (* 0.114 b b)))))
+    (<= hsp 0.5)))
 
 ;; End
