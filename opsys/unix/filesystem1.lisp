@@ -1801,6 +1801,9 @@ Kewords parameters:
 ;; 32bit stat -> __xstat -> fstatat64
 ;; 32bit ?    -> __xstat64 -> fstatat64
 
+#+linux (when (equal (os-machine-type) "X86-64")
+          (config-feature :64-bit-kernel))
+
 #+(and linux 32-bit-target (not cmu))
 (defcstruct foreign-stat
   (st_dev	dev-t)			; ID of device containing file
@@ -1841,6 +1844,27 @@ Kewords parameters:
   (st_ino	:uint64 #|ino-t|#)	; 64 bit inode number **
 )
 
+#+(and linux 32-bit-target cmu 64-bit-kernel) ;; @@@ fixme
+(defcstruct foreign-stat
+  (st_dev	dev-t)			; ID of device containing file
+  ;; (st_ino       ino-t)
+  (st_ino       :uint32)
+  ;; (st_nlink	nlink-t)		; number of hard links
+  (st_nlink	:uint64)		; number of hard links
+  (st_mode	mode-t)			; protection
+  (st_uid	uid-t)			; user ID of owner
+  (st_gid	gid-t)			; group ID of owner
+  (__pad0	:int64)			;
+  (st_rdev	:uint64 #|dev-t|#)	; device ID (if special file)
+  (st_size	:uint64 #| off-t |#)    ; total size, in bytes **
+  (st_blksize	blksize-t)		; blocksize for file system I/O
+  (st_blocks	blkcnt-t)		; number of 512B blocks allocated **
+  (st_atimespec	(:struct foreign-timespec)) ; time of last access
+  (st_mtimespec	(:struct foreign-timespec)) ; time of last data modification
+  (st_ctimespec	(:struct foreign-timespec)) ; time of last file status change
+  (__glibc_reserved :long :count 3)
+)
+
 #+(and linux 64-bit-target some-version?)
 (defcstruct foreign-stat
   (st_dev	dev-t)			; ID of device containing file
@@ -1864,7 +1888,7 @@ Kewords parameters:
 #+(and linux 64-bit-target x86-64)
 (defcstruct foreign-stat
   (st_dev	dev-t)			; ID of device containing file
-  (st_ino	ino-t)			; NOT inode number **
+  (st_ino       ino-t)                  ; NOT inode number **
   (st_nlink	nlink-t)		; number of hard links
   (st_mode	mode-t)			; protection
   (st_uid	uid-t)			; user ID of owner
