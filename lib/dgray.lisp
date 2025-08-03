@@ -8,7 +8,7 @@
 ;; back, and this is yet another useless package. In a world where CL wasn't
 ;; un-dead, and all this junk would have been fixed long long ago.
 
- #-(or sbcl clisp ecl openmcl allegro cmu clasp)
+ #-(or sbcl clisp ecl openmcl allegro cmu clasp mezzano)
 (error "We don't know how to use gray streams on ~s." (lisp-implementation-type))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
