@@ -352,7 +352,10 @@ with."))
   (:documentation "Return an iterator for the collection."))
 
 (defgeneric oiter-ref (iterator)
-  (:documentation "Access the object at the current iterator position."))
+  (:documentation "Access the object at the iterator position."))
+
+(defgeneric (setf oiter-ref) (value iterator)
+  (:documentation "Set the object at the iterator position."))
 
 (defgeneric oincr (iterator &optional increment)
   (:documentation
