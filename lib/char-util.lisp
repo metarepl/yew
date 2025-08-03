@@ -186,7 +186,7 @@ than space, and delete."
   ;; #-(or sbcl) (declare (ignore string form))
   ;; because uax-15 doesn't load on cmucl
   #+cmucl (error "Missing implementation: normalize-string")
-  #-sbcl (uax-15:normalize string form)
+  #-(or sbcl cmucl) (uax-15:normalize string form)
   )
 
 (defparameter *general-category-name*
@@ -824,8 +824,13 @@ than space, and delete."
 #-sbcl
 (defparameter *other-grapheme-extend-table*
   (let ((table (make-hash-table)))
-    (loop :for c :across #( #x9BE #x9D7 #xB3E #xB57 #xBBE #xBD7 #xCC2 #xCD5
-    #xCD6 #xD3E #xD57 #xDCF #xDDF #x200C #x302E #x302F #xFF9E #xFF9F #x1133E
+    (loop :for c :across
+             (concatenate
+              'vector
+              #( #x9BE #x9D7 #xB3E #xB57 #xBBE #xBD7 #xCC2 #xCD5
+                #xCD6 #xD3E #xD57 #xDCF #xDDF #x200C #x302E #x302F #xFF9E #xFF9F)
+              #-cmucl
+              #(#x1133E
     #x11357 #x114B0 #x114BD #x115AF #x1D165 #x1D16E #x1D16F #x1D170 #x1D171
     #x1D172 #xE0020 #xE0021 #xE0022 #xE0023 #xE0024 #xE0025 #xE0026 #xE0027
     #xE0028 #xE0029 #xE002A #xE002B #xE002C #xE002D #xE002E #xE002F #xE0030
@@ -837,7 +842,7 @@ than space, and delete."
     #xE005E #xE005F #xE0060 #xE0061 #xE0062 #xE0063 #xE0064 #xE0065 #xE0066
     #xE0067 #xE0068 #xE0069 #xE006A #xE006B #xE006C #xE006D #xE006E #xE006F
     #xE0070 #xE0071 #xE0072 #xE0073 #xE0074 #xE0075 #xE0076 #xE0077 #xE0078
-    #xE0079 #xE007A #xE007B #xE007C #xE007D #xE007E #xE007F)
+    #xE0079 #xE007A #xE007B #xE007C #xE007D #xE007E #xE007F))
       :do (setf (gethash (code-char c) table) t))
    table))
 
