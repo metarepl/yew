@@ -23,7 +23,7 @@ Slots are:
   (inode nil :type (or integer null)))
 
 ;; Needed for standard C library functions.
-(defctype size-t :unsigned-long)
+#+cffi (defctype size-t :unsigned-long)
 
 (deftype string-designator ()
   "A designator for a string; that is, an object that denotes a string and

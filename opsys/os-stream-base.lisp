@@ -57,11 +57,15 @@ stream type."))
 (defgeneric flush-buffer (os-stream &key force)
   (:documentation "Write the input buffer."))
 
+(defun make-buffer (size)
+  "Try to make a buffer of ‘size’ bytes that we can share with the OS."
+  #+cffi (cffi:make-shareable-byte-vector size)
+  #-cffi (make-array size :element-type '(unsigned-byte 8)))
+
 (defclass os-input-stream (os-stream fundamental-input-stream)
   ((input-buffer
     :initarg :input-buffer :accessor os-stream-input-buffer
-    :initform (cffi:make-shareable-byte-vector (+ *input-buffer-size*
-						  +character-excess+))
+    :initform (make-buffer (+ *input-buffer-size* +character-excess+))
     ;; :initform (cffi:make-shareable-byte-vector 200) ;; @@@
     ;; :type (simple-array (unsigned-byte 8) #.+input-buffer-size+)
     :type (simple-array (unsigned-byte 8) *)
@@ -88,8 +92,7 @@ stream type."))
 (defclass os-output-stream (os-stream fundamental-output-stream)
   ((output-buffer
     :initarg :output-buffer :accessor os-stream-output-buffer
-    :initform (cffi:make-shareable-byte-vector (+ *output-buffer-size*
-						  +character-excess+))
+    :initform (make-buffer (+ *output-buffer-size* +character-excess+))
     ;; :type (simple-array (unsigned-byte 8) #.+output-buffer-size+)
     :type (simple-array (unsigned-byte 8) *)
     :documentation "Store characters that have been written but not flushed.")
