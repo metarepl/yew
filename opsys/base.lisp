@@ -5,7 +5,7 @@
 
 (defpackage :opsys-base
   (:documentation "Helper functions and setup which are not system specific.")
-  (:use :cl :cffi :dgray :fake-dlib)
+  (:use :cl #-mezzano :cffi :dgray :fake-dlib)
   (:export
    ;; Stuff in this file:
    #:*directory-separator*
@@ -282,7 +282,7 @@ efficiency.")
 ;; Generic things
 
 ;; Define :32-bit-target or :64-bit-target
-#+(and (or darwin linux freebsd openbsd netbsd windows)
+#+(and (or darwin linux freebsd openbsd netbsd windows mezzano)
        (or x86_64 x86-64 arm64 aarch64))
   (config-feature :64-bit-target)
 #+ecl (eval-when (:compile-toplevel :load-toplevel :execute)
