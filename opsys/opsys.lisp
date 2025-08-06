@@ -612,6 +612,7 @@ return the file portion."
 
 (setf (symbol-function 'basename) #'path-file-name)
 
+#+(or unix windows)
 (defun path-append (first-path &rest paths)
   "Append the elements ‘paths’ to ‘first-path’. Put a directory separator
 between them if there isn't one already."
@@ -638,6 +639,12 @@ between them if there isn't one already."
 	     (setf last-was-separator (trailing-separator-p ns))
 	     (princ ns str)
 	     (setf any t)))))))
+
+(defosfun %path-append (first-path &rest paths)
+  "Append the elements ‘paths’ to ‘first-path’. Put a directory separator
+between them if there isn't one already.")
+
+#+mezzano (defalias 'path-append '%path-append)
 
 (defalias 'p+ 'path-append)
 
@@ -1779,6 +1786,7 @@ a terminal.")
 (defun setup-locale-from-environment ()
   "Do appropriate setlocale calls based on the current settings of LC_*
 environment variables."
+  #-mezzano
   (loop
     :for f :in libc::+lc-env-type+ :do
        (setlocale (car f) (or (environment-variable (cdr f)) ""))))

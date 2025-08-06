@@ -13,8 +13,10 @@
 (defpackage :opsys
   (:documentation "Generic interface to operating system functionality.")
   (:nicknames :nos)
-  (:use :cl :cffi :fake-dlib :dgray :opsys-base :opsys-generic
-        :libc
+  (:use :cl :fake-dlib :dgray :opsys-base :opsys-generic
+        #-mezzano :cffi
+        #-mezzano :libc
+        #+mezzano :os-mezzano
 	#+unix :os-unix
 	#+(and windows (not unix)) :os-ms)
   (:export

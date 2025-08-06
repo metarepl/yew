@@ -195,10 +195,14 @@ cl:pathname or streams."
   `(or string os-pathname))
 
 ;; @@@ Perhaps we should rename this to process-info or something.
+;; @@@ integer doesn't work for Mezzano process ids, so maybe we should
+;; come up with a way of specifying the type. or I suppose we could make a
+;; stupid integer mapping table, but that seems bad.
+
 (defstruct os-process
   "Information about a system process."
-  (id		   0 :type integer)
-  (parent-id	   0 :type integer)
+  (id		   0 #| :type integer |#) 
+  (parent-id	   0 #| :type integer |#)
   user
   (size            0 :type integer)
   name)

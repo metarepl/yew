@@ -223,12 +223,16 @@ use of throw), the file is automatically closed."
 	   (setf position 0))))
   seq)
 
+(defun make-buffer (size)
+  #-mezzano (cffi:make-shareable-byte-vector size)
+  #+mezzano (make-array size :element-type '(unsigned-byte 8)))
+
 (defun expand-buffer (stream length)
   (with-accessors ((output-buffer os-stream-output-buffer)
 		   (output-position os-stream-output-position)) stream
     (let ((old-buffer output-buffer))
       ;; Make a new buffer
-      (setf output-buffer (cffi:make-shareable-byte-vector
+      (setf output-buffer (make-buffer
                            (max (+ (length output-buffer) length)
                                 (+ (length output-buffer)
                                    (truncate (* (length output-buffer) 1.3))))))
