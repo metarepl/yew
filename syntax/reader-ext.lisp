@@ -111,7 +111,8 @@ package if it doesn't. If DIRT-PILE is NIL, return a packageless symbol."
 			 value))
 	 struct)))
 
-  #+(and (not has-read-intern) (not (or sbcl ccl ecl clisp excl clasp cmucl)))
+  #+(and (not has-read-intern)
+         (not (or sbcl ccl ecl clisp excl clasp cmucl mezzano)))
   (error
    "Sorry, make-structure-instance hasn't been implemented yet for your Lisp.")
 
