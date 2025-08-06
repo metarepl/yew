@@ -12,9 +12,11 @@
 
 (defpackage :terminal-ansi
   (:documentation "Standard terminal (ANSI).")
-  (:use :cl :cffi :dlib :collections :dlib-misc :terminal :char-util
+  (:use :cl :dlib :collections :dlib-misc :terminal :char-util
         :unicode :opsys :dgray :ochar :ostring :fatchar :dcolor :ansi
         :terminal-dumb :terminal-crunch
+        #-mezzano :cffi
+        #+mezzano :opsys-mezzano
         #+unix :opsys-unix
         #+windows :opsys-ms)
   (:export
@@ -403,6 +405,7 @@ two values ROW and COLUMN."
 ;       (format t "[~d x ~d]~%" window-columns window-rows))))
 
 ;; Signal handlers are a very stupid idea.
+#+unix
 (defcallback extraneous-sigwinch-handler :void ((signal-number :int))
   (declare (ignore signal-number))
   (when (find :resize (terminal-events-enabled *terminal*))
@@ -412,6 +415,7 @@ two values ROW and COLUMN."
     (add-typeahead *terminal* :resize)))
 
 ;; @@@ This really needs to save at least the mask and flags
+#+unix
 (defun set-signals (tty)
   (when (not (equal (signal-action +SIGWINCH+) 'extraneous-sigwinch-handler))
     (push (cons +SIGWINCH+ (signal-action +SIGWINCH+)) (previous-siggy tty))
@@ -421,6 +425,7 @@ two values ROW and COLUMN."
     (push (cons +SIGTSTP+ (signal-action +SIGTSTP+)) (previous-siggy tty))
     (set-signal-action +SIGWINCH+ 'extraneous-sigwinch-handler)))
 
+#+unix
 (defun restore-signals (tty)
   (when (previous-siggy tty)
     (loop :for (signal . action) :in (previous-siggy tty)
@@ -2637,8 +2642,8 @@ links highlight differently?"
 
 ;; This is a weird trick to presumably make it so we don't have to do our own
 ;; buffering and we can also be relatively quick?
-(defvar *endless-spaces* '#1=(#\space . #1#)
-  "The vast emptyness of space.")
+;; (defvar *endless-spaces* '#1=(#\space . #1#)
+;;   "The vast emptyness of space.")
 
 (defmethod stream-line-column ((stream terminal-ansi-stream))
   (terminal-fake-column stream)
@@ -2656,10 +2661,13 @@ links highlight differently?"
   (zerop (stream-line-column stream)))
 
 (defmethod stream-advance-to-column ((stream terminal-ansi-stream) column)
-  (write-sequence *endless-spaces*
-                  (terminal-output-stream stream)
-                  :start 0
-                  :end (- column (stream-line-column stream)))
+  ;; (write-sequence *endless-spaces*
+  ;;                 (terminal-output-stream stream)
+  ;;                 :start 0
+  ;;                 :end (- column (stream-line-column stream)))
+  ;; UGH
+  (dotimes (i (- column (stream-line-column stream)))
+    (write-char #\space (terminal-output-stream stream)))
   t)
 
 ;;(defmethod stream-fresh-line ((stream terminal-ansi-stream))

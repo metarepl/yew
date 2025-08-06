@@ -13,8 +13,11 @@
     "Once there was a clunkly thing called a terminal.
 It was last stop on the bit train. Now there is an imaginary protocol to
 display your fixed width text in a box with colors. This may help."
-    :depends-on (:cffi :dlib :collections :dlib-misc :terminal :char-util
+    :depends-on ((:feature (:not :mezzano) :cffi)
+                 :dlib :collections :dlib-misc :terminal :char-util
 		 :unicode :opsys :dgray :ochar :ostring :fatchar :dcolor :ansi
-		 :terminal-dumb :terminal-crunch :dbase64)
+		 :terminal-dumb :terminal-crunch :dbase64
+                 ;; :terminal-ansi2
+                 )
     :components
     ((:file "terminal-ansi")))

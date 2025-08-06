@@ -1947,8 +1947,8 @@ ansi-stream. ‘thing’ is a byte that was read."
 
 ;; This is a weird trick to presumably make it so we don't have to do our own
 ;; buffering and we can also be relatively quick?
-(defvar *endless-spaces* '#1=(#\space . #1#)
-  "The vast emptyness of space.")
+;; (defvar *endless-spaces* '#1=(#\space . #1#)
+;;   "The vast emptyness of space.")
 
 (defmethod stream-line-column ((stream ansi-stream))
   (terminal-get-cursor-position (ansi-stream-terminal stream)))
