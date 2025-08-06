@@ -266,7 +266,7 @@ ignore it."
 
 (defun timer (&key (type :real))
   "Return the value of the timer of ‘type’ which defaults to :real. Other
-choices for type are :"
+choices for type are :user and :system."
   (with-foreign-object (timer '(:struct foreign-itimerval))
     (syscall (getitimer (case type
                           (:real +ITIMER-REAL+)

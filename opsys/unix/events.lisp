@@ -789,6 +789,8 @@ evaluate the IO-FORM."
   "Array of signals received.")
 
 (cffi:defcallback signal-noticer :void ((signal-number :int))
+  ;; We get some notes here from sbcl. I wonder why it seems like optimize is
+  ;; turned on in recent versions?
   (incf (aref *signals-noticed* signal-number)))
 
 (defun check-signals (event-set)

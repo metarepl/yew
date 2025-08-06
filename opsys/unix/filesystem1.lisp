@@ -44,7 +44,7 @@ systems, this means \".\" and \"..\"."
 		(char= (char name 1) #\.)))))
 
 (defun path-to-absolute (path)
-  "Return the PATH converted into an absolute path."
+  "Return the ‘path’ converted into an absolute path."
   ;; Make sure path is a string.
   (let* ((our-path (etypecase path
 		    (null (return-from path-to-absolute nil))
@@ -78,7 +78,7 @@ systems, this means \".\" and \"..\"."
 	       (write-string e str))))))
 
 (defun %path-absolute-p (path)
-  "Return true if the PATH is absolute."
+  "Return true if the ‘path’ is absolute."
   (and path (stringp path) (not (zerop (length path)))
        ;; This just checks if it starts with a slash.
        (char= *directory-separator* (char path 0))))
@@ -130,7 +130,7 @@ systems, this means \".\" and \"..\"."
   "Return a namestring for an os-pathname."
   (os-pathname-namestring path))
 
-;; @@@ this doesn't addres the quoting issues
+;; @@@ this doesn't address the quoting issues
 (defun os-pathname-pathname (os-path)
   "Return a pathname for an os-pathname."
   (check-type os-path os-pathname)
@@ -145,7 +145,7 @@ systems, this means \".\" and \"..\"."
       ;; have name be "" or nil, and type be "foo", or should we have
       ;; name be ".foo" and type be nil? It seems more popular to have
       ;; it the second way, so that's what we'll do, and just recommend
-      ;; that you don't every go back to old pathnames.
+      ;; that you don't ever go back to old pathnames.
       (when (and pos (plusp pos))
 	(setf type (subseq name (1+ pos))
 	      name (subseq name 0 pos)))
