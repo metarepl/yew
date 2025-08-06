@@ -243,8 +243,12 @@ from the system command CMD with the arguments ARGS."
 (defun network-host-name ()
   (gethostname))
 
+(defsetf network-host-name sethostname)
+
 (defun network-domain-name ()
   (getdomainname))
+
+(defsetf network-domain-name setdomainname)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
