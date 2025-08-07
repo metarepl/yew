@@ -1029,7 +1029,7 @@ C1 and C2."
      nil)
     (t t))) ;; Break the fuck out of everything else.
 
-(defmacro do-graphemes ((grapheme-var string
+(defmacro do-graphemes-OLD ((grapheme-var string
 			 &key key (result-type 'character)) &body body)
   "Evaluate BODY once for each grapheme in STRING, with GRAPHEME-VAR bound to
 the grapheme. STRING can be any vector type as long as KEY can get a character
@@ -1059,6 +1059,41 @@ GRAPHEME-VARs will be, which defaults to character so it's compatable with a
 	     (when (not (zerop (length ,grapheme-var)))
 	       (thunk))))))))
 
+(defmacro do-graphemes ((grapheme-var string
+			 &key key (result-type 'character)) &body body)
+  "Evaluate ‘body’ once for each grapheme in ‘string’, with ‘grapheme-var’ bound
+to the grapheme. ‘string’ can be any vector type as long as ‘key’ can get a
+character out of an element of it. ‘result-type’ is the type of vector which the
+‘grapheme-var’s will be, which defaults to character so it's compatable with a
+“normal” string."
+  (with-names (class last-class c i gg)
+    (let ((grapheme-maker `(make-stretchy-vector 2 :element-type ',result-type))
+	  (cc (if key `(,key ,c) c)))
+      `(progn
+	 (let ((,grapheme-var #|,grapheme-maker |#))
+	   (flet ((thunk () ,@body))
+	     (loop
+		:with ,class :and ,last-class
+		:for ,i :from 0
+		:for ,c :across ,string
+		:do
+		(shiftf ,last-class ,class (grapheme-break-class ,cc))
+		:when (and (> ,i 0) (grapheme-break-p ,last-class ,class))
+		:do
+		  (thunk)
+		  (setf ,grapheme-var ,c)
+		:else :do
+		(if ,grapheme-var
+                    (progn
+                      (when (not (arrayp ,grapheme-var))
+                        (let ((,gg ,grapheme-maker))
+                          (stretchy-append ,gg ,grapheme-var)
+		          (setf ,grapheme-var ,gg)))
+                      (stretchy-append ,grapheme-var ,c))
+		    (setf ,grapheme-var ,c)))
+	     (when ,grapheme-var #|(not (zerop (length ,grapheme-var))) |#
+	       (thunk))))))))
+
 (defgeneric graphemes (string)
   (:documentation "Return a sequence of graphemes in STRING.")
   (:method ((string string))
@@ -1067,6 +1102,16 @@ GRAPHEME-VARs will be, which defaults to character so it's compatable with a
     ;; #-(and sbcl has-sb-unicode T)
     (with-collecting ()
       (do-graphemes (g string)
+	(collect g)))))
+
+(defgeneric graphemes-OLD (string)
+  (:documentation "Return a sequence of graphemes in STRING.")
+  (:method ((string string))
+    ;; #+(and sbcl has-sb-unicode)
+    ;; (sb-unicode:graphemes string)
+    ;; #-(and sbcl has-sb-unicode T)
+    (with-collecting ()
+      (do-graphemes-OLD (g string)
 	(collect g)))))
 
 ;; (char-util:graphemes "d⃝u⃝c⃝k⃝")
@@ -1236,8 +1281,13 @@ GRAPHEME-VARs will be, which defaults to character so it's compatable with a
 
 (defun grapheme-length (g)
   "Return the length of the character for display."
-  (loop :for c :across g
-     :sum (display-length c)))
+  (typecase g
+    (string
+     (loop :for c :across g
+           :sum (display-length c)))
+    (character
+     (display-length g))))
+
 #|     (cond
        ((graphic-char-p c)
 	(cond
@@ -1333,9 +1383,8 @@ maximum index if it's less than N."
       )))
 |#
 
-(defmacro do-graphemes-2 ((grapheme-var string &key key
-					            (result-type 'character)
-					            char-index-var)
+(defmacro do-graphemes-2 ((grapheme-var string
+                           &key key (result-type 'character) char-index-var)
 			  &body body)
   "Evaluate BODY once for each grapheme in STRING, with GRAPHEME-VAR bound to
 the grapheme. STRING can be any vector type as long as KEY can get a character
@@ -1371,7 +1420,7 @@ GRAPHEME-VARs will be, which defaults to character so it's compatable with a
 ;;   "Return the maximum character index in OBJ for a display index of N, or the
 ;; maximum index if it's less than N."
 
-
+#|
 (defun dodo (string n)
   (declare (ignore n))
   (let ((dd 0) g-len result)
@@ -1434,5 +1483,6 @@ GRAPHEME-VARs will be, which defaults to character so it's compatable with a
     (assert (equal (loop :for i :from 0 :to (display-length s)
     		      :collect (char-util::momo s i))
     		   '(0 1 1 2 2 3 3 4)))))
+|#
 
 ;; End

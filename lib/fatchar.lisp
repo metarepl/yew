@@ -797,8 +797,7 @@ initial-element to make-array, or if you don't supply initial-element."
 	       (loop :for g :in graphemes
 		     :for i :from 0
 		     :do (setf (aref result i)
-			       (make-fatchar
-				:c (if (= (length g) 1) (char g 0) g)))))))
+			       (make-fatchar :c g))))))
       (etypecase thing
 	(string
 	 (from-string thing))
@@ -1599,8 +1598,8 @@ The grammar is something like:
 		    (when (and (>= i start)
 			       (or (not end) (< i end)))
 		      (funcall out-func
-		        (make-fatchar :c (if (= (length g) 1) (char g 0) g)
-				      :fg (car fg) :bg (car bg) :attrs attrs)
+		        (make-fatchar :c g :fg (car fg) :bg (car bg)
+                                      :attrs attrs)
 			thing))
 		    (incf i))))
 	       (fat-string
