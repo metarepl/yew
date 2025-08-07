@@ -87,6 +87,7 @@
     (,(meta-char #\q)		. park-it)
     (,(meta-char #\escape)	. eval-expression)
     (,(meta-char #\])		. insert-expression)
+    (:window-quit		. exit-editor)
 
     ;; key binding
     (,(meta-char #\=)		. describe-key-briefly)
