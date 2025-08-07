@@ -108,18 +108,22 @@
 ;; This doesn't really have to be an inator specific thing, but it is useful
 ;; for them. The names of the restarts _do_ have to come from somewhere.
 
-(defmacro with-file-list ((var list &key index) &body body)
+(defmacro with-file-list ((var list &key index (exit-at-end t))
+                          &body body)
   "Evaluate the ‘body’ in a return-able loop with next-file and previous-file
 restarts set up to move through the ‘list’, and ‘var’ bound to the current file.
 Provide ‘index’ to use a custom index variable."
-  (with-unique-names (i files len)
+  (with-unique-names (i files len exit-p)
     (let ((%index (or index i)))
       `(let* ((,%index 0)
 	      (,files (coerce ,list 'vector))
 	      (,len (length ,files))
+              (,exit-p ,exit-at-end)
 	      ,var)
 	 (block nil
-	   (loop :while (< ,%index ,len) :do
+           (when (not ,exit-p)
+             (decf ,len)) ;; so we don't go off the end
+	   (loop :while (or (not ,exit-p) (< ,%index ,len)) :do
 	     (restart-case
 		 (progn
 		   (setf ,var (aref ,files ,%index))
