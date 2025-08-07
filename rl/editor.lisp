@@ -862,7 +862,7 @@ but perhaps reuse some resources."))
     c))
 
 (defmethod await-event ((e line-editor))
-  (setf (last-event e) (get-a-char e)))
+  (setf (last-event e) (translate-event e (get-a-char e))))
 
 ;; @@@ What was the idea?
 ;; (defvar *key-tree* '())
@@ -870,4 +870,4 @@ but perhaps reuse some resources."))
 ;; (defun record-key (key)
 ;;   )
 
-;; EOF
+;; End

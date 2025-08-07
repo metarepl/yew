@@ -2576,10 +2576,7 @@ q - Abort")
       ;; Clear the prefix argument if we didn't read a digit.
       (when (not (equal (inator-command pager) 'digit-argument))
 	(setf prefix-arg nil))
-      (when (typep result 'tt-mouse-button-event)
-	(case (tt-mouse-button result)
-	  (:button-4 (setf result :scroll-up))
-	  (:button-5 (setf result :scroll-down)))))
+      (setf result (translate-event pager result)))
     result))
 
 #|

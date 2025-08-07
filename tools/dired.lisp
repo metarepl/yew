@@ -898,12 +898,8 @@ or ‘to’ exists."
       (typecase result
 	(tt-mouse-button-press
 	 (setf click-pos (cons (tt-mouse-event-x result)
-			       (tt-mouse-event-y result))))
-	(tt-mouse-button-release
-	 (case (tt-mouse-button result)
-	   (1 (setf result :mouse-1))
-	   (3 (setf result :mouse-3)))))
-      result)))
+			       (tt-mouse-event-y result)))))
+      (translate-event i result))))
 
 (defmethod update-display ((o directory-editor))
   (with-slots ((renderer table-viewer::renderer)

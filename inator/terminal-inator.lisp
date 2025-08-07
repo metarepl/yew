@@ -47,27 +47,29 @@
     (call-next-method))
   (tt-finish-output))
 
+(defmethod translate-event ((i terminal-inator) event)
+  (typecase event
+    (tt-mouse-button-event
+     (case (tt-mouse-button event)
+       (:button-4 :scroll-up)
+       (:button-5 :scroll-down)
+       (t
+	(keywordify
+	 (if (typep event 'tt-mouse-button-release)
+	     :button-release
+	     (s+ (string (tt-mouse-button event))
+		 "-press"))))))
+    (tt-focus-in-event :focus-in)
+    (tt-focus-out-event :focus-out)
+    (tt-window-quit-event :window-quit)
+    (t event)))
+
 (defmethod await-event ((i terminal-inator))
-  "Get an event from a TERMINAL-INATOR."
+  "Get an event from a ‘terminal-inator’."
   (with-slots (last-event (ev last-event-untranslated)) i
     (setf ev (tt-get-key))
     ;; Translate some events
-    (typecase ev
-      (tt-mouse-button-event
-       (case (tt-mouse-button ev)
-	 (:button-4 (setf last-event :scroll-up))
-	 (:button-5 (setf last-event :scroll-down))
-	 (t
-	  (setf last-event
-		(keywordify
-		 (if (typep ev 'tt-mouse-button-release)
-		     :button-release
-		     (s+ (string (tt-mouse-button ev))
-			 "-press")))))))
-      (tt-focus-in-event :focus-in)
-      (tt-focus-out-event :focus-out)
-      (t (setf last-event ev)))
-    last-event))
+    (setf last-event (translate-event i ev))))
 
 (defmethod message ((i terminal-inator) format-string &rest args)
   "Display a short message."

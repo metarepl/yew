@@ -76,6 +76,7 @@ You can probably get by with just providing methods for ‘update-display’ and
    #:event-loop
    #:update-display
    #:await-event
+   #:translate-event
    #:process-event
    #:call-command
    #:resize
@@ -372,7 +373,7 @@ You can probably get by with just providing methods for ‘update-display’ and
 ;; Whole Inator functions
 (defgeneric event-loop (inator)
   (:documentation "Start the inator, then continue updating the display,
-waiting for events, and processing events, util the quit-flag is set.
+waiting for events, and processing events, util the ‘quit-flag’ is set.
 Finish the inator when done."))
 
 (defgeneric update-display (inator)
@@ -382,6 +383,20 @@ Finish the inator when done."))
   (:documentation "Wait for an event. Return NIL if there was no event, for
 example if reading timed out, in which case the event-loop normally does
 not call ‘process-event’ with it."))
+
+;; @@@ It would be best if this was a separate step between ‘await-event’ and
+;; ‘process-event’, but there are too many things now that expect or have
+;; customization to just go from ‘await-event’ to ‘process-event’ or even just
+;; only call ‘await-event’. So for now it seems easier to call it from inside
+;; ‘await-event.’ Consider switching to a separate step in the future.
+(defgeneric translate-event (inator event)
+  (:documentation "Usually done to events from ‘await-event’ before passing to
+‘process-event’."))
+
+;; The default method just returns ‘event’.
+(defmethod translate-event (inator event)
+  (declare (ignore inator))
+  event)
 
 (defgeneric process-event (inator event &optional keymap-in)
   (:documentation
@@ -566,7 +581,7 @@ of the inator's keymap."
 
 (defmethod event-loop ((inator inator))
   "The default event loop. Using this loop a sub-class only has to supply the
-UPDATE-DISPLAY and and AWAIT-EVENT methods."
+‘update-display’ and and ‘await-event’ methods."
   (unwind-protect
        (progn
 	 (start-inator inator)
@@ -583,7 +598,7 @@ UPDATE-DISPLAY and and AWAIT-EVENT methods."
 ;; Yet another thin defclass wrapper.
 #|
 (defmacro definator (name superclasses slots &rest options)
-  "Define an INATOR with class"
+  "Define an ‘inator’ with class"
   (let* ((var-name (intern (s+ #\* name #\*)))
 	 (with (intern (s+ "WITH-" (string-upcase name))))
 	 keymap
