@@ -2414,8 +2414,10 @@ handler cases."
 	      ;; lish in the window. We should probably have the process or
 	      ;; thing running in the window make a restart which we should
 	      ;; invoke, or if it's missing, just delete the window.
-	      (throw :lish-quick-exit :lish-quick-exit)))
-	  t)
+	      ;; (throw :lish-quick-exit :lish-quick-exit)
+              (setf result (make-instance 'tt-window-quit-event)
+                    *input-available* t)))
+	  (or result t))
 	;; :enter-notify fill the cursor
 	;; :leave-notify hollow the cursor
 	;; probably :keymap-notify
@@ -3065,7 +3067,7 @@ links highlight differently?"
 
 (defmethod terminal-events-supported ((tty terminal-x11))
   "Return a list of events supported."
-  (list :resize :mouse-buttons :mouse-motion :focus))
+  (list :resize :mouse-buttons :mouse-motion :focus :window-quit))
 
 (defmethod terminal-enable-event ((tty terminal-x11) event)
   "Enable event and return true if the terminal can enable event."
