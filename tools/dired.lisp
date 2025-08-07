@@ -137,8 +137,8 @@
     (#\c			. dired-cd)
     (#\:			. shell-command)
     (#\X			. shell-command)
-    (:mouse-1			. handle-click)
-    (:mouse-3			. handle-menu)
+    ;; (:button-1-release		. handle-click)
+    ;; (:button-3-release		. handle-menu)
     (#\escape			. *dired-escape-keymap*)
     (,(ctrl #\X)		. *dired-ctrl-x-keymap*)
     ))
@@ -446,24 +446,6 @@ the terminal is reset when comming back."
   (:documentation "Run a file in the background.")
   (:method ((o directory-editor))
     (run-program-here o :background t)))
-
-#|
-(defun item-at (o x y)
-  (let ((r (table-viewer-renderer o)))
-    (with-slots (x y width height) r
-      )))
-
-(defun handle-click (o)
-  (with-slots (click-pos) o
-    (destructuring-bind (x . y) click-pos
-      (
-  )
-
-(defun handle-menu (o)
-  (declare (ignore o))
-  ;; @@@
-  )
-|#
 
 (defun dired-up (o)
   "Go to the parent directory."
