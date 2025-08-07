@@ -122,6 +122,7 @@
    #:tt-mouse-button-press #:tt-mouse-button-release #:tt-mouse-button-motion
    #:tt-mouse-motion #:tt-resize-event
    #:tt-focus-event #:tt-focus-in-event #:tt-focus-out-event
+   #:tt-window-quit-event
    #:tt-alternate-characters	  #:terminal-alternate-characters
    #:with-saved-cursor
    #:with-terminal-output-to-string
@@ -963,6 +964,10 @@ doesn't support it.")
 (defclass tt-focus-out-event (tt-focus-event)
   ()
   (:documentation "Keyboard focus lost."))
+
+(defclass tt-window-quit-event (tt-event)
+  ()
+  (:documentation "The window quit was indicated."))
 
 (deftt enable-events (events)
   "Allow tt-get-* to return non-key events. ‘events’ is a keyword or list of
