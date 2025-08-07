@@ -1630,7 +1630,7 @@ Key arguments:
         (with-slots (file-index file-list) *image-viewer*
 	  (tt-cursor-off)
 	  (fix-scrolling nil)
-          (with-file-list (file file-list :index file-index)
+          (with-file-list (file file-list :index file-index :exit-at-end nil)
 	    (let ((*inator* *image-viewer*))
               (visit-file *image-viewer* file)
 	      (run *image-viewer*))))
