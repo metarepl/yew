@@ -813,11 +813,12 @@ initial-element to make-array, or if you don't supply initial-element."
       ;; if the caller does it explicitly.
       result)))
 
-(defun copy-fatchar-string (fatchar-string)
-  (let ((result (make-array (length fatchar-string)
-			    :element-type 'fatchar
-			    :initial-element (make-fatchar))))
-    (loop :for i :from 0 :below (length fatchar-string) :do
+(defun copy-fatchar-string (fatchar-string &key length)
+  (let* ((new-length (or length (length fatchar-string)))
+         (result (make-array new-length
+			     :element-type 'fatchar
+			     :initial-element (make-fatchar))))
+    (loop :for i :from 0 :below new-length :do
       (setf (aref result i) (copy-fatchar (aref fatchar-string i))))
     result))
 
