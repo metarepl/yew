@@ -12,6 +12,6 @@
     :long-description   "X11 window as a terminal."
     :depends-on (:dlib :collections :opsys :dgray :stretchy :char-util :dcolor
 		 :ochar :fatchar :dlib-misc :terminal :dtime :clx
-		 :keysyms)
+		 :keysyms :scrollback)
     :components
     ((:file "terminal-x11")))

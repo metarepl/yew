@@ -13,7 +13,7 @@
 (defpackage :terminal-x11
   (:documentation "X11 window as a terminal.")
   (:use :cl :dlib :collections :ochar :ostring :fatchar :stretchy :dgray
-        :dlib-misc :terminal  :dtime :xlib :keysyms)
+        :dlib-misc :terminal :dtime :xlib :keysyms :scrollback)
   (:export
    #:terminal-x11
    ;; extensions:
@@ -101,61 +101,6 @@ limited only by availabile memory. It's probably a bad idea to set it to T.")
   "Buffered output."
   row col string moved)
 
-;; @@@ Since scrollback can be implemented in terms of other terminal ops,
-;; we should probably pull scrollback out into a non-backend specific class.
-
-(defclass scrollback (ordered-collection)
-  ((lines
-    :initarg :lines :accessor scrollback-lines :initform #() :type vector
-    :documentation "An adjustable array of lines.")
-   (bottom
-    :initarg :bottom :accessor scrollback-bottom :initform -1 :type fixnum
-    :documentation "The end of the circular buffer."))
-  (:documentation "A circular buffer of lines."))
-
-(defmethod initialize-instance
-    :after ((o scrollback) &rest initargs &key &allow-other-keys)
-  "Initialize a scrollback."
-  (let ((size (or (getf initargs :size)
-		  *default-scrollback-size*)))
-    (setf (slot-value o 'lines) (make-array size
-					    :fill-pointer t
-					    :adjustable (eq size t)))))
-
-(defun scrollback-index (scrollback n)
-  "Return the real index into scrollback for ‘n’."
-  (with-slots (lines bottom) scrollback
-    (if (minusp bottom)
-	;; We're not full yet. Just index backward.
-	n
-	;; We're full, so we have to offset from the bottom.
-	(if (< (+ bottom n) (length lines))
-	    (+ bottom n)
-	    (- n (- (length lines) bottom))))))
-
-(defmethod oelt ((o scrollback) n)
-  (aref (scrollback-lines o) (scrollback-index o n)))
-
-(defmethod (setf oelt) (value (o scrollback) n)
-  (setf (aref o (scrollback-index o n)) value))
-
-(defmethod olength ((o scrollback))
-  (length (scrollback-lines o)))
-
-(defun add-line (o item)
-  "Add the line ‘item’ to the scrollback."
-  (with-slots (lines bottom) o
-    (cond
-      ((minusp bottom)
-       (when (not (vector-push item lines))
-	 (setf bottom 1
-	       (oelt lines 0) item)))
-      (t
-       (setf (oelt lines bottom) item)
-       (incf bottom)
-       (when (>= bottom (length lines))
-	 (setf bottom 0))))))
-
 ;; (defvar *empty-fs* (make-fat-string :length 0))
 ;;
 ;; (defun snip-line (grid-line)
@@ -173,23 +118,10 @@ limited only by availabile memory. It's probably a bad idea to set it to T.")
 ;; 	       (setf copy (copy-grid-string
 
 (defun add-scrollback (tty lines-to-add)
-  "Add the LINES-TO-ADD to the scrollback for TTY."
-  (with-slots (scrollback) tty
-    (let (last)
-      (map nil (_ (setf last (or (position-if #'fatchar-c _ :from-end t)
-				 (length _)))
-		  (add-line scrollback
-			    (fatchar-string-to-span
-			     (osubseq _ 0 last)
-			     ;; (grid-to-fat-string _ :null-as #\space
-			     ;; 			 :end last
-			     ;; 			 :keep-nulls t)
-			     )))
-	   lines-to-add))))
+  (scrollback:add-lines (scrollback tty) lines-to-add))
 
 (defun add-scrollback-blanks (tty n)
-  "Add N blank lines to the scrollback for TTY."
-  (loop :repeat n :do (add-line tty "")))
+  (scrollback:add-blank-lines (scrollback tty) n))
 
 ;; Things marked with %%%% are like user settable options.
 
@@ -285,6 +217,10 @@ of (column . row)")
     :initform nil
     ;; :initform (make-fatchar) :type fatchar
     :documentation "Attributes for drawing the cursor.")
+   (cursor-string
+    :initarg :cursor-string :accessor cursor-string :type fatchar-string
+    :initform (make-fatchar-string " ")
+    :documentation "A fake string for the rendering the cursor.")
    (rendition
     :initarg :rendition :accessor rendition
     :initform (make-fatchar) :type fatchar
@@ -398,7 +334,7 @@ scrolling region isn't set."
   (get-display-from-environment))
 
 (defun set-cell-size (tty)
-  "Set the cell-width and cell-height in TTY from the font."
+  "Set the cell-width and cell-height in ‘tty’ from the font."
   (with-slots (font cell-width cell-height) tty
     (let* ((def-char (xlib:font-default-char font))
 	   (def-char-width (and def-char (xlib:char-width font def-char))))
@@ -411,7 +347,7 @@ scrolling region isn't set."
 (defparameter *crap* #| 4 |# 0)
 
 (defun window-size (tty width height)
-  "Return the window size in pixels for WIDTH and HEIGHT in characers in the
+  "Return the window size in pixels for ‘width’ and ‘height’ in characers in the
 font. If the cell size isn't set, it will be set from the font. Don't assume
 the window size is an exact multiple of the cell size."
   (with-slots (font cell-width cell-height) tty
@@ -451,7 +387,7 @@ the window size is an exact multiple of the cell size."
 	(fatchar-attrs c)	nil))
 
 (defun make-new-grid (tty)
-  "Make the character grid arrays for TTY assuming that the rows and columns
+  "Make the character grid arrays for ‘tty’ assuming that the rows and columns
 are already set."
   (with-slots (lines (window-rows terminal::window-rows)
 		     (window-columns terminal::window-columns)) tty
@@ -797,7 +733,7 @@ know."
 ;; replace it's use in terminal-crunch yet.
 
 (defun line-blanker (x)
-  "Blank out screen lines X."
+  "Blank out screen lines ‘x’."
   (loop :for line :across x :do
        (fill-by line #'blank-char)))
 
@@ -839,7 +775,7 @@ is zero, but for inserting and deleting is the current line."
 ;; into a scroll n.
 
 (defun scroll (tty n &key (start 0 start-supplied-p))
-  "Scroll by N lines."
+  "Scroll ‘tty’ by ‘n’ lines."
   ;; (dbugf :tx11 "(scroll ~s)~%" n)
   (with-slots ((window-rows terminal::window-rows)
 	       (window-columns terminal::window-columns)
@@ -956,7 +892,8 @@ is zero, but for inserting and deleting is the current line."
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defmacro with-color ((tty fg bg) &body body)
-    "Evaluate the BODY with the current colors temporarily set to FG and BG."
+    "Evaluate the ‘body’ with the current colors temporarily set to ‘fg’
+and ‘bg’."
     (with-unique-names (saved-fg saved-bg)
       `(let ((,saved-fg (fatchar-fg (rendition ,tty)))
 	     (,saved-bg (fatchar-bg (rendition ,tty))))
@@ -967,7 +904,7 @@ is zero, but for inserting and deleting is the current line."
 	   (%terminal-color ,tty ,saved-fg ,saved-bg)))))
 
   (defmacro with-position ((tty row col) &body body)
-    "Evaluate the BODY with the cursor temporarily at ROW COL."
+    "Evaluate the ‘body’ with the cursor temporarily at ‘row’ ‘col’."
     (with-unique-names (saved-row saved-col)
       `(let ((,saved-row ,row) (,saved-col ,col))
 	 (setf (cursor-row ,tty) ,row
@@ -1017,7 +954,7 @@ is zero, but for inserting and deleting is the current line."
 	       cell-width cell-height) tty
     (let ((str (remove-if-not #'graphic-char-p thing))
 	  (func (if overstrike #'draw-glyphs #'draw-image-glyphs)))
-      (funcall func  window (or gc draw-gc)
+      (funcall func window (or gc draw-gc)
 	       (+ (* (or x cursor-column) cell-width)
 		  (if overstrike 1 0))
 	       (+ (* (or y cursor-row) cell-height)
@@ -1026,6 +963,24 @@ is zero, but for inserting and deleting is the current line."
 	       (map 'vector (_ (let ((cc (char-code _)))
 				 (if (> cc #xffff) #xfffd cc))) str)
 	       :size 16))))
+
+(defun make-color-dim (color)
+  "Return the dim version of ‘color’."
+  (let* ((new (dcolor:convert-color-to color :hsl))
+	 (l (dcolor:color-component new :lightness)))
+    (setf (dcolor:color-component new :lightness) (max 0.2 (- l .5)))
+    new))
+
+(defun make-color-bold (color)
+  "Return the bold version of ‘color’."
+  (let* ((new (dcolor:convert-color-to color :hsl))
+	 (l (dcolor:color-component new :lightness))
+	 (s (dcolor:color-component new :saturation)))
+    (setf l (min 1.0 (+ l .3))
+	  s (if (= l 1.0) (+ s 0.3) s)
+	  (dcolor:color-component new :lightness) l
+	  (dcolor:color-component new :saturation) s)
+    new))
 
 ;; A "unit" is what we are calling a character or a string with uniform
 ;; attributes that should be drawn at one position.
@@ -1094,23 +1049,11 @@ is zero, but for inserting and deleting is the current line."
 		 ((or (and bold (not bold-font)) dimmed inverted)
 		  ;; color change
 		  (when (or dim faint)
-		    (let* ((ffg (dcolor:convert-color-to
-				 (color-from-rendition tty fg :fg) :hsl))
-			   (l (dcolor:color-component ffg :lightness)))
-		      (setf l (max 0.2 (- l .5))
-			    (dcolor:color-component ffg :lightness) l
-			    fg ffg)))
+                    (setf fg (make-color-dim (color-from-rendition tty fg :fg))))
 		  (when (and bold (not bold-font))
 		    ;; use bold color or increase value
-		    (let* ((bfg (dcolor:convert-color-to
-				 (color-from-rendition tty fg :fg) :hsl))
-			   (l (dcolor:color-component bfg :lightness))
-			   (s (dcolor:color-component bfg :saturation)))
-		      (setf l (min 1.0 (+ l .3))
-			    s (if (= l 1.0) (+ s 0.3) s)
-			    (dcolor:color-component bfg :lightness) l
-			    (dcolor:color-component bfg :saturation) s
-			    fg bfg)))
+                    (setf fg
+                          (make-color-bold (color-from-rendition tty fg :fg))))
 		  (when inverted ;; switch fg & bg
 		    (rotatef fg bg))
 		  ;; (setf fg (dcolor:convert-color-to fg :rgb8)
@@ -1153,7 +1096,7 @@ is zero, but for inserting and deleting is the current line."
 				draw-gc start-x half-y end-x half-y))))))))))))
 
 (defun copy-char-to-grid (tty char)
-  "Put the CHAR at the current screen postion."
+  "Put the ‘char’ at the current screen postion."
   (with-slots (rendition delay-scroll cursor-row cursor-column output-buffer
 	       (window-rows terminal::window-rows)
 	       (window-columns terminal::window-columns) lines) tty
@@ -1316,8 +1259,8 @@ is zero, but for inserting and deleting is the current line."
       changed)))
 
 (defun copy-string-to-grid (tty string &key start end)
-  "Copy the STRING from START to END to the screen. Return true if we actually
-changed the screen contents."
+  "Copy the ‘string’ from ‘start’ to ‘end’ to the screen. Return true if we
+actually changed the screen contents."
   (with-slots (rendition) tty
     (let (changed) ;; @@@ I don't think this is used by any caller
     (typecase string
@@ -1604,8 +1547,9 @@ to the grid. It must be on a single line and have no motion characters."
 |#
 
 (defun %draw-fat-string (tty str &key (start 0) (end (olength str)) x y)
-  "Draw a fat string STR on TTY from START to END at X Y, without copying it
-to the grid. It must be on a single line and have no motion characters."
+  "Draw a fat string ‘str’ on ‘tty’ from ‘start’ to ‘end’ at ‘x’ and ‘y’,
+without copying it to the grid. It must be on a single line and have no
+motion characters."
   (let* ((ix x)
 	 (i start)
 	 (sub (make-stretchy-vector 10 :element-type 'fatchar))
@@ -1727,7 +1671,7 @@ to the grid. It must be on a single line and have no motion characters."
   "List of known pixel formats.")
 
 (defun get-pixel-format (window)
-  "Return the pixel format for TTY."
+  "Return the pixel format for ‘tty’."
   (loop :with v = (xlib:window-visual-info window)
      :for f :in *pixel-formats*
      :do
@@ -1767,26 +1711,26 @@ to the grid. It must be on a single line and have no motion characters."
 	 (error "Unknown pixel format."))))))
 
 (defun char-at (tty row column)
-  "Return the character at the ROW and COLUMN"
+  "Return the character at the ‘row’ and ‘column’."
   (with-slots (lines) tty
     (aref (aref lines row) column)))
 
 (defun draw-cursor (tty &key state)
   "Draw the cursor."
-  (with-slots (cursor-gc draw-gc cursor-row cursor-column cursor-state) tty
-    ;; (format t "cursor char = ~s ~a~%" (char-at tty cursor-row cursor-column)
-    ;; 	    (type-of (char-at tty cursor-row cursor-column)))
+  (with-slots (cursor-gc draw-gc cursor-row cursor-column cursor-state
+               cursor-string) tty
     (let* ((gchar (char-at tty cursor-row cursor-column))
-	   (c (or (osimplify gchar) #\space))
+           (s (osimplify gchar))
+	   (c (or (and (char/= s #\null) s) #\space))
 	   (%state (or state cursor-state)))
       (if (eq %state :visible)
-	  (draw-thing tty c :gc cursor-gc)
-	  (let ((str (vector (or gchar
-				 (make-fatchar
-				  :c #\space
-				  :bg (background tty)
-				  :fg (foreground tty))))))
-	    (render-unit-string tty str :row cursor-row :col cursor-column))))))
+	  (draw-thing tty (if (char= s #\nul) #\space c) :gc cursor-gc)
+          (progn
+            (setf (fatchar-c (aref cursor-string 0)) c
+                  (fatchar-fg (aref cursor-string 0)) (fatchar-fg gchar)
+                  (fatchar-bg (aref cursor-string 0)) (fatchar-bg gchar))
+	    (render-unit-string tty cursor-string
+                                :row cursor-row :col cursor-column))))))
 
 (defun erase-grid (tty start-x start-y end-x end-y)
   "Erase an area of the character grid."
@@ -2045,36 +1989,39 @@ If ‘in-region’ is true, constrain to the scrolling region."
   (move-to tty nil 0))
 
 (defmethod terminal-delete-char ((tty terminal-x11) &optional (n 1))
-  (with-slots (lines cursor-row cursor-column) tty
+  (with-slots (lines cursor-row cursor-column rendition cell-height) tty
     (flush-buffer tty)
     (let* ((line (aref lines cursor-row))
 	   (line-len (length line)))
-      (setf (osubseq line cursor-column (- line-len (+ n 2)))
-	    (osubseq line (+ cursor-column 1 n) (1- line-len)))
+      (loop :for from :from (+ cursor-column n) :to (- line-len 1)
+            :for to :from cursor-column
+            :do (setf (aref line to) (copy-fatchar (aref line from))))
+
+      (loop :for i :from (1- line-len) :above (- line-len 1 n)
+            :do (setf (aref line i) (copy-fatchar rendition)
+                      (fatchar-c (aref line i)) #\space))
       (%draw-fat-string
-       ;; tty (grid-to-fat-string
-       ;; 	    (osubseq line cursor-column (- line-len (+ n 2)))
-       ;; 	    :null-as #\space :keep-nulls t)
-       tty (osubseq line cursor-column (- line-len (+ n 2)))
+       tty line :start cursor-column :end (- line-len n)
        :x cursor-column :y cursor-row)
-      (clear-text tty cursor-column cursor-row
-		      (- line-len n 1) cursor-row))))
+      (clear-text tty (- line-len n) cursor-row
+                  (1- line-len) cursor-row))))
 
 (defmethod terminal-insert-char ((tty terminal-x11) &optional (n 1))
-  (with-slots (lines cursor-row cursor-column) tty
+  (with-slots (lines cursor-row cursor-column rendition cell-height) tty
     (flush-buffer tty)
     (let* ((line (aref lines cursor-row))
 	   (line-len (length line)))
-      (setf (osubseq line (+ cursor-column n) (- line-len 1))
-	    (osubseq line cursor-column (- line-len (+ n 2))))
+      (loop :for from :from (- line-len 1 n) :downto cursor-column
+            :for to :downfrom (1- line-len)
+            :do (setf (aref line to) (copy-fatchar (aref line from))))
+      (loop :for i :from cursor-column :below (+ cursor-column n)
+            :do (setf (aref line i) (copy-fatchar rendition)
+                      (fatchar-c (aref line i)) #\space))
       (%draw-fat-string
-       ;; tty (grid-to-fat-string
-       ;; 	    (osubseq line (+ cursor-column n) (- line-len 1))
-       ;;           :null-as #\space :keep-nulls t)
-       tty (osubseq line (+ cursor-column n) (- line-len 1))
-       :x cursor-column :y cursor-row)
+       tty line :start (1+ cursor-column) :end line-len
+       :x (1+ cursor-column) :y cursor-row)
       (clear-text tty cursor-column cursor-row
-		      (+ cursor-column n) cursor-row))))
+                  (+ cursor-column n) cursor-row))))
 
 (defmethod terminal-delete-line ((tty terminal-x11) &optional (n 1))
   (scroll tty n :start (cursor-row tty)))
@@ -2188,7 +2135,7 @@ If ‘in-region’ is true, constrain to the scrolling region."
   (draw-cursor tty))
 
 (defun set-attr (tty attr state)
-  "Set the attribute in the rendition on or off according to STATE."
+  "Set the attribute in the rendition on or off according to ‘state’."
   (flush-buffer tty)
   (if state
       (pushnew attr (fatchar-attrs (rendition tty)))
@@ -2442,7 +2389,7 @@ handler cases."
 		 (make-state-keys mask)))
 
 (defun modifier-prefixed (symbol mask)
-  "Return a keyword of SYMBOL prefixed by modifiers mask MASK."
+  "Return a keyword of ‘symbol’ prefixed by modifiers mask ‘mask’."
   (intern (format nil "~:[~;S-~]~:[~;A-~]~:[~;C-~]~:[~;M-~]~@:(~a~)"
 		  (logtest +shift-mask+   mask)
 		  (logtest +mod-2-mask+   mask)
@@ -2752,8 +2699,8 @@ handler cases."
 
 (defmethod terminal-save-cursor ((tty terminal-x11))
   "Save the cursor position."
-  (setf (saved-cursor-position tty) (cons (cursor-column tty)
-					  (cursor-row tty))))
+  (setf (saved-cursor-position tty) (cons (cursor-row tty)
+                                          (cursor-column tty))))
 
 (defmethod terminal-restore-cursor ((tty terminal-x11))
   "Restore the cursor position, from the last saved postion."
@@ -2887,8 +2834,8 @@ bracketed read.")
   "Selection type codes.")
 
 (defun selection-type-code (type)
-  "Return the terminal selection type code given a the keyword TYPE. If TYPE is
-already a character or string just return it."
+  "Return the terminal selection type code given the keyword ‘type’.
+If ‘type’ is already a character or string just return it."
   (etypecase type
     (string type)
     (character (cdr (find type *selection-codes* :key #'cdr)))
@@ -2938,8 +2885,8 @@ wheren <N> is a number 1-7."
 |#
 
 (defun set-title (tty title &optional (which :window))
-  "Set the window title of TTY to TITLE. WHICH should be one of :window, :icon,
-or :both. WHICH defaults to :window."
+  "Set the window title of ‘tty’ to ‘title’. ‘which’ should be one of :window,
+:icon, or :both. ‘which’ defaults to :window."
   (with-slots (window) tty
     (case which
       (:window
@@ -2951,8 +2898,8 @@ or :both. WHICH defaults to :window."
     (terminal-finish-output tty)))
 
 (defun get-title (tty &optional (which :window))
-  "Return the window title of TTY. WHICH should be one of :window, :icon,
-or :both. WHICH defaults to :window"
+  "Return the window title of ‘tty’. ‘which’ should be one of :window, :icon,
+or :both. ‘which’ defaults to :window"
   (with-slots (window) tty
     (ecase which
       (:icon
@@ -3095,6 +3042,9 @@ links highlight differently?"
       (:mouse-motion (set-mouse-event tty :mouse-motion nil))
       ((:focus :focus-in :focus-out) (set-mouse-event tty :focus nil)))
     result))
+
+;; fullscreen
+;;  _NET_WM_STATE(ATOM) = _NET_WM_STATE_FULLSCREEN
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; stream methods
@@ -3310,4 +3260,4 @@ links highlight differently?"
 
 (register-terminal-type :x11 'terminal-x11)
 
-;; EOF
+;; End
