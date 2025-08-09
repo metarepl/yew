@@ -564,7 +564,7 @@ know."
     (#.(code-char #x2192) . #\+) ;; arrow pointing right      rarrow     →
     (#.(code-char #x2193) . #\.) ;; arrow pointing down       darrow     ↓
     (#.(code-char #x2191) . #\-) ;; arrow pointing up         uarrow     ↑
-    (#.(code-char #x2591) . #\h) ;; board of squares          board      ▒
+    (#.(code-char #x2592) . #\h) ;; board of squares          board      ▒
     (#.(code-char #x240b) . #\i) ;; lantern symbol            lantern    ␋
     (#.(code-char #x2588) . #\a) ;; solid square block        block      █
     (#.(code-char #x23bb) . #\p) ;; scan line 3               s3         ⎻
