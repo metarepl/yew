@@ -231,20 +231,23 @@ work. Pressing #\Q will invoke a QUIT restart."
         (tt-move-to i 0)
         (tt-write-string thing))
 
+     ;; (tt-get-key)
      (loop :for col :from 0 :below (- full thing-width) :do
         (loop :for i :from 0 :below height :do
            (tt-move-to i 0)
            (tt-insert-char 1))
         (tt-finish-output)
+        ;; (when (eql #\q (tt-get-key)) (return nil))
         (sleep sleep))
 
+     ;; (tt-get-key)
      (loop :for col :from 0 :below (- full thing-width) :do
         (loop :for i :from 0 :below height :do
            (tt-move-to i 0)
            (tt-delete-char 1))
         (tt-finish-output)
-        (sleep sleep))
-     )))
+        ;; (when (eql #\q (tt-get-key)) (return nil))
+        (sleep sleep)))))
 
 (defparameter *all-attrs*
   '(:normal
