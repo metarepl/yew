@@ -22,6 +22,9 @@
   '(:white :white :black :black :white :white :black :black)
   "Color which will contrast with *basic-colors*")
 
+(defparameter *slow* nil
+  "True to run tests slowly.")
+
 (defun z-width () (or (tt-width) 80))
 (defun z-height () (or (tt-height) 24))
 
@@ -231,22 +234,22 @@ work. Pressing #\Q will invoke a QUIT restart."
         (tt-move-to i 0)
         (tt-write-string thing))
 
-     ;; (tt-get-key)
+     (when *slow* (tt-get-key))
      (loop :for col :from 0 :below (- full thing-width) :do
         (loop :for i :from 0 :below height :do
            (tt-move-to i 0)
            (tt-insert-char 1))
         (tt-finish-output)
-        ;; (when (eql #\q (tt-get-key)) (return nil))
+        (when *slow* (when (eql #\q (tt-get-key)) (return nil)))
         (sleep sleep))
 
-     ;; (tt-get-key)
+     (when *slow* (tt-get-key))
      (loop :for col :from 0 :below (- full thing-width) :do
         (loop :for i :from 0 :below height :do
            (tt-move-to i 0)
            (tt-delete-char 1))
         (tt-finish-output)
-        ;; (when (eql #\q (tt-get-key)) (return nil))
+        (when *slow* (when (eql #\q (tt-get-key)) (return nil)))
         (sleep sleep)))))
 
 (defparameter *all-attrs*
@@ -1279,7 +1282,7 @@ work. Pressing #\Q will invoke a QUIT restart."
   (blurp ()
     (loop
       :with i = 0 :and x :and y :and r :and g :and b
-      :while (and (or (not (tt-listen-for 0))
+      :while (and (or (if *slow* nil (not (tt-listen-for 0)))
                       (not (equalp #\q (tt-get-key))))
                   (< i 100000))
       :do
@@ -1304,6 +1307,33 @@ work. Pressing #\Q will invoke a QUIT restart."
       (when (zerop (mod i 1000))
         (tt-finish-output)))
     (tt-color :default :default)))
+
+(defun test-cursor-color ()
+  (blurp ()
+    (let ((color-size 5)
+          (delay .05))
+      (tt-move-to 3 5)
+      (loop :for c :in *basic-colors* :do
+        (tt-color nil c)
+        (dotimes (i color-size) (tt-write-char #\Z)))
+      (tt-normal)
+      (tt-newline) (tt-newline)
+      (tt-format
+       "  The cursor should look \"right\" when moving across the colors.~%")
+      (tt-format
+       "  The colors be unaltered after the cursor moves over them.~%")
+      (tt-move-to 3 5)
+      (tt-finish-output)
+      (loop :repeat (* color-size (length *basic-colors*))
+            :do
+            (tt-forward)
+            (tt-finish-output)
+            (if *slow* (when (eq #\q (tt-get-key)) (return)) (sleep delay)))
+      (loop :repeat (* color-size(length *basic-colors*))
+            :do
+            (tt-backward)
+            (tt-finish-output)
+            (if *slow* (when (eq #\q (tt-get-key)) (return)) (sleep delay))))))
 
 ;; @@@ make a tt-erase-region
 (defun erase-region (top left bottom right)
@@ -1474,18 +1504,15 @@ work. Pressing #\Q will invoke a QUIT restart."
      ("Column movement"               . test-move-to-col)
      ("Insert & delete characters"    . test-ins-del)
      ("Text attributes"               . test-attrs)
-     ("Text colors"                   . test-colors)
      ("Alternate characters"          . test-alternate-characters)
      ("Wide characters"               . test-wide-characters)
      ;; ("Wide characters SIMPLE"        . simple-test-wide-characters)
-     ("Pallet colors"                 . test-pallet-colors)
-     ("RGB 24-bit colors"             . test-rgb-colors)
      ("Fill screen"                   . test-fill-screen)
-     ("Random Colors"                 . test-random-colors)
+     ("Color menu >"                  . *color-menu*)
      ("Mouse events"                  . test-mouse)
      ("Input and Keys"                . test-input)
      ("Autowrap"                      . test-autowrap)
-     ("Scrolling menu"                . *scrolling-menu*)
+     ("Scrolling menu >"              . *scrolling-menu*)
      )))
 
 (defparameter *scrolling-menu*
@@ -1498,6 +1525,16 @@ work. Pressing #\Q will invoke a QUIT restart."
      ("Saved scrolled lines clear"    . test-scrolling-saved-clear)
      ("Scrolling region"              . test-scrolling-region)
      ("Insert/Delete line"            . test-insert-delete-line)
+     )))
+
+(defparameter *color-menu*
+  (make-menu :name "Colors"
+   :items
+   `(("Text colors"                   . test-colors)
+     ("Pallet colors"                 . test-pallet-colors)
+     ("RGB 24-bit colors"             . test-rgb-colors)
+     ("Random Colors"                 . test-random-colors)
+     ("Cursor w/color rendering"      . test-cursor-color)
      )))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
@@ -1550,7 +1587,9 @@ same as the current and ‘no-new’ is true."
     (tt-format "~%")
     (when (find-restart 'back)
       (tt-format "  [,]  Back to previous menu~%"))
-    (tt-format "  [q] Quit. [space] Run the next test. [^L] Redraw the screen. ~%")))
+    (tt-format
+"  [q] Quit. [space] Run the next test. [^L] Redraw screen. [.] ~
+   Toggle slow ~:[ON~;OFF~]~%" *slow*)))
 
 (defun do-menu-item (item)
   "Either call the function or enter the menu bound to the symbol ‘item’."
@@ -1591,6 +1630,7 @@ same as the current and ‘no-new’ is true."
           ((:down #.(ctrl #\N))
            (when (< current (1- (length (menu-items menu))))
              (incf current)))
+          (#\. (setf *slow* (not *slow*)))
           (#\!
            (when (find-package :tiny-repl)
              (symbol-call :tiny-repl :tiny-repl :terminal *terminal*)))
@@ -1628,6 +1668,7 @@ same as the current and ‘no-new’ is true."
   ((all boolean :short-arg #\a :help "True to run all tests.")
    (no-new boolean :short-arg #\n
     :help "True not to make a new terminal if the type is the same.")
+   (slow boolean :short-arg #\s :help "True to run tests slowly.")
    (type lenient-choice
     :short-arg #\t
     :default '(find-terminal-type-for-class (class-name (class-of *terminal*)))
@@ -1639,8 +1680,9 @@ same as the current and ‘no-new’ is true."
   "Test terminal functionality."
   ;; (when (not type)
   ;;   (setf type (find-terminal-type-for-class (class-of *terminal*))))
-  (if all
-      (run :type type :no-new no-new)
-      (menu :type type :no-new no-new)))
+  (let ((*slow* slow))
+    (if all
+        (run :type type :no-new no-new)
+        (menu :type type :no-new no-new))))
 
 ;; End
