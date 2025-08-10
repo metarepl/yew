@@ -222,7 +222,7 @@ If COLLECTIONS are SEQUENCEs, the elements are applied in the sequence order."
                      (or (and (stringp obj) 'string) (type-of obj))
                      :size sub-len))
                (i 0))
-          (list (map-into new (lambda () (ochar cs (prog1 i (incf i)))))))
+          (list (omap-into new (lambda () (ochar cs (prog1 i (incf i)))))))
         ;; (loop
 	;;   :with offset = 0
 	;;   :and i = start
