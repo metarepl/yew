@@ -1317,7 +1317,7 @@ changed the screen content."
                        (set-space (aref (aref lines y) (+ x 2))))
 		     (unset-grid-char (aref (aref lines y) (1+ x))))
 
-                  ;; Remove right half of occulded char.
+                  ;; Remove right half of occluded char.
                   (when (and (< x (1- width))
                              (> (display-length (aref (aref lines y) x)) 1))
                     (zdbug :uuu "right ~a ~a~%" char
