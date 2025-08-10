@@ -1050,12 +1050,16 @@ newline in it."
          (with-slots ((cc fatchar::c)
                       (line fatchar::line)) c
            (if (and last-c (same-effects c last-c))
-               (if (zerop line)
-                   (if (and translate
-                            (setf replacement (gethash cc *acs-table*)))
-                       (write-char replacement stream)
-                       (write-char cc stream))
-                   (write-char (line-char line) stream))
+               (typecase cc
+                 (character
+                  (if (zerop line)
+                      (if (and translate
+                               (setf replacement (gethash cc *acs-table*)))
+                          (write-char replacement stream)
+                          (write-char cc stream))
+                      (write-char (line-char line) stream)))
+                 (string
+                  (write-string cc stream)))
                (progn
                  (%terminal-write-char tty c :reset nil)))
            (setf last-c c)
