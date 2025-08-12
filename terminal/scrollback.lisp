@@ -93,19 +93,19 @@
 ;; 	       (setf copy (copy-grid-string
 
 (defun add-lines (scrollback lines-to-add)
-  "Add the ‘lines-to-add’ to the ‘scrollback’."
-  (let (last)
-    (map nil (_ (setf last (or (position-if #'fatchar-c _ :from-end t)
-			       (length _)))
-		(add-line scrollback
-			  (fatchar-string-to-span
-                           ;; (copy-fatchar-string _ :length last)
-			   (osubseq _ 0 last)
-			   ;; (grid-to-fat-string _ :null-as #\space
-			   ;; 			 :end last
-			   ;; 			 :keep-nulls t)
-			   )))
-	 lines-to-add)))
+  "Add the ‘lines-to-add’ to the ‘scrollback’. Lines should be fatchar-strings."
+  (let ((last 0))
+    (flet ((convert-to-span (line)
+             ;; Find the last valid character
+             (setf last (or (position-if #'fatchar-c line :from-end t)
+			    (length line)))
+             (cond
+               ((or (zerop (length line)) (zerop last))
+                '())
+               (t
+                (fatchar-string-to-span (osubseq line 0 (1+ last)))))))
+      (map nil (_ (add-line scrollback (convert-to-span _)))
+	   lines-to-add))))
 
 (defun add-blank-lines (scrollback n)
   "Add ‘n’ blank lines to the ‘scrollback’."
