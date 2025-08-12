@@ -461,7 +461,11 @@ work. Pressing #\Q will invoke a QUIT restart."
            (tt-color tc :default)
            (center (format nil "The screen should be ~a" c) 0)
            (tt-color :default :default)
-           (prompt-next))
+           (if *slow*
+               (prompt-next)
+               (progn (tt-finish-output)
+                      (when (and (tt-listen-for .8) (eq #\q (tt-get-key)))
+                        (return nil)))))
       (setf (tt-window-background) original-bg)
       (tt-home) (tt-erase-below))))
 
@@ -694,7 +698,7 @@ work. Pressing #\Q will invoke a QUIT restart."
           (t
            (tt-write-string "| ")))
         (tt-format "~d: Scroll by ~d" (1+ i) n))
-      (tt-get-key))))
+      (if *slow* (tt-get-key) (sleep .07)))))
 
 (defun test-scrolling-n ()
   (blurp (:position :center)
@@ -708,7 +712,8 @@ work. Pressing #\Q will invoke a QUIT restart."
     (tt-get-key)
     (tt-home) (tt-erase-below)
     (loop :for n :from 1 :to 10 :do
-       (test-scroll-by n))))
+       (test-scroll-by n)
+       (if (not *slow*) (tt-get-key)))))
 
 (defun test-scrolling-saved-clear ()
   (blurp ()
@@ -816,14 +821,15 @@ work. Pressing #\Q will invoke a QUIT restart."
           (arrow-height (length *big-down-arrow*))
           (arrow-width (display-length (elt *big-down-arrow* 0)))
           (arrow-x (- (round (z-width) 2) arrow-width))
-          (arrow-y (- half-height arrow-height)))
+          (arrow-y (- half-height arrow-height))
+          (delay .07))
      (center "The lines should be pushed off the bottom, then pulled back up."
              (- (+ arrow-height 2)))
      ;; going down
      (tt-move-to half-height 0)
      (junk-block half-height :relative t)
      (put-at arrow-y arrow-x *big-down-arrow*)
-     (tt-get-key)
+     (when *slow* (tt-get-key))
      (loop :repeat (- (z-height) half-height) :do
        (tt-insert-line)
        (tt-move-to (+ arrow-y arrow-height) (+ arrow-x arrow-width))
@@ -831,10 +837,8 @@ work. Pressing #\Q will invoke a QUIT restart."
        (incf arrow-y)
        (put-at arrow-y arrow-x *big-down-arrow*)
        (tt-finish-output)
-       ;; (sleep .02)
-       (tt-get-key)
-       )
-     (tt-get-key)
+       (if *slow* (tt-get-key) (sleep delay)))
+     (when *slow* (tt-get-key))
      ;; coming up
      (tt-move-to (+ arrow-y arrow-height) (+ arrow-x arrow-width))
      (tt-erase-above)
@@ -849,9 +853,7 @@ work. Pressing #\Q will invoke a QUIT restart."
        (tt-move-to-row (1- (z-height)))
        (junk-block 1 :relative t)
        (tt-finish-output)
-       ;; (sleep .02)
-       (tt-get-key)
-       ))))
+       (if *slow* (tt-get-key) (sleep delay))))))
 
 (defun junk-block (height &key relative)
   (let ((junk "#%_.")
