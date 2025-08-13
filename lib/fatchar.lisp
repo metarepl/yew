@@ -268,6 +268,25 @@ be copied to the initial elements of the string."
 		    (make-fatchar-string-of-length
 		     length :initial-element initial-element)))))
 
+(defmethod make-collection ((type (eql 'fat-string))
+                            &key (size 0)
+	                      (initial-element (code-char 0) initial-element-p)
+	                      (element-type 'character element-type-p)
+	                      generator)
+  (collections::check-make-collection-args
+   size initial-element initial-element-p element-type generator)
+  (cond
+    (element-type-p
+     (error "Element type can't be specified for fat-srings."))
+    (initial-element-p
+     (make-fat-string :length size :initial-element initial-element))
+    (generator
+     (let ((s (make-fat-string :length size)))
+       (omap-into s generator)
+       s))
+    (t
+     (make-fat-string :length size))))
+
 (defmethod oelt ((s fat-string) key)
   (aref (fat-string-string s) key))
 
