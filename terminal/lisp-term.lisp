@@ -182,7 +182,7 @@ string arguments."
   ;; middle of a character, and see if we can read enough more bytes to finish
   ;; out the character, before converting and sending.
   (let ((s (unicode:utf8b-bytes-to-string buffer)))
-    (write-sequence s (term-ansi *term*) :start start :end end)
+    (write-sequence s (term-ansi *term*) :start start :end (min (length s) end))
     (finish-output (term-ansi *term*))
     (dbugf :lisp-term "wrote ~s ~s~%" (length s) (- end start))))
 
