@@ -2,18 +2,18 @@
 ;;; terminal-x11.lisp - X11 window as a terminal.
 ;;;
 
-;; I know this is temporary and relatively pointless, and maybe I should wait
-;; util I can make a terminal-graf, but the idea is enticing. Of course this
-;; is only part of having a Lispy terminal. It will work okay for Lisp only
-;; programs, but to have it work for the running non-lisp things in the shell,
-;; we'll have to make the stupid old terminal emulator part that makes a pty
-;; and can fork process attached to the slave end, which is basically like
-;; "screen" or tmux implemented with terminal calls.
+;; Of course this is only part of having a Lispy terminal. It will work okay
+;; for Lisp only programs, but to have it work for the running non-lisp things
+;; in we have to have the old terminal emulation using our terminal protocol,
+;; from ansi-terminal.lisp, and for Unix we need the pseduo-terminal setup
+;; from lisp-term.lisp. Also it would probably be best if this used generic
+;; graphics instead of X11.
 
 (defpackage :terminal-x11
   (:documentation "X11 window as a terminal.")
   (:use :cl :dlib :collections :ochar :ostring :fatchar :stretchy :dgray
         :dlib-misc :terminal :dtime :xlib :keysyms :scrollback)
+  (:import-from :char-util #:display-width)
   (:export
    #:terminal-x11
    ;; extensions:
@@ -97,6 +97,27 @@ limited only by availabile memory. It's probably a bad idea to set it to T.")
     :crossed-out
     :double-underline))
 
+(defparameter *colors*
+  #(:black :red :green :yellow :blue :magenta :cyan :white nil :default))
+
+(defparameter *xterm-pallet*
+  #(#(:rgb8    0    0    0)             ; black
+    #(:rgb8 #xfe    0    0)             ; red
+    #(:rgb8    0 #xfe    0)             ; green
+    #(:rgb8 #xfe #xfe    0)             ; yellow
+    #(:rgb8    0    0 #xfe)             ; blue
+    #(:rgb8 #xfe    0 #xfe)             ; magenta
+    #(:rgb8    0 #xfe #xfe)             ; cyan
+    #(:rgb8 #xdc #xdc #xdc)             ; white
+    #(:rgb8 #x44 #x44 #x44)             ; light black
+    #(:rgb8 #xfe #x22 #x22)             ; light red
+    #(:rgb8 #x22 #xfe #x22)             ; light green
+    #(:rgb8 #xfe #xfe #x22)             ; light yellow
+    #(:rgb8 #x25 #x25 #xff)             ; light blue
+    #(:rgb8 #xfe #x22 #xfe)             ; light magenta
+    #(:rgb8 #x22 #xfe #xfe)             ; light cyan
+    #(:rgb8 #xfe #xfe #xfe)))           ; light white
+
 (defstruct out-buf
   "Buffered output."
   row col string moved)
@@ -164,6 +185,9 @@ limited only by availabile memory. It's probably a bad idea to set it to T.")
    (cursor-gc
     :initarg :cursor-gc :accessor cursor-gc :initform nil
     :documentation "Graphics context for drawing the cursor.")
+   (cursor-gc-2
+    :initarg :cursor-gc :accessor cursor-gc :initform nil
+    :documentation "Graphics context for drawing the unfocused cursor.")
    (font-name				; %%%%
     :initarg :font-name
     ;; No accessor since it conflicts with xlib:font-name
@@ -232,6 +256,9 @@ different from the current foreground color which in rendition.")
    (background				; %%%%
     :initarg :background :accessor background :initform :black
     :documentation "The background of the window.")
+   (pallet
+    :initarg :pallet :accessor pallet :initform *xterm-pallet*
+    :documentation "The typical ANSI 16 color pallet.")
    (pixel-format
     :initarg :pixel-format :accessor pixel-format :initform nil
     :documentation "Format of pixels for this thing.")
@@ -274,6 +301,9 @@ different from the current foreground color which in rendition.")
     :initarg :allow-send-events :accessor allow-send-events
     :initform nil :type boolean
     :documentation "True to allow synthetic events sent by other programs.")
+   (has-focus
+    :initarg :has-focus :accessor has-focus :type boolean :initform nil
+    :documentation "True if we have keyboard focus.")
    (interrupt-key			; %%%%
     :initarg :interrupt-key :accessor interrupt-key
     :initform (char-util:ctrl #\c)
@@ -306,6 +336,31 @@ corner."))
     :window-rows		24
   )
   (:documentation "What we need to know about terminal device."))
+
+(defun color-from-rendition (tty color type &key inverted bold)
+  (assert (member type '(:fg :bg)))
+  (let (pos)
+    (flet ((lookup (c)
+             (if (and (keywordp c) (setf pos (position c *colors*)))
+                 (aref (pallet tty) (if bold (+ pos 8) pos))
+                 (dcolor:lookup-color c))))
+      (cond
+        ((or (not color) (eq color :default))
+         (lookup
+          (case type
+	    (:fg
+             (if inverted (background tty) (foreground tty)))
+	    (:bg
+             (if inverted (foreground tty) (background tty))))))
+        ((dcolor:structured-color-p color)
+         color)
+        (t
+         (lookup color))))))
+
+(defun color-to-pixel (tty color)
+  "Convert a color name or color to a pixel value."
+  (color-pixel tty (or (and (dcolor:structured-color-p color) color)
+		       (dcolor:lookup-color color))))
 
 (defun scroll-top (tty)
   "Return the row number of top of the scrolling region."
@@ -370,6 +425,8 @@ the window size is an exact multiple of the cell size."
 
 (defun set-moved (tty)
   (with-slots (output-buffer) tty
+    ;; One might think this is a good place to turn off delayed-scroll, but
+    ;; we'd have to resolve it getting called too much.
     (when output-buffer
       (setf (out-buf-moved output-buffer) t))))
 
@@ -391,7 +448,6 @@ the window size is an exact multiple of the cell size."
 are already set."
   (with-slots (lines (window-rows terminal::window-rows)
 		     (window-columns terminal::window-columns)) tty
-    ;; (setf lines (make-array window-rows :element-type 'grid-string))
     (setf lines (make-array window-rows :element-type 'fatchar-string))
     (dotimes (i window-rows)
       (setf (aref lines i)
@@ -407,10 +463,8 @@ are already set."
   (with-slots ((window-rows terminal::window-rows)
 	       (window-columns terminal::window-columns)
 	       lines cursor-row cursor-column) tty
-    ;; (format *trace-output* "resize-grid ~s ~s~%" window-rows window-columns)
     (flush-buffer tty)
     (let ((old-lines lines))
-      ;; (setf lines (make-array window-rows :element-type 'grid-string))
       (setf lines (make-array window-rows :element-type 'fatchar-string))
       (dotimes (i window-rows)
 	(setf (aref lines i)
@@ -449,14 +503,18 @@ are already set."
     :after ((o terminal-x11) &rest initargs &key &allow-other-keys)
   "Initialize a terminal-x11."
   (with-slots (display window window-width window-height font title pixel-format
-	       draw-gc erase-gc cursor-gc modifiers cell-width cell-height
-	       foreground background rendition cursor-rendition scrollback) o
+	       draw-gc erase-gc cursor-gc cursor-gc-2 modifiers
+               cell-width cell-height foreground background rendition
+               cursor-rendition scrollback) o
     (multiple-value-bind (host number) (get-display-from-environment)
       (when (not host)
 	(error "Can't get X display from the environment."))
-      (setf display (open-display host :display number))
+      (setf display (ignore-errors (open-display host :display number)))
       (when (not display)
-	(error "Can't open the display ~a:~a." host number)))
+        ;; retry using :protocol :internet
+        (setf display (open-display host :display number :protocol :internet))
+        (when (not display)
+	  (error "Can't open the display ~a:~a." host number))))
     (let* ((screen (display-default-screen display))
 	   (root (screen-root screen))
 	   (black (screen-black-pixel screen))
@@ -478,7 +536,7 @@ are already set."
 	       :event-mask 
 	       (make-event-mask
 		:key-press :button-press :button-release :button-motion
-		:exposure :visibility-change :structure-notify))
+		:exposure :visibility-change :structure-notify :focus-change))
        draw-gc (create-gcontext
 		:drawable window
 		:background (or (and background (color-to-pixel o background))
@@ -487,13 +545,6 @@ are already set."
 		:function boole-1
 		;;:subwindow-mode :include-inferiors
 		:font font)
-       cursor-gc (create-gcontext
-		  :drawable window
-		  :background white
-		  :foreground black
-		  :function boole-1
-		  ;;:subwindow-mode :include-inferiors
-		  :font font)
        erase-gc (create-gcontext
 		 :drawable window
 		 ;; :background black
@@ -539,17 +590,24 @@ are already set."
 				     (fatchar-bg cursor-rendition) :bg))
 		     :function boole-1
 		     :font font)
+          cursor-gc-2 (create-gcontext
+                       :drawable window
+                       :foreground (color-pixel o
+                                     (color-from-rendition o
+                                       (fatchar-bg cursor-rendition) :bg))
+                       :background (color-pixel o
+                                     (color-from-rendition o
+                                       (fatchar-fg cursor-rendition) :fg))
+                       :function boole-1
+                       :font font)
 	  scrollback (make-instance 'scrollback))))
 
 (defun set-grid-size-from-pixel-size (tty width height)
   (with-slots (cell-width cell-height
 	       (window-columns terminal::window-columns)
                (window-rows terminal::window-rows)) tty
-    ;; (setf window-rows    (truncate height cell-height)
-    ;; 	  window-columns (truncate width cell-width))
     (setf window-rows    (ceiling height cell-height)
-	  window-columns (ceiling width cell-width))
-    ))
+	  window-columns (ceiling width cell-width))))
 
 (defmethod terminal-get-size ((tty terminal-x11))
   "Get the window size from the server and store it in tty."
@@ -679,24 +737,23 @@ know."
   (declare (ignorable width height font bold-font italic-font bold-color title
 		      foreground background cursor-rendition allow-send-events
 		      function))
-  (let (
-	;; (arg-list
-	;;  `((:cell-width        . ,width)
-	;;    (:cell-width        . ,height)
-	;;    (:font-name         . ,font)
-	;;    (:bold-font-name    . ,bold-font)
-	;;    (:italic-font-name  . ,italic-font)
-	;;    (:bold-color        . ,bold-color)
-	;;    (:title             . ,title)
-	;;    (:foreground        . ,foreground)
-	;;    (:background        . ,background)
-	;;    (:cursor-rendition  . ,cursor-rendition)
-	;;    (:allow-send-events . ,allow-send-events)))
+  (let ((arg-list
+	 `((:cell-width        . ,width)
+	   (:cell-width        . ,height)
+	   (:font-name         . ,font)
+	   (:bold-font-name    . ,bold-font)
+	   (:italic-font-name  . ,italic-font)
+	   (:bold-color        . ,bold-color)
+	   (:title             . ,title)
+	   (:foreground        . ,foreground)
+	   (:background        . ,background)
+	   (:cursor-rendition  . ,cursor-rendition)
+	   (:allow-send-events . ,allow-send-events)))
 	#| args |# new-term #| x-term |#)
-    ;; (setf arg-list (delete-if-not #'cdr arg-list))
-    ;; (loop :for (key . val) :in arg-list :do
-    ;;    (push val args)
-    ;;    (push key args))
+    (setf arg-list (delete-if-not #'cdr arg-list))
+    (loop :for (key . val) :in arg-list :do
+       (push val args)
+       (push key args))
     ;; (format t "~s~%" args)
     (setf new-term (apply #'make-instance 'terminal-x11 args))
     (when (not function)
@@ -716,8 +773,7 @@ know."
 			       (invoke-debugger c))))
 	     (format t "make-xterm returned ~s~%"
 		     (start-in-terminal new-term function))))
-      (terminal-done new-term) ;; @@@@ Until no more bugs!
-      )))
+      (terminal-done new-term)))) ;; @@@@ Until no more bugs!
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; @@@
@@ -731,6 +787,7 @@ know."
 ;;
 ;; I already pulled the grid-char stuff out to grid.lisp, but I don't dare
 ;; replace it's use in terminal-crunch yet.
+;; @@@ Actually the grid stuff is dead in here now that fatchars are graphemes.
 
 (defun line-blanker (x)
   "Blank out screen lines ‘x’."
@@ -753,7 +810,6 @@ is zero, but for inserting and deleting is the current line."
        ;; Copy the retained lines up
        (setf (subseq array start (- height n))
 	     (subseq array (+ start n) height))
-       ;; (dbugf :tx11 "scroll-copy ~d ~d -> 0 ~d~%" n height (- height n))
        ;; Move the new blank lines in place.
        (setf (subseq array (- height n)) new-blanks)
        ;; Blank out the newly blank lines
@@ -761,7 +817,6 @@ is zero, but for inserting and deleting is the current line."
     (t ;; minusp
      (let ((offset (abs n))
 	   (new-blanks (subseq array (+ height n))))
-       ;; (dbugf :tx11 "scroll-copy ~s ~s ~s~%" n start height)
        ;; Copy the retained lines down
        ;;(setf (subseq array (1+ offset))
        (setf (subseq array (+ start offset))
@@ -776,13 +831,11 @@ is zero, but for inserting and deleting is the current line."
 
 (defun scroll (tty n &key (start 0 start-supplied-p))
   "Scroll ‘tty’ by ‘n’ lines."
-  ;; (dbugf :tx11 "(scroll ~s)~%" n)
   (with-slots ((window-rows terminal::window-rows)
 	       (window-columns terminal::window-columns)
 	       lines cell-width cell-height window draw-gc) tty
     ;; (when (not (zerop n))
     ;;   (no-hints tty))
-    ;; (if-dbugf (:crunch) (dump-screen tty))
 
     (let ((top (scroll-top tty))
 	  (bottom (scroll-bottom tty))
@@ -792,7 +845,7 @@ is zero, but for inserting and deleting is the current line."
       ;; Clip N to the scrolling region.
       (setf n (if (plusp n)
 		  (min n (- bottom start))
-		  (max n (- (- start top))))
+		  (max n (- (- bottom start))))
 	    abs-n (abs n))
 
       (setf start (if start-supplied-p (clamp start top bottom) top))
@@ -819,6 +872,7 @@ is zero, but for inserting and deleting is the current line."
 			:width (* window-columns cell-height)
 			:height (* n cell-height)))
 	   (t ;; minusp
+            ;; move the top part down
 	    (copy-area window draw-gc 0 (* cell-height start)
 		       (* window-columns cell-height)
 		       (* (- bottom abs-n) cell-height)
@@ -848,7 +902,6 @@ is zero, but for inserting and deleting is the current line."
 (defun char-char (c)
   "Return the Lisp character from whatever other type of thing."
   (etypecase c
-    ;; (grid-char (grid-char-c c))
     (fatchar
      (if (and (stringp (fatchar-c c))
 	      (= 1 (length (fatchar-c c))))
@@ -862,33 +915,23 @@ is zero, but for inserting and deleting is the current line."
 ;; Or should grid-char and fatchar be classes????
 (defgeneric any-char-c (c)
   (:method ((c character)) c)
-  (:method ((c fatchar)) (fatchar-c c))
-  ;; (:method ((c grid-char)) (grid-char-c c))
-  )
+  (:method ((c fatchar)) (fatchar-c c)))
 
 (defgeneric any-char-fg (c)
   (:method ((c character)) nil)
-  (:method ((c fatchar)) (fatchar-fg c))
-  ;; (:method ((c grid-char)) (grid-char-fg c))
-  )
+  (:method ((c fatchar)) (fatchar-fg c)))
 
 (defgeneric any-char-bg (c)
   (:method ((c character)) nil)
-  (:method ((c fatchar)) (fatchar-bg c))
-  ;; (:method ((c grid-char)) (grid-char-bg c))
-  )
+  (:method ((c fatchar)) (fatchar-bg c)))
 
 (defgeneric any-char-line (c)
   (:method ((c character)) nil)
-  (:method ((c fatchar)) (fatchar-line c))
-  ;; (:method ((c grid-char)) (grid-char-line c))
-  )
+  (:method ((c fatchar)) (fatchar-line c)))
 
 (defgeneric any-char-attrs (c)
   (:method ((c character)) nil)
-  (:method ((c fatchar)) (fatchar-attrs c))
-  ;; (:method ((c grid-char)) (grid-char-attrs c))
-  )
+  (:method ((c fatchar)) (fatchar-attrs c)))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defmacro with-color ((tty fg bg) &body body)
@@ -931,9 +974,10 @@ and ‘bg’."
 	   (when (eq ,our-state :visible)
 	     (draw-cursor ,tty-val)))))))
 
-(defgeneric draw-thing (tty thing &key x y gc)
+(defgeneric draw-thing (tty thing &key x y gc overstrike)
   (:documentation
-   "Draw a string or character at a position with the graphics context."))
+   "Draw a string or character at a position with the graphics context.
+If overstrike is true, draw it overlapping one pixel to the right."))
 
 (defmethod draw-thing (tty (thing character) &key x y gc overstrike)
   (with-slots (window draw-gc cursor-column cursor-row font
@@ -1045,30 +1089,36 @@ and ‘bg’."
 		 dimmed (or faint dim))
 	   (when (not invisible)
 	     (with-color (tty fg bg)
-	       (cond
-		 ((or (and bold (not bold-font)) dimmed inverted)
-		  ;; color change
-		  (when (or dim faint)
-                    (setf fg (make-color-dim (color-from-rendition tty fg :fg))))
-		  (when (and bold (not bold-font))
-		    ;; use bold color or increase value
-                    (setf fg
-                          (make-color-bold (color-from-rendition tty fg :fg))))
-		  (when inverted ;; switch fg & bg
-		    (rotatef fg bg))
-		  ;; (setf fg (dcolor:convert-color-to fg :rgb8)
-		  ;; 	bg (dcolor:convert-color-to bg :rgb8))
-		  ;; (format t "fg ~s bg ~s~%" fg bg)
-		  ;; (finish-output *standard-output*)
-		  (%terminal-color tty fg bg))
-		 #| @@@ Not done yet
-		 ((and italic italic-font)
-		  (setf use-font italic-font))
-		 ((and bold bold-font)
-		  (setf use-font bold-font))
-		 |#
-		 )
+	       (when (or (and bold (not bold-font)) dimmed inverted)
+		 ;; color change
+		 (when (or dim faint)
+                   (setf fg (make-color-dim (color-from-rendition tty fg :fg))))
+		 (when (and bold (not bold-font))
+		   ;; use bold color or increase value
+                   (setf fg
+                         ;; (make-color-bold
+                         ;;   (color-from-rendition tty fg :fg)))))
+                         (color-from-rendition tty fg ':fg :bold t))))
+
+               (when inverted
+                 (rotatef fg bg))
+
+	       ;; (%terminal-color tty fg bg)
+	       (setf (gcontext-foreground draw-gc)
+	             (color-pixel tty (color-from-rendition tty fg :fg
+                                                            :inverted inverted)))
+	       (setf (gcontext-background draw-gc)
+	             (color-pixel tty (color-from-rendition tty bg :bg
+                                                            :inverted inverted)))
+	       #| @@@ Not done yet
+	       (when (and italic italic-font)
+	         (setf use-font italic-font))
+               (when (and bold bold-font)
+	         (setf use-font bold-font))
+	       |#
 	       (draw-thing tty plain-string :x col :y row)
+
+               ;; post effects
 	       (when (and bold (not bold-font))
 		 ;; Overstrike for bold
 		 (draw-thing tty plain-string :x col :y row
@@ -1080,7 +1130,7 @@ and ‘bg’."
 				    (font-ascent font)))
 			(end-x (+ start-x
 				  (* cell-width
-				     (char-util:display-length plain-string))))
+				     (display-width plain-string))))
 			(half-y (- start-y
 				   (round (* (font-ascent font) 3) 8))))
 		   (cond
@@ -1095,6 +1145,40 @@ and ‘bg’."
 		     (draw-line window
 				draw-gc start-x half-y end-x half-y))))))))))))
 
+(declaim (inline scroll-one-line))
+(defun scroll-one-line (tty)
+  (when (output-buffer tty)
+    (flush-buffer tty))
+  (scroll tty 1)
+  (setf (cursor-column tty) 0)
+  (set-moved tty)
+  )
+
+(defun delayed-scroll (tty)
+  "Do the delayed scroll on autowrap if we need to."
+  (with-slots (delay-scroll cursor-row cursor-column
+               (window-columns terminal::window-columns)) tty
+    (let ((last-row (1- (scroll-bottom tty)))
+	  (last-col (1- window-columns)))
+      (when delay-scroll
+        (setf delay-scroll nil)
+        (when (= cursor-column last-col)
+          (cond
+            ((< cursor-row last-row)
+             ;; Delayed wrap
+             (incf cursor-row)
+             (setf cursor-column 0)
+	     (set-moved tty))
+            ((= cursor-row last-row)
+             ;; Actually scroll when in the bottom right corner.
+             (setf cursor-column 0)
+	     (scroll-one-line tty)
+	     (set-moved tty))))))))
+
+;; This answers the question: "What do we do to a terminal grid when we add a
+;; character to it?"
+;; @@@ It's too similar to terminal-crunch::copy-char, so maybe consider merging?
+
 (defun copy-char-to-grid (tty char)
   "Put the ‘char’ at the current screen postion."
   (with-slots (rendition delay-scroll cursor-row cursor-column output-buffer
@@ -1107,7 +1191,8 @@ and ‘bg’."
 	   (last-row (1- bottom))
 	   (last-col (1- window-columns))
 	   ;; (rows (scroll-height tty))
-	   (changed nil))
+	   ;; (changed nil)
+           )
       (labels ((regularize (c)
 		 (etypecase c
 		   ((or fatchar character) c)
@@ -1131,33 +1216,27 @@ and ‘bg’."
 			      (fatchar-fg gc) (fatchar-fg rendition)
 			      (fatchar-bg gc) (fatchar-bg rendition)
 			      (fatchar-attrs gc) (fatchar-attrs rendition)
-			      (fatchar-line gc) 0
-			      changed t))))
+			      (fatchar-line gc) 0))))
 		   (fatchar
 		    (when (not (fatchar= gc char))
+                      ;; @@@ is this merging really right? crunch just copies?
                       (setf (fatchar-c gc) (fatchar-c char)
                             (fatchar-fg gc) (or (fatchar-fg char)
                                                 (fatchar-fg rendition))
                             (fatchar-bg gc) (or (fatchar-bg char)
                                                 (fatchar-bg rendition))
-                            (fatchar-attrs gc) (intersection
+                            (fatchar-attrs gc) (union
                                                 (fatchar-attrs char)
                                                 (fatchar-attrs rendition))
-                            (fatchar-line gc)  (fatchar-line char)
-			    changed t)))
-		   ;; (grid-char
-		   ;;  (when (not (grid-char= gc char))
-		   ;;    (set-grid-char gc char) ;; @@@ merge rendition??
-		   ;;    (setf changed t)))
-		   ))
+                            (fatchar-line gc)  (fatchar-line char))))))
 	       (push-buf (c)
-		 ;; (format t "push ~s~%" c)
 		 (if output-buffer
 		     (push (copy-fatchar c) (out-buf-string output-buffer))
 		     (setf output-buffer
 			   (make-out-buf :row cursor-row :col cursor-column
-					 :string (list c)))))
+					 :string (list (copy-fatchar c))))))
 	       (moved ()
+                 "Return true if we moved."
 		 (if output-buffer
 		     (out-buf-moved output-buffer)
 		     nil))
@@ -1175,52 +1254,42 @@ and ‘bg’."
 		    (set-moved tty)
 		    (push-buf gc)))
 		 (setf last-char gc))
-	       (scroll-one-line ()
-		 ;; (no-hints tty)
-		 (when output-buffer
-		   (flush-buffer tty))
-		 (scroll tty 1)
-		 (setf cursor-column 0 changed t)
-		 ;; (set-moved tty)
-		 )
-	       (delayed-scroll ()
-		 (when delay-scroll
-		   (setf delay-scroll nil)
-		   ;; Actually scroll when in the bottom right corner.
-		   (when (= cursor-row last-row)
-		     (if (= cursor-column last-col)
-			 (progn
-			   ;; (dbugf :tx11 "Delayed scroll~%")
-			   (scroll-one-line))
-			 (progn ;; delayed wrap
-			   ;; (dbugf :tx11 "Delayed wrap~%")
-			   ;; (incf cursor-row) @@@ not really?
-			   (setf cursor-column 0 changed t)
-			   (set-moved tty)
-			   )
-			 ))))
+               (set-space (c)
+                 (setf (fatchar-c     c) #\space
+	               (fatchar-fg    c) nil
+	               (fatchar-bg    c) nil
+	               (fatchar-line  c) 0
+	               (fatchar-attrs c) nil))
 	       (next-line ()
 		 (if (< cursor-row last-row)
 		     (progn
 		       (incf cursor-row)
 		       (setf cursor-column 0)
-		       (setf delay-scroll t)
+		       ;; (setf delay-scroll t)
 		       (set-moved tty))
 		     (when t #| (allow-scrolling tty) @@@ |#
 		       (if (= cursor-column last-col)
 			   (progn
-			     ;; @@@ horrible
-			     ;; (dbugf :tx11 "Delaying scroll @ ~d ~d~%" x y)
-			     ;; (dbugf :tx11 "Delaying scroll~%")
 			     (setf delay-scroll t))
 			   (progn
-			     ;; (dbugf :tx11 "next-line scroll-one-line~%")
-			     (scroll-one-line)))))))
+			     (scroll-one-line tty))))))
+               (wrap ()
+                 (cond
+                   ((and (= cursor-row last-row)
+                         (= cursor-column last-col))
+                    (next-line))
+                   (t
+                    (setf delay-scroll t))))
+               (%display-width (c)
+                 (if (char= #\nul (osimplify c))
+                     0
+                     (display-width c)))
+               )
 	(case (char-char char)
 	  (#\newline
-	   (delayed-scroll)
+	   ;; (delayed-scroll tty)
 	   ;; (terminal-erase-to-eol tty)
-	   (setf cursor-column 0 changed t)
+	   (setf cursor-column 0)
 	   (set-moved tty)
 	   (next-line))
 	  (#\return
@@ -1237,32 +1306,65 @@ and ‘bg’."
 	     (setf cursor-column (min new-x last-col))
 	     (set-moved tty)))
 	  (t
-	   (delayed-scroll)
-	   (put-char (aref (aref lines cursor-row) cursor-column) char)
-	   ;; (format *trace-output* "put-char ~s ~s~%" cursor-column cursor-row)
-	   ;; (finish-output *trace-output*)
-	   ;; (when changed
-	   ;;   (note-single-line tty))
-	   (let* ((len (char-util:display-length char))
-		  (new-x (+ cursor-column len)))
-	     (if (< new-x window-columns)
-		 (progn
-		   (when (> len 1)
-		     ;; "Underchar removal"
-		     (unset-char (aref (aref lines cursor-row)
-				       (1+ cursor-column))))
-		   (setf cursor-column new-x)
-		   (set-moved tty))
-		 (next-line)))
-	   ))
-	)
-      changed)))
+	   (delayed-scroll tty)
+           (let* ((len (%display-width char))
+                  (x cursor-column)
+                  (y cursor-row)
+                  (new-x (+ x len)))
+             (cond
+               ;; Normal, no wrap
+               ((<= new-x last-col)
+                ;; Underchar removal
+                (when (> len 1)
+                  (when (and
+                         (> (%display-width (aref (aref lines y) (1+ x))) 1)
+                         (<= (+ x 2) last-col))
+                    (set-space (aref (aref lines y) (+ x 2))))
+		  (unset-char (aref (aref lines y) (1+ x))))
+
+                ;; Remove right half of occluded character.
+                (when (and (< x last-col)
+                           (> (%display-width (aref (aref lines y) x)) 1))
+                  (if (> len 1)
+                      (unset-char (aref (aref lines y) (1+ x)))
+                      (set-space (aref (aref lines y) (1+ x)))))
+
+                ;; Remove wide char when overwriting the right half.
+                (when (and (not (zerop x))
+                           (> (%display-width (aref (aref lines y) (1- x))) 1))
+                  (set-space (aref (aref lines y) (1- x))))
+
+                ;; Actually output it
+	        (put-char (aref (aref lines cursor-row) cursor-column) char)
+                (setf cursor-column new-x))
+
+               ;; Single cell wrap
+               ((= new-x (1+ last-col))
+		(set-char (aref (aref lines y) x) char)
+		(when (> len 1)
+		  ;; "Underchar removal"
+		  (unset-char (aref (aref lines y) (1+ x))))
+		;;(next-line)
+                (wrap))
+
+	       ;; Multi-cell character wrap
+	       ((> new-x (1+ last-col))
+		;; (next-line)
+                (wrap)
+		(set-char (aref (aref lines y) x) char)
+		;; (when (and (> len 1) (< (1+ x) width))
+		(when (and (> len 1) (<= x last-col))
+		  ;; "Underchar removal"
+		  (unset-char (aref (aref lines y) (1+ x))))
+		(setf cursor-column len))
+
+               (t
+                (dbugf :tx11 "Shouldn't happen ~s ~s~%" x len last-col))))))))))
 
 (defun copy-string-to-grid (tty string &key start end)
   "Copy the ‘string’ from ‘start’ to ‘end’ to the screen. Return true if we
 actually changed the screen contents."
   (with-slots (rendition) tty
-    (let (changed) ;; @@@ I don't think this is used by any caller
     (typecase string
       (string
        (loop
@@ -1282,31 +1384,20 @@ actually changed the screen contents."
 		       (t string)))
 	 :do
 	 ;; Make sure the color is set properly in the upgraded char
-	 ;; (setf gchar (grapheme-to-grid-char c))
-	 ;; (when (typep c '(or string character))
-	 ;; 	 (setf (grid-char-fg gchar) (fatchar-fg rendition)
-	 ;; 	       (grid-char-bg gchar) (fatchar-bg rendition)
-	 ;; 	       (grid-char-attrs gchar) (fatchar-attrs rendition)))
-	    (setf (fatchar-c gchar) (fatchar::copy-grapheme c)
-		  (fatchar-fg gchar) (fatchar-fg rendition)
-		  (fatchar-bg gchar) (fatchar-bg rendition)
-		  (fatchar-attrs gchar) (fatchar-attrs rendition))
+	 (setf (fatchar-c gchar) (fatchar::copy-grapheme c)
+	       (fatchar-fg gchar) (fatchar-fg rendition)
+	       (fatchar-bg gchar) (fatchar-bg rendition)
+	       (fatchar-attrs gchar) (fatchar-attrs rendition))
 
-	    (with-cursor-movement (tty)
-	      (when (copy-char-to-grid tty gchar)
-		(setf changed t)))
-	    ;;(incf i)
-	 :finally
-	    (return changed)))
+	 (with-cursor-movement (tty)
+	   (copy-char-to-grid tty gchar))))
       (fat-string
        (with-cursor-movement (tty)
-	 (omap (_ (when (copy-char-to-grid tty _)
-		    (setf changed t))) string)
-         changed))))))
+	 (omapn (_ (copy-char-to-grid tty _)) string))))))
 
 (defun copy-text-to-grid (tty text)
   (etypecase text
-    ((or character fatchar #|grid-char |#)
+    ((or character fatchar)
      (with-cursor-movement (tty)
        (copy-char-to-grid tty text)))
     ;; ((or string fat-string)
@@ -1319,7 +1410,7 @@ actually changed the screen contents."
   (with-slots (cursor-column window-columns) tty
     (cond
       ((graphic-char-p char)
-       (incf cursor-column (char-util:display-length char))
+       (incf cursor-column (display-width char))
        (when (> cursor-column window-columns)
 	 (setf cursor-column 0))
       (t
@@ -1342,24 +1433,6 @@ actually changed the screen contents."
 	:for i :from the-start :below the-end
 	:do (update-column-for-char tty (char thing i))))))
 |#
-
-(defparameter *colors*
-  #(:black :red :green :yellow :blue :magenta :cyan :white nil :default))
-
-(defun color-from-rendition (tty color type)
-  (assert (member type '(:fg :bg)))
-  (cond
-    ((or (not color) (eq color :default))
-     (dcolor:lookup-color (case type
-			   (:fg (foreground tty))
-			   (:bg (background tty)))))
-    ((dcolor:structured-color-p color) color)
-    (t (dcolor:lookup-color color))))
-
-(defun color-to-pixel (tty color)
-  "Convert a color name or color to a pixel value."
-  (color-pixel tty (or (and (dcolor:structured-color-p color) color)
-		       (dcolor:lookup-color color))))
 
 (defun %terminal-color (tty fg bg)
   ;; (format t "%terminal-color fg ~s bg ~s~%" fg bg)
@@ -1472,7 +1545,7 @@ i.e. the terminal is 'line buffered'."
 					(font-ascent font)))
 			    (end-x (+ start-x
 				      (* cell-width
-					 (char-util:display-length unit))))
+					 (display-width unit))))
 			    (half-y (- start-y
 				       (truncate (font-ascent font) 2))))
 		       (when (or underline double-underline)
@@ -1561,7 +1634,7 @@ motion characters."
       :do
       (when (and last (not (same-effects (oelt str i) last)))
 	(render-unit-string tty sub :row y :col ix)
-	(incf ix (char-util:display-length fs))
+	(incf ix (display-width fs))
 	(stretchy-truncate sub))
       (stretchy-append sub
 		       ;; We pretend a #\nul is a #\space, so that the
@@ -1717,18 +1790,29 @@ motion characters."
 
 (defun draw-cursor (tty &key state)
   "Draw the cursor."
-  (with-slots (cursor-gc draw-gc cursor-row cursor-column cursor-state
-               cursor-string) tty
+  (with-slots (cursor-gc cursor-gc-2 draw-gc cursor-row cursor-column
+               cursor-state cursor-string has-focus window
+               cell-width cell-height background foreground) tty
     (let* ((gchar (char-at tty cursor-row cursor-column))
            (s (osimplify gchar))
-	   (c (or (and (char/= s #\null) s) #\space))
+	   (c (or (and (char/= s +default-char+) s) #\space))
 	   (%state (or state cursor-state)))
       (if (eq %state :visible)
-	  (draw-thing tty (if (char= s #\nul) #\space c) :gc cursor-gc)
+          (if has-focus
+	      (draw-thing tty (if (char= s #\nul) #\space s) :gc cursor-gc)
+              (progn
+	        (draw-thing tty (if (char= s #\nul) #\space c))
+                (draw-rectangle window cursor-gc-2 ;; draw-gc
+                                (* cursor-column cell-width)
+                                (* cursor-row cell-height)
+                                (1- cell-width) (1- cell-height)
+                                nil)))
           (progn
-            (setf (fatchar-c (aref cursor-string 0)) c
-                  (fatchar-fg (aref cursor-string 0)) (fatchar-fg gchar)
-                  (fatchar-bg (aref cursor-string 0)) (fatchar-bg gchar))
+            (if (equal s +default-char+)
+                (setf (fatchar-c (aref cursor-string 0)) #\space
+                      (fatchar-fg (aref cursor-string 0)) foreground
+                      (fatchar-bg (aref cursor-string 0)) background)
+                (set-fatchar gchar (aref cursor-string 0)))
 	    (render-unit-string tty cursor-string
                                 :row cursor-row :col cursor-column))))))
 
@@ -1737,9 +1821,7 @@ motion characters."
   (with-slots (lines) tty
     (loop :for y :from start-y :to end-y :do
        (loop :for x :from start-x :to end-x :do
-	  ;; (unset-grid-char (aref (aref lines y) x))
-	  (unset-char (aref (aref lines y) x))
-	  ))))
+	  (unset-char (aref (aref lines y) x))))))
 
 (defun clear-text (tty start-x start-y end-x end-y &key erase)
   "Clear an area of the window, with coordinates in character cells."
@@ -1758,6 +1840,7 @@ motion characters."
   "Redraw a rectangular area."
   (with-slots (lines cell-width cell-height window draw-gc erase-gc
 	       top scrollback window-width window-height
+               cursor-row cursor-column
 	       (window-rows terminal::window-rows)
 	       (window-columns terminal::window-columns)) tty
     (let ((c-start-x (1- (ceiling start-x cell-width)))
@@ -1768,19 +1851,19 @@ motion characters."
 	  (c-height  (if height
 			 (1+ (ceiling height cell-height))
 			 window-rows))
-	   (y 0)
-	  ;; (output-start 0)
+	  (y 0)
 	  actual-end str)
       (setf c-start-x (max 0 c-start-x)
 	    c-start-y (max 0 c-start-y))
-      ;; (dbugf :tx11 "redraw-area ~s ~s ~s ~s~%"
-      ;; 	     c-start-x c-start-y c-width c-height)
+
+      ;; @@@ This should be unnecessary in some cases.
       (draw-rectangle window erase-gc
 		      (or start-x 0) (or start-y 0)
 		      (or width window-width) (or height window-height)
 		      t)
+
+      ;; Redraw scrollback
       (when (not (zerop top))
-	;; (dbugf :tx11 "redrawing scrollback, top = ~s~%" top)
 	(loop
 	   ;; :for y = 0 :then (1+ y)
 	   :for i :from top :downto (max 0 (- top window-rows))
@@ -1789,46 +1872,34 @@ motion characters."
 		 actual-end
 		 (clamp (+ c-start-x c-width) 0 (min (olength str)
 						     window-columns)))
-	   ;; (dbugf :tx11 "bowser y ~s i ~s [~s ~s] str ~s~%"
-	   ;; 	  y i c-start-x actual-end str)
 	   (%draw-fat-string tty str
 			     :end actual-end :start c-start-x
 			     :x 0 :y y)
 	   (incf y)))
+
+      ;; Redraw the normal lines
       (setf y (+ (max 0 c-start-y) y))
       (loop
-	 ;; :for y :from (max 0 c-start-y)
-	 ;; :to (clamp (+ c-start-y c-height) 0 (1- window-rows))
 	 :while (<= y (clamp (+ c-start-y c-height) 0 (1- window-rows)))
 	 :do
 	 (setf actual-end
 	       (clamp (+ c-start-x c-width) 0 (min (length (aref lines y))
 						    window-columns))
-	       ;; (values str output-start) (grid-to-fat-string
-	       ;; 				  (aref lines y)
-	       ;; 				  :start c-start-x
-	       ;; 				  :end actual-end
-	       ;; 				  :keep-nulls nil
-	       ;; 				  ;; :null-as #\space
-	       ;; 				  )
-	       ;; str (osubseq (aref lines y) c-start-x actual-end)
-	       str (aref lines y)
-	       )
+	       str (aref lines y))
 	 (when (and (plusp (- actual-end c-start-x))
 		    (not (zerop (olength str))))
-	   ;; (dbugf :tx11 "redraw line [~s] ~s - ~s len ~s ~a~%"
-	   ;; 	  y c-start-x actual-end
-	   ;; 	  (olength str)
-	   ;; 	  str
-	   ;; 	  ;; (aref lines y)
-	   ;; 	  )
-	   (%draw-fat-string
-	    tty str :start c-start-x
-		    :end actual-end
-	            ;; :x output-start
-		    :x c-start-x
-		    :y y))
-	 (incf y)))))
+	   (%draw-fat-string tty str :start c-start-x
+		                     :end actual-end
+		                     :x c-start-x
+		                     :y y))
+	 (incf y))
+
+      ;; Redraw the cursor if it's in the area.
+      (when (and (>= cursor-column c-start-x)
+                 (>= cursor-row c-start-y)
+                 (<= cursor-column (+ c-start-x c-width))
+                 (<= cursor-row (+ c-start-y c-height)))
+        (draw-cursor tty)))))
 
 (defun test-redraw ()
   (with-immediate ()
@@ -1848,7 +1919,6 @@ motion characters."
   (with-slots (display top scrollback (window-rows terminal::window-rows)) tty
     (when (< top (olength scrollback))
       (setf top (min (1- (olength scrollback)) (+ top n)))
-      ;; (dbugf :tx11 "scroll back ~s ~s~%" top (olength scrollback))
       (redraw-area tty)
       (display-finish-output display))))
 
@@ -1857,7 +1927,6 @@ motion characters."
   (with-slots (display top scrollback) tty
     (when (> top 0)
       (setf top (max 0 (- top n)))
-      ;; (dbugf :tx11 "scroll forward ~s ~s~%" top (olength scrollback))
       (redraw-area tty)
       (display-finish-output display))))
 
@@ -1892,7 +1961,7 @@ motion characters."
   |#
   )
 
-(defmethod terminal-write-string ((tty terminal-x11) str
+(defmethod terminal-write-string ((tty terminal-x11) (str string)
 				  &key start end)
   "Output a string to the terminal. Flush output if it contains a newline,
 i.e. the terminal is 'line buffered'."
@@ -1907,7 +1976,6 @@ i.e. the terminal is 'line buffered'."
 				&key start end)
   "Output a string to the terminal, followed by a newline."
   (%write-string tty str start end)
-  ;; (dbugf :tx11 "---> heckin newline~%")
   (%write-text tty #\newline)
   (when (line-buffered-p tty)
     (terminal-finish-output tty)))
@@ -2060,9 +2128,10 @@ If ‘in-region’ is true, constrain to the scrolling region."
     (with-slots ((y cursor-row)) tty
       (let ((start-y y)
 	    (top (scroll-top tty)))
-	(terminal-up tty n)
-	(when (> n (- top start-y))
-	  (scroll tty (- (- n start-y))))))))
+	(with-cursor-movement (tty)
+	  (terminal-up tty n)
+	  (when (> n (- top start-y))
+	    (scroll tty (- (- n (- start-y top))))))))))
 
 (defmethod terminal-scroll-screen-up ((tty terminal-x11)
 				      &optional (n 1))
@@ -2242,9 +2311,7 @@ If ‘in-region’ is true, constrain to the scrolling region."
 	     (cerror "Just try it anyway."
 		     "The scrolling region end doesn't fit in the screen."))
 	   (setf (cdr region) end))))
-      (setf scrolling-region region))
-    ;; (dbugf :tx11 "scrolling region ~s~%" scrolling-region)
-    ))
+      (setf scrolling-region region))))
 
 (defmethod terminal-set-attributes ((tty terminal-x11) attributes)
   "Set the attributes given in the list. If NIL turn off all attributes.
@@ -2315,10 +2382,8 @@ handler cases."
 	(:exposure
 	 (event-slots (slots x y width height xlib:window #|count|#)
 	   (when (eq xlib:window our-window)
-	     ;; (dbugf :tx11 "exposure ~s ~s ~s ~s~%" x y width height)
-	     (force-output *trace-output*)
-	     (redraw-area tty x y width height)
-	     (display-finish-output display)
+             (redraw-area tty x y width height)
+             (display-finish-output display)
 	     ;; (dump-grid tty)
 	     )
 	   t))
@@ -2330,17 +2395,16 @@ handler cases."
 	       (setf window-width xlib::width
 		     window-height xlib::height)
 	       (set-grid-size-from-pixel-size tty window-width window-height)
-	       ;; (format *trace-output*
-	       ;; 	       "resize to ~s ~s~%" window-width window-height)
-	       ;; (finish-output *trace-output*)
 	       (clampf (cursor-row tty) 0 (1- (terminal-window-rows tty)))
 	       (clampf (cursor-column tty) 0 (1- (terminal-window-columns tty)))
 	       (resize-grid tty)
 	       ;;(clear-area win :x x :y y :width w :height h)
 	       (display-finish-output display)
 	       (when (find :resize (terminal-events-enabled tty))
+                 ;; (dbugf :tx11 "input from configure-notify~%")
 		 (setf result :resize
-		       *input-available* t))))
+		       *input-available* t)
+                 )))
 	   (or result (and (discard-current-event display) nil))))
 	(:visibility-notify
 	 t)
@@ -2362,6 +2426,7 @@ handler cases."
 	      ;; thing running in the window make a restart which we should
 	      ;; invoke, or if it's missing, just delete the window.
 	      ;; (throw :lish-quick-exit :lish-quick-exit)
+              ;; (dbugf :tx11 "input from client-message~%")
               (setf result (make-instance 'tt-window-quit-event)
                     *input-available* t)))
 	  (or result t))
@@ -2404,8 +2469,6 @@ handler cases."
     (:key-release (code #|state|#)
 		  (let* ((sym (keycode->keysym display code 0))
 			 (sym-name (keysym-name sym)))
-		    ;; (dbugf :tx11 "code ~s sym ~s name ~s ~s~%" code sym
-		    ;; 	   sym-name (eq sym-name key))
 		    (eq sym-name key))
 		  t)))
 
@@ -2426,17 +2489,21 @@ handler cases."
 	((:focus-in :focus-out)
 	 (when (find-if (_ (member _ `(:focus :focus-in :focus-out)))
 			(terminal-events-enabled tty))
+           ;; (dbugf :tx11 "input from focus~%")
 	   (setf result (make-instance (if (eq event-key :focus-in)
 					   'tt-focus-in-event
 					   'tt-focus-out-event)
 				       :terminal tty)
 		 *input-available* t))
+         (setf (has-focus tty) (eq event-key :focus-in))
+         (draw-cursor tty)
 	 (or result t))
 	(:button-press
 	 (event-slots (slots code x y state)
            (let ((cx (floor x cell-width))
 		 (cy (floor y cell-height)))
 	     (when (find :mouse-buttons (terminal-events-enabled tty))
+               ;; (dbugf :tx11 "input from button-press~%")
 	       (setf result
 		     (make-instance 'tt-mouse-button-event
 				    :terminal tty
@@ -2450,6 +2517,7 @@ handler cases."
 	   (let ((cx (floor x cell-width))
 		 (cy (floor y cell-height)))
 	     (when (find :mouse-buttons (terminal-events-enabled tty))
+               ;; (dbugf :tx11 "input from button-release~%")
 	       (setf result
 		     (make-instance 'tt-mouse-button-release
 				    :terminal tty
@@ -2464,7 +2532,8 @@ handler cases."
 	 (event-slots (slots #|code|# x y state)
 	   (let ((cx (floor x cell-width))
 		 (cy (floor y cell-height)))
-	     (when (find :mouse-buttons (terminal-events-enabled tty))
+	     (when (find :mouse-motion (terminal-events-enabled tty))
+               ;; (dbugf :tx11 "input from motion-notify~%")
 	       (setf result
 		     (make-instance 'tt-mouse-button-motion
 				    :terminal tty
@@ -2524,7 +2593,9 @@ handler cases."
 	       (t
 		;; Try to return something at least
 		(setf result (or chr sym-name sym code))))
-	     (when result (setf *input-available* t))
+	     (when result
+               ;;(dbugf :tx11 "input from keypress~%")
+               (setf *input-available* t))
 	     ;; Keys intercepted by the terminal
 	     (let (got-one)
 	       (case result
@@ -2565,15 +2636,8 @@ handler cases."
 	   (time-left real-timeout)
 	   result)
       (loop :do
-	 ;; (dbugf :tx11 "get-key BEFORE ~s ~s ~s ~s ~s~%"
-	 ;; 	timeout time-left
-	 ;; 	(and time-left (dtime-plusp time-left))
-	 ;; 	(and time-left (dtime-to time-left :seconds))
-	 ;; 	(and timeout
-	 ;; 	     time-left
-	 ;; 	     (dtime-plusp time-left)
-	 ;; 	     (dtime-to time-left :seconds)))
-	 (setf result
+	 (setf *input-available* nil
+               result
 	       (process-event display
 			      :handler #'key-handler
 			      :force-output-p t
@@ -2581,13 +2645,13 @@ handler cases."
 					    time-left
 					    (dtime-plusp time-left)
 					    (dtime-to time-left :seconds))))
-	 ;; (dbugf :tx11 "get-key ~s~%" result)
 	 (when timeout
 	   (setf time-left (dtime- (dtime+ start-time real-timeout)
 				   (get-dtime))))
 	 :while (and (not *input-available*)
 		     (or (not timeout) (and time-left (dtime-plusp time-left)))))
       (when (and *input-available* (member scroll-to-bottom '(:input :both)))
+        ;; (dbugf :tx11 "fuck~%")
 	(scrollback-to-bottom tty))
       result)))
 
@@ -2616,6 +2680,7 @@ handler cases."
      ;; (dbugf :tx11 "something pressed~%")
      ;; (dbugf :tx11 "WTF input? ~s ~s~%" event-key slots) (finish-output)
      (apply #'queue-event display event-key slots)
+     ;; (dbugf :tx11 "input from listen-handler something~%")
      (setf *input-available* t)
      t)
     (otherwise
@@ -2655,7 +2720,6 @@ handler cases."
 	       (and timeout (dtime-to time-left :seconds))))
 	(loop
 	   :do
-	   ;; (dbugf :tx11 "time-left ~s ~s~%" time-left (timeout))
 	   (setf result
 		 (process-event display
 				;;:peek-p t ;; <<--
@@ -2663,14 +2727,11 @@ handler cases."
 				:handler #'listen-handler
 				:force-output-p t
 				:timeout (timeout)))
-	   ;; (dbugf :tx11 "result ~s *input-available* ~s~%" result
-	   ;; 	  *input-available*)
 	   (when timeout
 	     (setf time-left (dtime- (dtime+ start-time real-timeout)
 				     (get-dtime))))
 	   :while (and (not *input-available*)
 		       (or (not timeout) (dtime-plusp time-left))))
-	;; (dbugf :tx11 "CHANG ~s~%" *input-available*)
 	*input-available*))))
 
 (defmethod terminal-input-mode ((tty terminal-x11))
@@ -2684,10 +2745,11 @@ handler cases."
 (defmethod terminal-reset ((tty terminal-x11))
   "Try to reset the terminal to a sane state, without being too disruptive."
   (flush-buffer tty)
+  ;; @@@ to do this properly we would have to retain the initially specified
+  ;; values of: foreground background rendition cursor-rendition
   (setf (rendition tty) (make-fatchar :fg (foreground tty) :bg (background tty))
 	(cursor-rendition tty) (make-fatchar
-				;; Maybe faster then :inverse ?
-				:fg (background tty) :bg (foreground tty))
+                                :fg (background tty) :bg (foreground tty))
 	(saved-cursor-position tty) nil
 	(cursor-state tty) :visible
 	(scrolling-region tty) nil
@@ -2927,8 +2989,7 @@ XTerm or something."
 
 (defmethod terminal-has-autowrap-delay ((tty terminal-x11))
   "Return true if the terminal delays automatic wrapping at the end of a line."
-  nil ;; @@@ what do I want?
-  )
+  t)
 
 ;; @@@ I think this is a misfeature. Should I even include it?
 #|
@@ -3006,7 +3067,8 @@ links highlight differently?"
 				(apply #'make-event-mask events)))))))
       (case event
 	((:focus :focus-in :focus-out)
-	 (set-events :focus-change))
+	 ;; (set-events :focus-change)
+         )
 	(:mouse-buttons
 	 (set-events :button-press :button-release :button-motion))
 	(:mouse-motion
@@ -3026,7 +3088,8 @@ links highlight differently?"
     (case event
       (:mouse-buttons (set-mouse-event tty :mouse-buttons t))
       (:mouse-motion (set-mouse-event tty :mouse-motion t))
-      ((:focus :focus-in :focus-out) (set-mouse-event tty :focus t)))
+      ;; ((:focus :focus-in :focus-out) (set-mouse-event tty :focus t))
+      )
     result))
 
 (defmethod terminal-disable-event ((tty terminal-x11) event)
@@ -3040,7 +3103,8 @@ links highlight differently?"
     (case event
       (:mouse-buttons (set-mouse-event tty :mouse-buttons nil))
       (:mouse-motion (set-mouse-event tty :mouse-motion nil))
-      ((:focus :focus-in :focus-out) (set-mouse-event tty :focus nil)))
+      ;; ((:focus :focus-in :focus-out) (set-mouse-event tty :focus nil))
+      )
     result))
 
 ;; fullscreen
@@ -3062,6 +3126,7 @@ links highlight differently?"
   ;; @@@ I don't know if we can really do this without creating our
   ;; own complex buffer structure which encodes every tt-* output change.
   ;; But also, I don't know if it matters.
+  ;; @@@ Should we clear output-buffer??
   (setf (pushback stream) nil)) ;; At least we can do that.
 
 (defmethod stream-finish-output ((stream terminal-x11))
