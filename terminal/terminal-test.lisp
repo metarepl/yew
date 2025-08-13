@@ -58,12 +58,13 @@
 
 (defun prompt-next (&key
                       (message "Press Q to quit, anything else to continue.")
-                      (position :bottom)
+                      (position :bottom) cursor-pos
                       redraw-func input-func)
   "Display ‘message’ and wait for a key press. The message is displayed
 at ‘position’, which can be one of :bottom, :top, or :center. If ‘redraw-func’
 is provided, it will be called to re-draw the scrren, and pressing ^L will
-work. Pressing #\Q will invoke a QUIT restart."
+work. Pressing #\Q will invoke a QUIT restart. If ‘cursor-pos’ is given it is
+a cons of (row column) of where to leave the cursor after the message. "
   (with-immediate ()
     (labels
         ((show-message ()
@@ -76,7 +77,9 @@ work. Pressing #\Q will invoke a QUIT restart."
                (:top
                 (tt-write-string-at 0 0 message))
                (:center
-                (center message 0)))))
+                (center message 0))))
+           (when cursor-pos
+             (tt-move-to (car cursor-pos) (cdr cursor-pos))))
          (handle-input ()
            (case (tt-get-key)
              ((#\Q #\q)
@@ -102,11 +105,11 @@ work. Pressing #\Q will invoke a QUIT restart."
               (show-message))))
         (tt-enable-events :none)))))
 
-(defmacro blurp ((&key (position :bottom)) &body body)
+(defmacro blurp ((&key (position :bottom) cursor-pos) &body body)
   `(with-immediate ()
     (tt-clear) (tt-home)
     ,@body
-    (prompt-next :position ,position)))
+    (prompt-next :position ,position :cursor-pos ,cursor-pos)))
 
 (defparameter *top-left*
   #("X <---"
@@ -1311,10 +1314,12 @@ work. Pressing #\Q will invoke a QUIT restart."
     (tt-color :default :default)))
 
 (defun test-cursor-color ()
-  (blurp ()
-    (let ((color-size 5)
-          (delay .05))
-      (tt-move-to 3 5)
+  (let ((color-size 5)
+        (delay .05)
+        (start-row 3)
+        (start-col 5))
+    (blurp (:cursor-pos (cons start-row start-col))
+      (tt-move-to start-row start-col)
       (loop :for c :in *basic-colors* :do
         (tt-color nil c)
         (dotimes (i color-size) (tt-write-char #\Z)))
@@ -1324,18 +1329,19 @@ work. Pressing #\Q will invoke a QUIT restart."
        "  The cursor should look \"right\" when moving across the colors.~%")
       (tt-format
        "  The colors be unaltered after the cursor moves over them.~%")
-      (tt-move-to 3 5)
+      (tt-move-to start-row start-col)
       (tt-finish-output)
       (loop :repeat (* color-size (length *basic-colors*))
             :do
             (tt-forward)
             (tt-finish-output)
             (if *slow* (when (eq #\q (tt-get-key)) (return)) (sleep delay)))
-      (loop :repeat (* color-size(length *basic-colors*))
+      (loop :repeat (* color-size (length *basic-colors*))
             :do
             (tt-backward)
             (tt-finish-output)
-            (if *slow* (when (eq #\q (tt-get-key)) (return)) (sleep delay))))))
+            (if *slow* (when (eq #\q (tt-get-key)) (return)) (sleep delay)))
+      (tt-move-to start-row start-col))))
 
 ;; @@@ make a tt-erase-region
 (defun erase-region (top left bottom right)
