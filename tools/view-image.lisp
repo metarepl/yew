@@ -155,7 +155,11 @@
   (:documentation "Actually show the message.")
   (:method ((inator image-inator) string)
     (tt-move-to (1- (height inator)) 0)
-    (tt-write-string string)))
+    ;; clip to window width and move away so we don't scroll
+    (tt-write-string (osubseq string 0 (min (olength string) (tt-width))))
+    ;; (tt-move-to 0 0)
+    (tt-beginning-of-line)
+    ))
 
 (defgeneric left (o &optional n)
   (:method ((o image-inator) &optional (n 1))
@@ -480,7 +484,7 @@ the first time it fails to identify the image."
         (with-image-error-handling (file-name)
 	  (setf (values image file-format)
 	        (perserverant-read-image file-name)))
-        (clear-image o)
+        ;; (clear-image o)
         (when old-image
 	  (reset-image o))))))
 
@@ -814,7 +818,7 @@ Some useful functions or macros are:
       (with-image-error-handling (file-name)
 	(setf (values image-in format-in)
 	      (perserverant-read-image (glob:expand-tilde file-name)))
-	(clear-image o)
+	;; (clear-image o)
 	(setf image image-in
 	      file-format format-in)
 	(reset-image o)
@@ -822,6 +826,11 @@ Some useful functions or macros are:
 	;; (redraw o)
 	)
       (tt-cursor-off))))
+
+(defmethod next-file ((o image-inator))
+  "Go to the next file."
+  (clear-image o)
+  (call-next-method))
 
 (defmethod save-file ((o image-inator))
   (with-slots (image file-format (file-name file-inator::file-name)) o
@@ -1034,7 +1043,7 @@ Some useful functions or macros are:
 				 buffer
 				 )))
 		    (show-message o (subseq line 0 (min (length line)
-							(1- (width o)))))))))))))
+							(width o))))))))))))
 
 #|
 
@@ -1093,6 +1102,7 @@ Some useful functions or macros are:
 	 (end-y (min height (- height
 			       (- (+ si-y height)
 				  (+ y (* step view-height)))))))
+    (dbugf :vivi "clip end-y ~s ~%" end-y)
     (values start-x end-x start-y end-y)))
 
 (defun term-mover (dir n)
@@ -1293,7 +1303,7 @@ Some useful functions or macros are:
 	       (bg-b (color-component bg-color :blue))
 	       (r1 bg-r) (g1 bg-g) (b1 bg-b) ;; (a1 0)
 	       (r2 bg-r) (g2 bg-g) (b2 bg-b) ;; (a2 0)
-	       source alpha-is-zero alpha (xx 0) (yy 0))
+	       source alpha-is-zero alpha (xx 0) (yy 0) (row 0))
 	  (macrolet
 	      ((mover-down (n) `(funcall mover :down ,n))
 	       (mover-right (n) `(funcall mover :right ,n))
@@ -1311,11 +1321,12 @@ Some useful functions or macros are:
 			  (+ (* (/ alpha #xff) (,pixer source yy xx))
 			     (* ,comp (/ (- #xff alpha) #xff))))))))
 	  ;;(declare (type fixnum r g b a))
-	  (declare (type fixnum step ss xx yy))
+	  (declare (type fixnum step ss xx yy row))
 	  ;;(formatted-window "zoom = ~s step = ~s" zoom step)
 	  (when (> si-y y)
 	    ;;(tt-move-to (max y (truncate (- si-y y) step)) 0))
-	    (mover-down (max y (truncate (- (+ si-y start-y) y) step))))
+	    (mover-down (max y (truncate (- (+ si-y start-y) y) step)))
+            (setf row (max y (truncate (- (+ si-y start-y) y) step))))
 	  (loop ; vertical
 	     :with iy fixnum = start-y
 	     :while (< iy end-y) :do
@@ -1377,7 +1388,10 @@ Some useful functions or macros are:
 				       :displaced-index-offset
 				       (array-row-major-index data iy 0)))))
 	     (tt-color :default :default)
-	     (tt-write-char #\newline))))
+             (incf row)
+             ;; Try not to induce scrolling
+             (when (< row view-height)
+	       (tt-write-char #\newline)))))
 	(tt-color :default :default)))))
 
 (defun print-image (file &key zoom width height errorp use-full ascii)
@@ -1456,8 +1470,9 @@ Some useful functions or macros are:
     (tt-home)
     ;; (when (not looping)
     ;;   (tt-clear))
-    (when (not looping)
-      (tt-erase-below))
+    ;; (when (not looping)
+    ;;   (tt-erase-below))
+    (tt-erase-below)
     (when image
       (cond
         (use-half-block
@@ -1629,13 +1644,24 @@ Key arguments:
       (unwind-protect
         (with-slots (file-index file-list) *image-viewer*
 	  (tt-cursor-off)
-	  (fix-scrolling nil)
-          (with-file-list (file file-list :index file-index :exit-at-end nil)
-	    (let ((*inator* *image-viewer*))
+	  ;;(fix-scrolling nil)
+          ;; @@@ We have to roll our own event loop. But maybe a special event
+          ;; loop incorporating with-file-list should be in file-inator?
+	  (let ((*inator* *image-viewer*))
+            (start-inator *inator*)
+            (with-file-list (file file-list :index file-index
+                                            :exit-at-end nil)
               (visit-file *image-viewer* file)
-	      (run *image-viewer*))))
-	(tt-cursor-on)
-	(fix-scrolling t)
+              (loop :with event
+                :do
+                (when (setf event (await-event *inator*))
+                  (process-event *inator* event))
+                :while (not (inator-quit-flag *inator*))
+                :do
+                (update-display *inator*)))))
+        (finish-inator *image-viewer*)
+        (tt-cursor-on)
+	;; (fix-scrolling t)
 	(tt-finish-output))
       (inator-quit-flag *image-viewer*))))
 
