@@ -342,12 +342,14 @@ auto-wrap and no autowrap delay."
        (dbugf :zarp "no edge lines~%")
        (tt-write-string string)))))
 
-(defun write-with-gutter (string endings gutter-char width cols)
+(defun write-with-gutter (string endings gutter-char width cols write-right)
   "Write the ‘string’ to the terminal with a gutter of ‘gutter-char’.
-‘endings’ are the line endings. ‘width’ is the width of the gutter.
-‘cols’ are the number of columns in the window."
+‘endings’ are the line endings.
+‘width’ is the width of the gutter.
+‘cols’ is the number of columns in the window.
+‘write-right’ is a function of no arguments to call to write the right prompt."
   (tt-move-to-col width)
-  (let ((start 0))
+  (let ((start 0) (line 0))
     (flet ((write-gutter ()
 	     (when (not (zerop start))
 	       (dotimes (i width) (tt-write-char gutter-char))))
@@ -359,19 +361,28 @@ auto-wrap and no autowrap delay."
 	       (tt-write-char #\newline)
 	       ;; skip over the newline, if it's there
 	       (when (ochar= (ochar string start) #\newline)
-		 (incf start)))))
+		 (incf start)))
+             (incf line)))
       ;; Write the pieces of the string.
       (loop
         :for (char-pos . col) :in (reverse endings)
         :do
         (write-gutter)
         (tt-write-string string :start start :end (1+ char-pos))
+        (when (zerop line)
+          (funcall write-right))
         (setf start (+ char-pos 1))
 	(next-line col char-pos))
       ;; Do the last piece
       (when (< start (olength string))
 	(write-gutter)
-	(tt-write-string string :start start)))))
+        (tt-write-string string :start start)
+        (when (zerop line)
+          (funcall write-right)))
+      ;; When there's an empty buffer, write the right prompt anyway.
+      (when (not endings)
+        (funcall write-right)))))
+
 
 ;; This is an horrible, horrible thing.
 (defun pre-read (e)
@@ -449,7 +460,7 @@ partial-line-idicator is overwritten by the prompt, so we don't see it."
 	   (prompt-lines (length prompt-endings))
 	   (prompt-last-col (cddr (assoc prompt-end prompt-spots)))
 	   ;; Line figuring
-	   line-end first-point spots endings buf-lines
+	   line-end first-point spots endings buf-lines first-line-end-col
 	   ;; message
 	   actual-message total-lines last-displayed-message-line
 	   message-lines-displayed more-lines
@@ -508,22 +519,28 @@ partial-line-idicator is overwritten by the prompt, so we don't see it."
 	    point-col     (cddr spot)
 	    ;; @@@ Maybe we should ensure point-line isn't NIL???
 	    point-offset (- buf-lines (or point-line 0))
+            first-line-end-col (+ prompt-last-col 1
+                                  (or (and endings (cdar (last endings)))
+                                      line-last-col))
 	    right-prompt-start (and right-prompt
 				    (- (fake-width e)
 				       (display-length right-prompt))))
       (when gutter-char
 	(incf point-col start-col))
-      (flet (#|
-	     (eol-compensate () ;; @@@ This is bullcrap. Maybe "fix" ansi?
-	       (when (and endings
-			  (= line-last-col (1- cols))
-			  (terminal-has-autowrap-delay
-			   (line-editor-terminal e)))
-		 (dbugf :rl "wrap compensation~%")
-		 (decf relative-top)
-		 (tt-write-char #\newline)))
-	     |# )
-
+      (flet ((write-right ()
+               (log-message e "point-ilne ~s point-col ~s" point-line point-col)
+               (log-message e "right-prompt-start ~s first-line-end-col ~s"
+                            right-prompt-start first-line-end-col)
+               (cond
+                 ((and right-prompt
+		       (or (plusp point-line)
+		           (< point-col right-prompt-start))
+                       (< first-line-end-col right-prompt-start))
+                  (tt-move-to-col right-prompt-start)
+	          (tt-write-string right-prompt))
+                 (t
+	          ;; Erase when no right prompt
+	          (tt-erase-to-eol)))))
 	(relative-move-to-row screen-relative-row 0)
 	(setf start-row screen-relative-row old-col 0)
 
@@ -590,27 +607,15 @@ partial-line-idicator is overwritten by the prompt, so we don't see it."
 	      new-last-line total-lines
 	      start-col prompt-last-col)
 
-	;; Write the line
-	(if gutter-char
-	    (write-with-gutter buffer endings gutter-char (1+ start-col) cols)
-	    (tt-write-string buffer))
-	;; (eol-compensate)
-	(tt-erase-to-eol)
-
-	;; Write out the right prompt
-	(if (and right-prompt
-		 (< point-col right-prompt-start)
-		 (not endings)
-		 (and (< line-last-col right-prompt-start)))
-	    (progn
-	      (tt-move-to-col (1- right-prompt-start))
-	      (tt-write-string right-prompt)
-	      (tt-move-to-col (1- right-prompt-start))
-	      (tt-insert-char 1)
-	      ;; (tt-move-to-col prompt-last-col)
-	      )
-	    ;; Erase when no right prompt
-	    (tt-erase-to-eol))
+	;; Write the buffer
+	(cond
+          ((or gutter-char (and endings right-prompt))
+	   (write-with-gutter buffer endings gutter-char (1+ start-col) cols
+                              #'write-right))
+          (t
+	   (tt-write-string buffer)
+	   ;; Write out the right prompt
+           (write-right)))
 
 	;; Write out the message
 	(when actual-message
