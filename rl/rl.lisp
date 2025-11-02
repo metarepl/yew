@@ -484,13 +484,7 @@ Keyword arguments:
 			     (screen-col e) (screen-relative-row e)
 			     (terminal-window-columns terminal)
 			     (terminal-window-rows terminal)
-			     ;; (when (typep *terminal*
-			     ;; 	     'terminal-crunch:terminal-crunch)
-			     ;;   (terminal-crunch::start-line *terminal*))
-			     ;;point command)
-			     command (inator-contexts e))
-		    ;; (setf keep-message t)
-		    )
+			     command))
 		  (update-display e)
 		  (when debugging
 		    (show-message-log e))
