@@ -10,7 +10,7 @@
 	;; :image
 	:xlib
 	:terminal :inator)
-  (:shadowing-import-from :xlib #:process-event)
+  (:shadowing-import-from :xlib #:process-event #:display-width)
   (:export
    #:x11-image-inator
    ))
