@@ -19,18 +19,6 @@
    ))
 (in-package :view-image)
 
-;; (eval-when (:compile-toplevel :load-toplevel :execute)
-;;   (defparameter *fast*
-;;     '((speed 3) (safety 0) (debug 1) (space 0) (compilation-speed 0)))
-;;   (defparameter *fastest*
-;;     '((speed 3) (safety 0) (debug 0) (space 0) (compilation-speed 0)))
-;;   (defparameter *dev*
-;;     '((speed 0) (safety 3) (debug 3) (space 0) (compilation-speed 0)))
-
-;;   (defparameter *optimize-settings* *dev*))
-
-;; (declaim #.`(optimize ,.*optimize-settings*))
-
 (defkeymap *image-viewer-keymap* ())
 (defkeymap *image-viewer-escape-keymap* ())
 
@@ -1652,6 +1640,7 @@ Key arguments:
             (with-file-list (file file-list :index file-index
                                             :exit-at-end nil)
               (visit-file *image-viewer* file)
+              (update-display *image-viewer*)
               (loop :with event
                 :do
                 (when (setf event (await-event *inator*))
