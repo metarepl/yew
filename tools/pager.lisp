@@ -526,14 +526,19 @@ but perhaps reuse some resources."))
 	:while (< i len))
       fat-line)))
 
+(defun flanky-char-code (c)
+  (when (characterp c)
+    (char-code c)))
+
 ;; This is quite inefficient.
 (defun process-control-characters (line)
   ;; Don't bother if the line length is zero or there are no control chars.
   (when (or (= (length line) 0)
 	    (not (position-if
-		  (_ (let ((cc (char-code (fatchar-c _))))
-		       (or (< cc (char-code #\space))
-			   (= cc 127))))
+		  (_ (let ((cc (flanky-char-code (fatchar-c _))))
+                       (and cc
+		            (or (< cc (char-code #\space))
+			        (= cc 127)))))
 		  line)))
     (return-from process-control-characters line))
   (let ((fat-line (make-stretchy-vector (+ (length line) 10)
@@ -548,22 +553,10 @@ but perhaps reuse some resources."))
 	     (stretchy-append fat-line fc)))
       (loop :with cc
 	 :for c :across line :do
-	 (setf cc (char-code (fatchar-c c)))
+	 (setf cc (flanky-char-code (fatchar-c c)))
 	 (cond
-	   ;; ((< cc (char-code #\space))
-	   ;;  (setf fc (copy-fatchar c)
-	   ;; 	(fatchar-c fc) #\^)
-	   ;;  (stretchy-append fat-line fc)
-	   ;;  (setf fc (copy-fatchar c)
-	   ;; 	(fatchar-c fc) (code-char (+ cc (char-code #\@))))
-	   ;;  (stretchy-append fat-line fc))
-	   ;; ((= cc 127)
-	   ;;  (setf fc (copy-fatchar c)
-	   ;; 	(fatchar-c fc) #\^)
-	   ;;  (stretchy-append fat-line fc)
-	   ;;  (setf fc (copy-fatchar c)
-	   ;; 	(fatchar-c fc) #\?)
-	   ;;  (stretchy-append fat-line fc))
+           ((null cc)
+	    (stretchy-append fat-line (copy-fatchar c)))
 	   ((< cc (char-code #\space))
 	    (ctrl-out c (code-char (+ cc (char-code #\@)))))
 	   ((= cc 127)
@@ -575,10 +568,12 @@ but perhaps reuse some resources."))
 (defun process-line (line)
   "Process a line of text read from a stream."
   (let ((output (fatchar-string-to-span
-		 (process-control-characters
+                 ;; @@@ We have to take this out here to support m2j, BUT
+                 ;; it's slower, and we may not get the line width right.
+		 ;; (process-control-characters
 		  (process-ansi-colors
 		   (process-grotty-line
-		    (untabify line)))))))
+		    (untabify line))))))
     (if (and (= (length output) 1) (stringp (first output)))
 	(first output)
 	output)))
@@ -1007,17 +1002,12 @@ line : |----||-------||---------||---|
 				:end (+ *left* (tt-width))))
     (when search-string
       (search-a-matize))
-    (let* ((fs (make-fat-string :string *fat-buf*))
+    (let* ((fs (make-fat-string :string (process-control-characters *fat-buf*)))
 	   (len (display-length fs)))
-      ;; (if (= len (tt-width))
-      ;; 	  (tt-write-string (make-fat-string :string *fat-buf*)))
-      ;; 	  (tt-write-line (make-fat-string :string *fat-buf*))
       (tt-write-string (if mutate-function
 			   (funcall mutate-function fs)
 			   fs))
       ;; @@@ or something? minus the line numbers
-      ;; (max 1 (ceiling (length *fat-buf*) (tt-width)))
-      ;; (max 1 (ceiling (display-length *fat-buf*) (tt-width)))
       (max 1 (ceiling len (tt-width))))))
 
 (defun pager-render-span (line-number line)
@@ -2337,6 +2327,8 @@ more files."
      ,(lc (command-help)))
    `("file"	  (#\f)	    "Show the file information."
      ,(lc (show-info *pager*)))
+   `("m2j"	  ()	    "Convert #\\return to #\\newline."
+     ,(lc (m2j *pager*)))
    `("quit"	  (#\q)	    "Quit the pager."
      ,(lc (quit *pager*)))))
     #| (#\d (remove-file-from-list)) |#
@@ -2347,7 +2339,7 @@ more files."
     (table-print:print-table
      (table:make-table-from
       (loop :for c :across *long-commands*
-	 :collect (list (elt c 0) (elt c 1) (elt c 2)))
+	 :collect (list (elt c 0) (or (elt c 1) "") (elt c 2)))
       :column-names '("Command" "Abbrev" "Description"))
      ;; :stream s
      :stream *terminal*
@@ -2359,11 +2351,51 @@ more files."
       (let (found)
 	(loop
 	   :for c :across *long-commands*
-	   :do (when (position (char cmd 0) (elt c 1))
+	   :do (when (or (and (elt c 1) (position (char cmd 0) (elt c 1)))
+                         (equal cmd (elt c 0)))
 		 (setf found t)
 		 (funcall (elt c 3) cmd)))
 	(when (not found)
 	  (message pager "~a is an unknown command." cmd))))))
+
+(defun m2j (pager)
+  (with-slots (binary) pager
+    (cond
+      (binary
+       (message pager "Can't m2j in binary yet."))
+      (t
+       ;; This is like %open-file except the new-stream is the substituted
+       ;; old contents.
+       ;; @@@ This is quite inefficient. We probably should just do it in place
+       ;; in the currently read lines.
+       (with-slots (got-eof stream page-size binary seekable we-opened) pager
+         ;; Read the rest of available input.
+         (when (not got-eof)
+           (read-input pager 0))
+         (with-slots (lines count line) (pager-current pager)
+           (let* ((prev-we-opened we-opened)
+                  (duh)
+                  (str (with-output-to-string (s)
+                       (loop :for l :in lines :do
+                         (princ
+                          (substitute #\newline #\return
+                                      (fat-string-to-string
+                                       (span-to-fat-string
+                                        (setf duh (line-text l)))))
+                          s)
+                         (write-char #\newline s))))
+	          (new-stream (make-string-input-stream str)))
+	     (when (and stream prev-we-opened)
+	       (close stream))
+	     (setf we-opened t
+                   stream new-stream
+		   lines '()
+		   count 0
+		   line 0
+		   got-eof nil
+		   seekable nil)
+	     (read-input pager 0)
+	     new-stream)))))))
 
 (defun describe-key (pager)
   "Prompt for a key and describe the function it invokes."
