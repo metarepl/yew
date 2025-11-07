@@ -1639,7 +1639,8 @@ Key arguments:
             (start-inator *inator*)
             (with-file-list (file file-list :index file-index
                                             :exit-at-end nil)
-              (visit-file *image-viewer* file)
+              (when (not (typep file 'image))
+                (visit-file *image-viewer* file))
               (update-display *image-viewer*)
               (loop :with event
                 :do
