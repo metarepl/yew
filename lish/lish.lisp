@@ -1134,19 +1134,29 @@ command, which is a :PIPE, :AND, :OR, :SEQUENCE.
              (setf background nil) ;; turn it back off for the next command
 	     (values vals out-stream show-vals))))))))
 
-(defun read-file (file &key (action #'shell-eval))
-  "Load a lish syntax file."
-  (let ((*load-pathname* (pathname file))
+(defun read-file (file &key (action #'shell-eval) script-p)
+  "Load a lish syntax file. ‘action’ is a function called to act on each read
+expression, which defaults to #'shell-eval. If ‘script-p’ is true, ignore a
+first line starting with “#!”, a.k.a. shebang."
+  (let ((*load-pathname* (ignore-errors (pathname file)))
 	(line-number 1)
+        pre-line line
 	expression-start-line
 	expr)
-    (with-open-file (stream file :direction :input)
+    (with-open-file-or-stream (stream file :direction :input)
       (with-package *lish-user-package*
 	(labels ((read-a-line ()
-		   (prog1 (read-line stream nil)
-		     (incf line-number))))
-	  (loop :with line = nil
-	     :and new-line = t
+                   (or pre-line
+		       (prog1 (read-line stream nil)
+		         (incf line-number)
+                         (setf pre-line nil)))))
+          (when script-p
+            (setf line (read-a-line))
+            (unless (and line (>= (length line) 2)
+                         (char= (char line 0) #\#)
+                         (char= (char line 1) #\!))
+              (setf pre-line line)))
+	  (loop :with new-line = t
 	     :while (and (setf line (read-a-line)) new-line)
 	     :do
 	     (loop :while (and (eql (setf expr (shell-read line))
@@ -1680,33 +1690,24 @@ if we aren't already inside one."
 	       (terminal *terminal*)
 	       ;;(init-file (or *lishrc* *default-lishrc*))
 	       (init-file (pick-an-rc-file))
+               force-interactive
+               script
                one-shot
 	       prompt
 	       command)
   "Lish is a LIsp SHell.
 Type the “help” command for more documentation.
 Arguments:
-  debug         - True to turn on entering the debugger on errors.
-  terminal-name - Device name of the terminal.
-  terminal-type - Type of terminal to read from. Defaults from
-                   pick-a-terminal-type and so *default-terminal-type*.
-  terminal      - A terminal to use. Ignores terminal-name and terminal-type.
-  init-file     - File to load on startup or *default-lishrc* if not given.
-  one-shot      - Exit after one command.
-  command       - A command to evaluate and exit."
-  ;; (let* ((*shell* (make-instance 'shell :debug debug))
-  ;; 	 (sh *shell*)		; shorthand
-  ;; 	 (state (make-read-state))
-  ;; 	 (*history-context* :lish)
-  ;; 	 (*lish-level* (if *lish-level*
-  ;; 			   (funcall #'1+ (symbol-value '*lish-level*))
-  ;; 			   0))
-  ;; 	 (*lishrc* init-file) ;; So it's inherited by sub-shells.
-  ;; 	 ! ;-) !
-  ;; 	 (saved-sigs (job-control-signals))
-  ;; 	 ;; (old-terminal *terminal*)
-  ;; 	 )
-
+  ‘debug’         - True to turn on entering the debugger on errors.
+  ‘terminal-name’ - Device name of the terminal.
+  ‘terminal-type’ - Type of terminal to read from. Defaults from
+                    pick-a-terminal-type and so *default-terminal-type*.
+  ‘terminal’      - A terminal to use. Ignores terminal-name and terminal-type.
+  ‘init-file’     - File to load on startup or *default-lishrc* if not given.
+  ‘force-interactive’ - Make it interactive even if it would otherwise not be.
+  ‘script’        - File to run as a non-interactive script then exit.
+  ‘one-shot’      - Exit after one command.
+  ‘command’       - A command to evaluate and exit."
   ;; Make the user package if it doesn't exist.
   (when (not (find-package :lish-user))
     (setf *lish-user-package* (make-user-package)))
@@ -1721,9 +1722,8 @@ Arguments:
            (*package* (if (eq *package* (find-package :cl-user))
                           *lish-user-package*
                           *package*))
-	   !)
+	   !) ; traditional REPL-like var
       (setf (lish-debug *shell*) debug)	; @@@ the arg to make-instance doesn't
-
 
     ;; Don't do the wacky package updating in other packages.
     (when (eq *lish-user-package* (find-package :lish-user))
@@ -1734,22 +1734,10 @@ Arguments:
 	  (format nil "~d" lish::*lish-level*))
 
     ;; Perhaps do a single command and exit.
-    (when command
-      ;; (let (result)
-      ;; 	(catch 'interactive-interrupt
-      ;; 	  (ensure-theme)
-      ;; 	  (start-job-control)
-      ;; 	  (run-hooks *enter-shell-hook*)
-      ;; 	  (setf result (lish-eval sh
-      ;; 				  (typecase command
-      ;; 				    (list command)
-      ;; 				    (t (shell-read command)))
-      ;; 				  (make-read-state)))
-      ;; 	  (stop-job-control saved-sigs)
-      ;; 	  (run-hooks *exit-shell-hook*))
-      ;; 	(return-from lish (if (shell-exit-values sh)
-      ;; 			      (values-list (shell-exit-values sh))
-      ;; 			      result))))
+    (when (or command script
+              (and (not (nos:file-handle-terminal-p
+                         (nos:stream-system-handle *standard-input*)))
+                   (not force-interactive)))
 
       ;; Load the startup file.
       (load-rc-file init-file)
@@ -1760,10 +1748,16 @@ Arguments:
       (setf (shell-interactive-p sh) nil)
       (return-from lish
 	(with-shell-command ()
-	  (lish-eval sh (typecase command
-			  ((or list shell-expr) command)
-			  (t (shell-read command)))
-		     (make-read-state)))))
+          (cond
+            (command
+	     (lish-eval sh (typecase command
+			     ((or list shell-expr) command)
+			     (t (shell-read command)))
+		        (make-read-state)))
+            (script
+             (read-file script :script-p t))
+            (t ;; batch
+             (read-file *standard-input*))))))
 
     ;; Use our debugger unless we're told not to or it's not loaded.
     (when (and (not *dont-deblarg*) (find-package :deblarg))
@@ -1920,13 +1914,16 @@ Arguments:
       (throw :lish-quick-exit :lish-quick-exit)))
 
 (defcommand lish
-  ((command string :short-arg #\c :help "Command to execute.")
+  ((script pathname :optional t :help "Batch script file to execute.")
+   (command string :short-arg #\c :help "Command to execute.")
    (init-file pathname :short-arg #\i
     :default *default-lishrc* :use-supplied-flag t
     :help "File to execute on startup.")
    (no-init-file boolean :short-arg #\n :help "Don't load any startup file.")
    (greeting boolean :short-arg #\g :default t
     :help "True to print a greeting.")
+   (force-interactive boolean :short-arg #\f
+    :help "Force the shell be interactive in cases it would normally not.")
    (terminal-type choice :short-arg #\t
     :choice-func (lambda () (mapcar #'string-downcase (terminal-types)))
     :help "Terminal type.")
@@ -1985,8 +1982,8 @@ by spaces."
 ;; make aliases in the other shell to invoke them.
 
 (defun shell-toplevel ()
-  "Invoked the standalone shell. If we're not invoked as our known shell name,
-try to run the command that we're invoked as, or the command we're
+  "Invoked by the standalone shell. If we're not invoked as our known shell
+name, try to run the command that we're invoked as, or the command we're
 invoked as with a (s+ *shell-name* “-”) stripped off."
   (setf *standalone* t
 	*default-lishrc* (default-lishrc))
