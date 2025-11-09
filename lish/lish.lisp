@@ -1621,6 +1621,14 @@ suspend itself."
 	     (invoke-restart 'abort))
 	   (values-list ,results)))))
 
+(defmacro batch-p ()
+  "Evaluate true if we should be in batch mode."
+  ;; Intentionally un-hygenic
+  '(and (or command script
+            (not (nos:file-handle-terminal-p
+                  (nos:stream-system-handle *standard-input*))))
+    (not force-interactive)))
+
 ;; These with-* macros break shell initialization up into pieces so we can
 ;; do non-interactive commands, especially the various ! functions, without
 ;; repeating ourselves, and so we can call the ! functions when not already in
@@ -1734,11 +1742,7 @@ Arguments:
 	  (format nil "~d" lish::*lish-level*))
 
     ;; Perhaps do a single command and exit.
-    (when (or command script
-              (and (not (nos:file-handle-terminal-p
-                         (nos:stream-system-handle *standard-input*)))
-                   (not force-interactive)))
-
+    (when (batch-p)
       ;; Load the startup file.
       (load-rc-file init-file)
 
@@ -1920,7 +1924,7 @@ Arguments:
     :default *default-lishrc* :use-supplied-flag t
     :help "File to execute on startup.")
    (no-init-file boolean :short-arg #\n :help "Don't load any startup file.")
-   (greeting boolean :short-arg #\g :default t
+   (greeting boolean :short-arg #\g :default t :use-supplied-flag t
     :help "True to print a greeting.")
    (force-interactive boolean :short-arg #\f
     :help "Force the shell be interactive in cases it would normally not.")
@@ -1942,7 +1946,7 @@ Arguments:
      (return-from !lish 0)))
   (remf args :help)
   (remf args :version)
-  (when (and greeting (not command))
+  (when (and greeting (or (not (batch-p)) greeting-supplied-p))
     (format t "Welcome to ~a ~a~%" *shell-name* *version*))
   (remf args :greeting)
   (when (not init-file-supplied-p)
@@ -2037,15 +2041,10 @@ invoked as with a (s+ *shell-name* “-”) stripped off."
 	 ;; Invoke as if we were invoking the lish command from in the shell.
 	 (apply #'!lish
 		`(,@(posix-to-lisp-args (find-command "lish")
-					(wordify-list (cdr args)))
-		  :greeting t
-		  ;; :terminal-type :crunch
-		  )))
+					(wordify-list (cdr args))))))
 	(t ;; No args
 	 ;; Interactive
-	 (!lish :greeting t
-		;; :terminal-type :crunch
-		))))
+	 (!lish))))
     (nos:exit-lisp)))
 
 ;;; @@@ refactor with shell-toplevel
