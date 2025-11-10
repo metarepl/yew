@@ -895,7 +895,7 @@ a list of the converted boolean options."
 		   (setf boolean-taken t))))
 	  (when (not boolean-taken)
 	    ;; @@@ and some other option not to warn?
-	    (warn "Unrecogized boolean flag ~a" (char a cc))))
+	    (arg-warn "Unrecogized boolean flag ~a" (char a cc))))
        :else
        :do (push a new-args))
     (values (nreverse new-args) (nreverse option-list))))
@@ -922,7 +922,7 @@ a list of the converted boolean options."
 		(setf flag-taken t))))
        (when (not flag-taken)
 	 ;; @@@ and some other option not to warn?
-	 (warn "Unrecogized long boolean flag ~a" a))
+	 (arg-warn "Unrecogized long boolean flag ~a" a))
        :else
        :do (push a new-args))
     (values (nreverse new-args) (nreverse option-list))))
@@ -1085,7 +1085,7 @@ become keyword arguments, in a way specified in the command's arglist."
 		      (setf flag-taken t)))
 		 (when (not flag-taken)
 		   (when (not has-rest-arg)
-		     (warn "Unrecognized long option ~a" a))
+		     (arg-warn "Unrecognized long option ~a" a))
 		   (incf i)))
 	       ;; -abcxyz (short args)
 	       (progn
@@ -1115,7 +1115,7 @@ become keyword arguments, in a way specified in the command's arglist."
 		    (when (not flag-taken)
 		      (incf i)
 		      (when (not has-rest-arg)
-			(warn "Unrecognized option ~a" (char a cc)))))
+			(arg-warn "Unrecognized option ~a" (char a cc)))))
 		 (if boolean-taken
 		     (setf old-list (delete-nth i old-list))
 		     (progn
@@ -1234,7 +1234,7 @@ become keyword arguments, in a way specified in the command's arglist."
 |#
     (setf new-repeating (nreverse new-repeating))
     (when (> (length old-list) 0)
-      (warn "Extra arguments: ~w" old-list))
+      (arg-warn "Extra arguments: ~w" old-list))
     (concatenate
      'list new-mandatories new-optionals new-repeating new-flags)))
 

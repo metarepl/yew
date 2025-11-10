@@ -191,6 +191,11 @@
 			(rl:rl :prompt "Enter a new value (evaluated): ")))))
       value)))
 
+(defun arg-warn (format &rest arguments)
+  "Warning for unrecognized command arguments."
+  (when (or (and *shell* (lish-argument-warnings *shell*)) (not *shell*))
+    (apply #'warn format arguments)))
+
 (defgeneric convert-arg (arg value &optional quoted)
   (:documentation "Convert an argument value from one type to another.")
   (:method ((arg argument) value &optional quoted)
@@ -332,7 +337,7 @@
 		value))
 	(error ()
 	  ;; Just return the string value if we have problems reading it.
-	  (warn "Couldn't convert argument ~s into a Lisp object." value)
+	  (arg-warn "Couldn't convert argument ~s into a Lisp object." value)
 	  value))))
 
 (defclass arg-case-preserving-object (argument) ()
@@ -350,7 +355,7 @@
 		value))
 	(error ()
 	  ;; Just return the string value if we have problems reading it.
-	  (warn "Couldn't convert argument ~s into a Lisp object." value)
+	  (arg-warn "Couldn't convert argument ~s into a Lisp object." value)
 	  value))))
 
 (defclass arg-sequence (arg-object) () (:documentation "A sequence."))
@@ -535,13 +540,14 @@
 	(choices (argument-choices arg)))
     (if (not choices)
 	(when (not (arg-lenient-choice-quiet arg))
-	  (warn "Choice argument has no choices ~a." (arg-name arg)))
+	  (arg-warn "Choice argument has no choices ~a." (arg-name arg)))
 	(if (setf choice (find value choices :test (arg-choice-test arg)))
 	    choice
 	    (progn
 	      (when (not (arg-lenient-choice-quiet arg))
-		(warn "~s is not one of the choices for the argument ~:@(~a~)."
-		      value (arg-name arg)))
+		(arg-warn
+                 "~s is not one of the choices for the argument ~:@(~a~)."
+		 value (arg-name arg)))
 	      value)))))
 
 ;; This is so if it's not provided, it can toggle.
@@ -597,12 +603,12 @@ ARG-* class, it defaults to the generic ARGUMENT class."
        (or (try-sym type :lish-user)
 	   (try-sym type :lish)
 	   (try-sym type (symbol-package type))
-	   (progn (warn "Defaulting argument type ~s" type) 'argument)))
+	   (progn (arg-warn "Defaulting argument type ~s" type) 'argument)))
       ((stringp type)
        (or (try-sym type :lish-user)
 	   (try-sym type :lish)
 	   (try-sym type *package*))
-       (progn (warn "Defaulting argument type ~s" type) 'argument))
+       (progn (arg-warn "Defaulting argument type ~s" type) 'argument))
       (t
        (error "Argument type is not a symbol, string or T.")))))
 

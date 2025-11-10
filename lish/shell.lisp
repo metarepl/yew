@@ -349,4 +349,8 @@ statistics."
   :help "True to have help call ‘doc’ if it can't find anything."
   :default t)
 
+(defoption argument-warnings () boolean
+  :help "True to warn about unrecognized command arguments."
+  :default t)
+
 ;; End
