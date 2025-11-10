@@ -16,32 +16,20 @@
    ))
 (in-package :style)
 
-;; (defun spannify-style-item (style item)
-;;   "Convert STYLE into a span with ITEM in it."
-;;   (labels ((flurp (n)
-;; 	     "A typical function that only Lisp addled brains find sensible."
-;; 	     (cond ((null (cdr n)) (car n))
-;; 		   ((atom n) n)
-;; 		   (t (list (car n) (flurp (cdr n)))))))
-;;     (flurp (append style (list item)))))
-
 (defun styled-string (style string)
-  "Return a string or a fat-string with STYLE applied to it."
+  "Return a string or a fat-string with ‘style’ applied to it."
   (if style
-      ;; Don't really need this since span-to-* is fixed.
-      ;;(span-to-fat-string (spannify-style-item style string))
       (span-to-fat-string (append style (list string)))
       string))
 
-;; @@@ I'm not sure this is the best name?
 (defun styled-span (style span)
-  "Return SPAN enclosed in STYLE."
+  "Return ‘span’ enclosed in ‘style’."
   (if style
       (append style (list span))
       span))
 
 (defun styled-char (style char)
-  "Apply style to CHAR, which can be character or a fatchar."
+  "Apply style to ‘char’, which can be character or a fatchar."
   (let* ((c (etypecase char
 	      (character char)
 	      (fatchar (fatchar-c char))))
@@ -56,7 +44,7 @@
 ;; fatchar-string-to-span, but it doesn't seem obvious. Maybe someday we'll
 ;; overhaul all the span stuff.
 (defun char-style (char)
-  "Return the style of CHAR."
+  "Return the style of ‘char’."
   (when (fatchar-p char)
     (let (result)
       (when (fatchar-fg char)
@@ -68,14 +56,14 @@
       (nreverse result))))
 
 (defun themed-string (theme-item string &key (theme *theme*))
-  "Return a string or a fat-string with the style from THEME-ITEM applied to it."
+  "Return ‘string’ with the style from ‘theme-item’ applied to it."
   (styled-string (and theme-item (theme-value theme theme-item)) string))
 
 (defun styled-file-name (name &key type object)
-  "Return a stylized string for a file NAME and TYPE. The TYPE values are from
-OPSYS:DIR-ENTRY-TYPE or whatever. NAME can be a DIR-ENTRY in which the NAME
-and TYPE are extracted from. If TYPE is passed in, it overrides a type in the
-DIR-ENTRY."
+  "Return a stylized string for a file ‘name’ and ‘type’. The ‘type’ values are
+from ‘opsys:dir-entry-type’ or whatever. ‘name’ can be a ‘dir-entry’ which
+the ‘name’ and ‘type’ are extracted from. If ‘type’ is given, it overrides
+a type in the ‘dir-entry’."
   (when (dir-entry-p name)
     (setf type (or type (dir-entry-type name))
 	  name (dir-entry-name name))) ; losing the original
@@ -97,7 +85,7 @@ DIR-ENTRY."
        name))))
 
 (defun show-styles (&key (theme *theme*))
-  "List all the styles in a THEME in each style."
+  "List all the styles in a ‘theme’ in each style."
   (with-grout ()
     (loop :for (name . style) :in (theme-list theme)
        :do
