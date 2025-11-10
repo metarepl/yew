@@ -77,6 +77,7 @@ without any particular knowledge of it's Lisp programming features.")
    ;; shell object
    #:shell
    #:shell-interactive-p
+   #:shell-script-args
    #:shell-aliases
    #:lish-editor
    #:lish-keymap

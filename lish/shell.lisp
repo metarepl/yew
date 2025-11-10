@@ -33,6 +33,9 @@
     :initarg :interactive :accessor shell-interactive-p :initform t
     :type boolean
     :documentation "True if the shell repeatedly prompts the user.")
+   (script-args
+    :initarg :script-args :accessor shell-script-args :type list :initform nil
+    :documentation "List of arguments to a script.")
    (aliases
     :accessor shell-aliases
     :documentation "Hash table of aliases.")

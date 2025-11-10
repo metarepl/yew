@@ -1700,6 +1700,7 @@ if we aren't already inside one."
 	       (init-file (pick-an-rc-file))
                force-interactive
                script
+               script-args
                one-shot
 	       prompt
 	       command)
@@ -1714,6 +1715,7 @@ Arguments:
   ‘init-file’     - File to load on startup or *default-lishrc* if not given.
   ‘force-interactive’ - Make it interactive even if it would otherwise not be.
   ‘script’        - File to run as a non-interactive script then exit.
+  ‘script-args’   - Arguments to provide to the script.
   ‘one-shot’      - Exit after one command.
   ‘command’       - A command to evaluate and exit."
   ;; Make the user package if it doesn't exist.
@@ -1759,6 +1761,7 @@ Arguments:
 			     (t (shell-read command)))
 		        (make-read-state)))
             (script
+             (setf (shell-script-args sh) script-args)
              (read-file script :script-p t))
             (t ;; batch
              (read-file *standard-input*))))))
@@ -1918,8 +1921,7 @@ Arguments:
       (throw :lish-quick-exit :lish-quick-exit)))
 
 (defcommand lish
-  ((script pathname :optional t :help "Batch script file to execute.")
-   (command string :short-arg #\c :help "Command to execute.")
+  ((command string :short-arg #\c :help "Command to execute.")
    (init-file pathname :short-arg #\i
     :default *default-lishrc* :use-supplied-flag t
     :help "File to execute on startup.")
@@ -1934,7 +1936,9 @@ Arguments:
    (debug boolean :short-arg #\d :help "True to turn on debugging.")
    ;; We have to do non-auto-help because so it works from shell-toplevel.
    (version boolean :long-arg "version" :help "Print the version and exit.")
-   (help boolean :long-arg "help" :help "Show the help."))
+   (help boolean :long-arg "help" :help "Show the help.")
+   (script pathname :optional t :help "Batch script file to execute.")
+   (script-args string :optional t :rest t :help "Arguments to the script."))
   :args-as args
   "Lisp Shell"
   (cond
