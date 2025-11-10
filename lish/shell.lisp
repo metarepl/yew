@@ -196,7 +196,8 @@ with ‘symbolic-prompt-to-string’ and ‘format-prompt’. See the documentat
 those functions for more detail about prompt formatting."
 ;;  :default nil
   :default
-  '((:magenta "%u") (:green "@") (:cyan "%h") " " (:white "%w") (:red "%$") " "))
+  ;; '((:magenta "%u") (:green "@") (:cyan "%h") " %w" (:red "%$") " "))
+  '("%u@%h %w %$ "))
 
 (defoption prompt-function () function
   :help "Function which takes a ‘shell’ and returns a string to output as the
