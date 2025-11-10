@@ -72,7 +72,12 @@ without any particular knowledge of it's Lisp programming features.")
    ;; #:lish-history-save-values      #:set-lish-history-save-values
    #:lish-auto-suggest             #:set-lish-auto-suggest
    #:lish-partial-line-indicator   #:set-lish-partial-line-indicator
+   #:lish-gutter-char              #:set-lish-gutter-char
    #:lish-export-pipe-results      #:set-lish-export-pipe-results
+   #:lish-auto-report-time         #:set-lish-auto-report-time
+   #:lish-command-mining           #:set-lish-command-mining
+   #:lish-help-does-doc            #:set-lish-help-does-doc
+   #:lish-argument-warnings        #:set-lish-argument-warnings
    #:make-prompt
    ;; shell object
    #:shell

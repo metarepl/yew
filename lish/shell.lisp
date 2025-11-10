@@ -130,22 +130,22 @@
 ;; the argument class to store them. That way we can use the same completion
 ;; and conversion.
 
-(defun find-option (sh name)
-  "Find the option of the shell SH, named NAME. Error if there is none."
-  (or (find (string name) (lish-options sh) :key #'arg-name :test #'equalp)
+(defun find-option (shell name)
+  "Find the option of the ‘shell’, named ‘name’. Error if there is none."
+  (or (find (string name) (lish-options shell) :key #'arg-name :test #'equalp)
       (error 'shell-error :format "No such option ~w"
 	     :arguments (list name))))
 
 (defparameter *option-accessor-prefix* "LISH-")
 
-(defun set-option (sh name value)
-  "Set the option named NAME, for shell SH, to VALUE."
+(defun set-option (shell name value)
+  "Set the option named ‘name’, for ‘shell’, to ‘value’."
   (funcall (symbolify (s+ "SET-" *option-accessor-prefix* name) :package :lish)
-	   value sh))
+	   value shell))
 
-(defun get-option (sh name)
-  "Get the option named NAME, for shell SH."
-  (arg-value (find-option sh name)))
+(defun get-option (shell name)
+  "Get the option named ‘name’, for ‘shell’."
+  (arg-value (find-option shell name)))
 
 ;; @@@ The whole option setting interface is stupid, and we should probably
 ;; convert to just using (option name) and (setf (option name))
@@ -169,21 +169,22 @@ is like Lish arguments, e.g.:
 	 (setter (symbolify (s+ "SET-" sym)))
 	 (name-string (string-downcase name))
 	 (setter-def (when (not omit-setter)
-		       `((defmethod ,setter (value (sh shell))
-			   (setf (arg-value (find-option sh ',name)) value))))))
+		       `((defmethod ,setter (value (shell shell))
+			   (setf (arg-value (find-option shell ',name))
+                                 value))))))
     `(progn
        ;; Access options as if they were in the shell object.
        (defgeneric ,sym (shell)
 	 (:documentation ,(s+ "Return the value of " name-string ".")))
-       (defmethod ,sym ((sh shell)) (get-option sh ,name-string))
+       (defmethod ,sym ((shell shell)) (get-option shell ,name-string))
        (defgeneric ,setter (value shell)
 	 (:documentation ,(s+ "Set the value of " name-string ".")))
        ,@setter-def
        ;; Make a separate setter so it can be easily overridden.
        (defgeneric (setf ,sym) (value shell)
 	 (:documentation ,(s+ "Set the value of " name-string ".")))
-       (defmethod (setf ,sym) (value (sh shell))
-	 (,setter value sh))
+       (defmethod (setf ,sym) (value (shell shell))
+	 (,setter value shell))
        (push (make-argument (list ',name ',(first arg) ,@(rest arg)))
 	     *options*))))
 
@@ -191,21 +192,21 @@ is like Lish arguments, e.g.:
 
 (defoption prompt () object
   :help "Normal prompt. Output if there is no prompt function. Output
-with SYMBOLIC-PROMPT-TO-STRING and FORMAT-PROMPT. See the documentation for
+with ‘symbolic-prompt-to-string’ and ‘format-prompt’. See the documentation for
 those functions for more detail about prompt formatting."
 ;;  :default nil
   :default
   '((:magenta "%u") (:green "@") (:cyan "%h") " " (:white "%w") (:red "%$") " "))
 
 (defoption prompt-function () function
-  :help "Function which takes a SHELL and returns a string to output as the
+  :help "Function which takes a ‘shell’ and returns a string to output as the
 prompt."
 ;;  :default make-prompt	       ; N.B.: #'make-prompt doesn't work here
   )
 
 (defoption right-prompt () object
   :help "Prompt for the right side of the input line. Output with
-SYMBOLIC-PROMPT-TO-STRING and FORMAT-PROMPT. See the documentation for
+‘symbolic-prompt-to-string’ and ‘format-prompt’. See the documentation for
 those functions for more detail about prompt formatting. If it's function it's
 called with the shell as an argument and should return the string."
   :default nil)
@@ -219,10 +220,10 @@ called with the shell as an argument and should return the string."
 events."
   :default nil)
 
-(defmethod set-lish-redraw-rate (value (sh shell))
-  (setf (arg-value (find-option sh 'redraw-rate)) value)
-  (when (lish-editor sh)
-    (setf (rl::redraw-rate (lish-editor sh)) value)))
+(defmethod set-lish-redraw-rate (value (shell shell))
+  (setf (arg-value (find-option shell 'redraw-rate)) value)
+  (when (lish-editor shell)
+    (setf (rl::redraw-rate (lish-editor shell)) value)))
 
 (defoption ignore-eof () integer
   :help "If true, prevent the EOF (^D) character from exiting the shell. If a 
@@ -269,15 +270,15 @@ more information, such as the date."
   :choices '("simple" "fancy")
   :default :fancy)
 
-(defmethod history-style ((sh shell))
-  (keywordify (get-option sh 'history-style)))
+(defmethod history-style ((shell shell))
+  (keywordify (get-option shell 'history-style)))
 
 ;; When changing the style, save and re-initialize the store.
-(defmethod (setf history-style) (value (sh shell))
-  (when (not (eq value (get-option sh 'history-style)))
-    (finish-history sh)
-    (set-option sh 'history-style value)
-    (init-history sh)))
+(defmethod (setf history-style) (value (shell shell))
+  (when (not (eq value (get-option shell 'history-style)))
+    (finish-history shell)
+    (set-option shell 'history-style value)
+    (init-history shell)))
 
 (defoption history-format () choice
   :help "Style of history to use."
@@ -287,15 +288,15 @@ more information, such as the date."
   :default (if (getf rl-config::*config* :use-sqlite)
 	       :database :text-file))
 
-(defmethod history-format ((sh shell))
-  (keywordify (get-option sh 'history-format)))
+(defmethod history-format ((shell shell))
+  (keywordify (get-option shell 'history-format)))
 
 ;; When changing the format, save and re-initialize the store.
-(defmethod (setf history-format) (value (sh shell))
-  (when (not (eq value (get-option sh 'history-format)))
-    (finish-history sh)
-    (set-option sh 'history-format value)
-    (init-history sh)))
+(defmethod (setf history-format) (value (shell shell))
+  (when (not (eq value (get-option shell 'history-format)))
+    (finish-history shell)
+    (set-option shell 'history-format value)
+    (init-history shell)))
 
 ;; @@@ This is trouble.
 ;; (defoption history-save-values () boolean
@@ -309,21 +310,21 @@ more information, such as the date."
   :help "True to make suggestions for the rest of the line."
   :default t)
 
-(defmethod set-lish-auto-suggest (value (sh shell))
-  (setf (arg-value (find-option sh 'auto-suggest)) value)
-  (when (lish-editor sh)
+(defmethod set-lish-auto-suggest (value (shell shell))
+  (setf (arg-value (find-option shell 'auto-suggest)) value)
+  (when (lish-editor shell)
     ;; There isn't always an editor.
-    (setf (line-editor-auto-suggest-p (lish-editor sh)) value)))
+    (setf (line-editor-auto-suggest-p (lish-editor shell)) value)))
 
 (defoption partial-line-indicator (:omit-setter t) object
   :help "A string to put at the end of partial lines before the prompt, or NIL
 not to indicate partial lines."
   :default (span-to-fat-string '(:standout "%")))
 
-(defmethod set-lish-partial-line-indicator (value (sh shell))
-  (setf (arg-value (find-option sh 'partial-line-indicator)) value)
-  (when (lish-editor sh)
-    (setf (rl::partial-line-indicator (lish-editor sh)) value)))
+(defmethod set-lish-partial-line-indicator (value (shell shell))
+  (setf (arg-value (find-option shell 'partial-line-indicator)) value)
+  (when (lish-editor shell)
+    (setf (rl::partial-line-indicator (lish-editor shell)) value)))
 
 (defoption gutter-char (:omit-setter t) object
   :help "A character to use for the gutter, or NIL not use a gutter. The gutter
@@ -331,10 +332,10 @@ is an unused area under the prompt. Having a gutter helps align the display of
 multiple lines."
   :default #\space)
 
-(defmethod set-lish-gutter-char (value (sh shell))
-  (setf (arg-value (find-option sh 'gutter-char)) value)
-  (when (lish-editor sh)
-    (setf (rl::gutter-char (lish-editor sh)) value)))
+(defmethod set-lish-gutter-char (value (shell shell))
+  (setf (arg-value (find-option shell 'gutter-char)) value)
+  (when (lish-editor shell)
+    (setf (rl::gutter-char (lish-editor shell)) value)))
 
 (defoption export-pipe-results () boolean
   :help "True to export LISH_INPUT and LISH_OUTPUT to sub-processes.")
