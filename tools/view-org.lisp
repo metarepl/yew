@@ -186,7 +186,8 @@
 		   (closed-indicator tb::closed-indicator)
 		   (empty-indicator tb::empty-indicator)) *viewer*
     (let ((fake-level (max 0 (1- level))))
-      (tt-color (elt (colors) (mod level (length (colors)))) :black)
+      ;; (tt-color (elt (colors) (mod level (length (colors)))) :black)
+      (tt-color (elt (colors) (mod level (length (colors)))) :default)
       (display-node-line
        node (format nil "~v{~a~:*~} ~a ~a~%"
 		    (* fake-level indent) '(#\space)
@@ -218,7 +219,8 @@
   (with-accessors ((indent tb::indent)) *viewer*
     (let ((fake-level (max 0 (1- level))))
       (flet ((display-tag (tag indicator)
-	       (tt-color (elt (colors) (mod level (length (colors)))) :black)
+	       ;; (tt-color (elt (colors) (mod level (length (colors)))) :black)
+	       (tt-color (elt (colors) (mod level (length (colors)))) :default)
 	       (display-node-line node
 	         (format nil "~v{~a~:*~} ~a~@[~a~]~%"
 			 (* fake-level indent) '(#\space)

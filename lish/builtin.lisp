@@ -1903,7 +1903,8 @@ was given."
 	     :do
 	     (if (not (nos:file-exists d))
 		 (progn
-		   (grout-set-color :red :black)
+		   ;; (grout-set-color :red :black)
+		   (grout-set-color :red :default)
 		   (pr d)
 		   (grout-set-normal))
 		 (pr d))))
@@ -2045,7 +2046,8 @@ things.")
 
 (defun output-class (symbol)
   "Print out documentation for ‘class’."
-  (let ((class (find-class symbol)))
+  (let ((class (find-class symbol))
+        (label-style (theme:value '(:program :label :style))))
     (output-text (or (documentation class t) (documentation class 'type)))
     (when (not (mop:class-finalized-p class))
       (ignore-errors (mop:finalize-inheritance class)))
@@ -2054,7 +2056,7 @@ things.")
       (loop :for s :in (mop:class-slots class)
         :collect
 	  `(,(span-to-fat-string
-	      `(:fg-cyan ,(string-downcase (mop:slot-definition-name s))))
+	      `(,@label-style ,(string-downcase (mop:slot-definition-name s))))
 	    ,(ostring-trim *whitespace*
 			   (with-output-to-fat-string (str)
 			     (let ((doc (documentation s t)))
@@ -2071,7 +2073,9 @@ things.")
 			     (terminal-get-size *terminal*)
 			     (terminal-window-columns *terminal*))
 			    80))
-		   80)))
+		   80))
+         (label-style (theme:value '(:program :label :style)))
+         (string-style (theme:value '(:syntax :docstring :style))))
     (with-grout (*grout* stream)
       (labels ((maybe-doc (obj type)
 		 (without-warning (documentation obj type)))
@@ -2087,27 +2091,34 @@ things.")
 		     ;; Print function help for functions.
 		     ((and (eq doc-type 'function) (maybe-doc sym doc-type))
 		      (when (and pkg (not (eq pkg (find-package :cl))))
-			(grout-color :green :default
-				     (format nil "~a " (package-name pkg)))
-			(grout-color :green :default
-				     (format nil "~:(~a~):~%"
-					     (or fake-type doc-type))))
+			(grout-princ
+                         (style:styled-string label-style
+			                (format nil "~a " (package-name pkg)))))
+                      (grout-princ
+                       (style:styled-string label-style
+				      (format nil "~:(~a~):~%"
+					      (or fake-type doc-type))))
 		      (grout-format "~a~%" (function-help sym 0 :width cols)))
 		     (t
-		      (grout-color :green :default
-				   (format nil "~:(~a~): "
-					   (if (is-class sym)
-					       "Class"
-					       (or fake-type doc-type))))
+		      (grout-princ
+                       (style:styled-string label-style
+		         (format nil "~:(~a~): "
+				 (if (is-class sym)
+				     "Class"
+				     (or fake-type doc-type)))))
 		      (when pkg
-			(grout-color :green :default
-				     (format nil "~a:" (package-name pkg))))
-		      (grout-color :green :default (format nil "~(~a~)~%" sym))))
+			(grout-princ
+                         (style:styled-string label-style
+			  (format nil "~a:" (package-name pkg)))))
+		      (grout-princ
+                       (style:styled-string label-style
+                                            (format nil "~(~a~)~%" sym)))))
 		   ;; The actual documentation
 		   (cond
 		     ((eq doc-type 'command)
-		      (grout-color :white :default
-				   (maybe-doc sym doc-type))
+                      (grout-princ
+                       (style:styled-string string-style
+				            (maybe-doc sym doc-type)))
 		      (pushnew :command did))
 		     ((is-class sym)
 		      (output-class sym)
@@ -2117,59 +2128,47 @@ things.")
 		      ;;(grout-princ #\newline)
 		      (pushnew (keywordify doc-type) did)))))
 	       (do-docs (sym pkg)
-		 (loop :for d :in *doc-types*
-		    :do
-		    ;; Don't print duplicate type documentation for structures,
-		    (when (and (eq d 'structure) (maybe-doc sym d))
-		      (pushnew :structure did))
-		    (when (not (and (eq d 'type) (find :structure did)))
-		      (print-doc sym pkg d)))))
-	;;(do-docs x nil)
-	(when (and (or (not did) all)
+		 (loop :for d :in *doc-types* :do
+		   ;; Don't print duplicate type documentation for structs
+		   (when (and (eq d 'structure) (maybe-doc sym d))
+		     (pushnew :structure did))
+		   (when (not (and (eq d 'type) (find :structure did)))
+		     (print-doc sym pkg d)))))
+        (when (and (or (not did) all)
 		   #+sbcl (not (symbolp x)) ; sbcl warns about this
 		   (maybe-doc x t))
-	  ;;(grout-color :white :default
-	  ;;       (format nil "~a~%" (maybe-doc x t)))
 	  (when did
 	    (grout-princ #\newline))
 	  (output-text (maybe-doc x t))
 	  (push t did))
 
-	;; We have to check packages separately
-	(when (and p (maybe-doc p t))
+        ;; We have to check packages separately
+        (when (and p (maybe-doc p t))
 	  (when did
 	    (grout-princ #\newline))
-	  (grout-color :green :default "Package:")
+	  (grout-princ (style:styled-string label-style "Package:"))
 	  (grout-princ #\newline)
-	  ;;(grout-color :white :default
-	  ;;	       (format nil "~%~a~%" (maybe-doc p t)))
 	  (output-text (maybe-doc p t))
 	  (push t did))
 
-	;; Check for the symbol name in other packages
-	(when (and (symbolp x) (or (not did) all))
+        ;; Check for the symbol name in other packages
+        (when (and (symbolp x) (or (not did) all))
 	  (loop :for s :in (find-all-symbols (symbol-name x))
-	     :do
-	     ;(when (not (eq (symbol-package s) (find-package :cl)))
-	     (do-docs s (symbol-package s))))
+	        :do (do-docs s (symbol-package s))))
 
-	;; Check for the command symbol in other packages
-	;; (when (or (not did-one) all)
-	;;   (loop :for s :in (find-all-symbols (s+ "!" (symbol-name x)))
-	;;      :do
-	;;      ;;(do-docs s (symbol-package s))
-	;;      (print-doc s (symbol-package s) 'function 'command)))
-	(when (or did all)
+        ;; Check for the command symbol in other packages
+        ;; (when (or (not did-one) all)
+        ;;   (loop :for s :in (find-all-symbols (s+ "!" (symbol-name x)))
+        ;;      :do
+        ;;      ;;(do-docs s (symbol-package s))
+        ;;      (print-doc s (symbol-package s) 'function 'command)))
+        (when (or did all)
 	  (let ((c (find-command (or (and (stringp thing) thing)
-				    (string-downcase x)))))
+				     (string-downcase x)))))
 	    (when c
 	      ;; (print-doc c nil 'command)
-	      (print-doc thing nil 'command)
-	      )))
-	;;(when (not did-one)
-	;; (grout-format "Nothing.~%"))
-	))
-    did))
+	      (print-doc thing nil 'command))))))
+      did))
 
 ;; This is a macro just so we don't have to quote the argument.
 (defmacro doc (x)

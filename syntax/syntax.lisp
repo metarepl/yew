@@ -40,23 +40,27 @@
     :documentation "The MIME type of this language, if any."))
   (:documentation "A syntax type."))
 
-(defun register-syntax (class)
-  (pushnew class *syntaxes*))
-
-(defmethod initialize-instance
-    :after ((o syntax) &rest initargs &key &allow-other-keys)
-  "Initalize a syntax."
-  (declare (ignore initargs))
-  (register-syntax (class-of o)))
-
 (defun find-syntax (name)
-  "Return the registered syntax with NAME, or NIL if it isn't registered."
-  (find name *syntaxes* :key #'syntax-name :test #'string-equal))
+  "Return the registered syntax with ‘name’, or NIL if it isn't registered."
+  (etypecase name
+    (syntax name)
+    ((or string symbol)
+     (find name *syntaxes* :key #'syntax-name :test #'string-equal))))
+
+(defun register-syntax (syntax)
+  "Register ‘syntax’ as an available syntax, replacing the old version with the
+same name if there is one."
+  (let ((old (find-syntax syntax)))
+    (cond
+      (old
+       (setf *syntaxes* (nsubstitute syntax old *syntaxes*)))
+      (t
+       (push syntax *syntaxes*)))))
 
 (defgeneric guess-syntax (syntax stream)
   (:documentation
-   "Return true if STREAM is very likely to be composed in the language defined
-by SYNTAX."))
+   "Return true if ‘stream’ is very likely to be composed in the language
+defined by ‘syntax’."))
 
 (defun guess-language (stream)
   "Guess the language used in a stream."
@@ -223,12 +227,13 @@ necessary."))
 
 (defgeneric colorize (syntax string)
   (:documentation
-   "Return a colorized version of STRING, in assuming it's in SYNTAX.
-If STRING is already a fat-string, it will be modified in place, so make a
+   "Return a colorized version of ‘string’, in assuming it's in ‘syntax’.
+If ‘string’ is already a fat-string, it may be modified in place, so make a
 copy first if you don't want it modified."))
 
-(defmethod colorize (syntax string)
-  "Allow syntax to be a SYNTAX-DESIGNATOR, which something FIND-SYNTAX can find."
+(defmethod colorize (syntax-designator string)
+  "Allow syntax to be a ‘syntax-designator’, which something ‘find-syntax’ can
+find."
   (colorize (find-syntax syntax) string))
 
-;; EOF
+;; End

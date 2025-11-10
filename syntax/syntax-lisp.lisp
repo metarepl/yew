@@ -28,9 +28,9 @@
   ()
   (:default-initargs
    :name "Lisp"
-    :description "Common Lisp syntax."
-    :language-type :programming
-    :file-types '("lisp" "lsp" "asd" "cl"))
+   :description "Common Lisp syntax."
+   :language-type :programming
+   :file-types '("lisp" "lsp" "asd" "cl"))
   (:documentation "Common Lisp syntax."))
 
 (defparameter *syntax* (register-syntax (make-instance 'lisp-syntax))
@@ -382,7 +382,7 @@ any new symbols, or fail on unknown packages or symbols."
   '(t nil))
 
 (defmethod stylize-token ((token lisp-symbol-token) &key case package-p)
-  "Stylize a token that is a Lisp symbol. If CASE is given, change the case
+  "Stylize a token that is a Lisp symbol. If ‘case’ is given, change the case
 accordingly. Case can be :upper :lower :mixed or :none."
   (let ((s (token-object token))
 	item)
@@ -432,32 +432,30 @@ accordingly. Case can be :upper :lower :mixed or :none."
 (defmethod stylize-token ((token lisp-token) &key case package-p)
   "Stylize a token that is a Lisp object. If CASE is given, change the case
 accordingly. Case can be :upper :lower :mixed or :none."
-  (let ((o (token-object token))
-	item)
+  (let ((item (token-object token))
+	style)
     (flet ((fix-case (s)
 	     (if (member case '(:lower :none))
 		 (string-downcase s)
 		 s)))
       (when (not *theme*)
-	(return-from stylize-token (fix-case (prin1-to-string o))))
-      (setf item
-	    (typecase o
+	(return-from stylize-token (fix-case (prin1-to-string item))))
+      (setf style
+	    (typecase item
 	      ((or character string pathname)
-	       `(:syntax :constant :character))
+	       `(:syntax :constant :character :style))
 	      ((or number array cons stream)
-	       `(:syntax :constant :other))
+	       `(:syntax :constant :other :style))
 	      ((or error function package random-state readtable restart
 		   condition structure-object standard-method class)
-	       `(:syntax :constant :language))
+	       `(:syntax :constant :language :style))
 	      (symbol
 	       (return-from stylize-token
 		 (stylize-token (change-class token 'lisp-symbol-token
-					      :package (symbol-package o))
+					      :package (symbol-package item))
 				:package-p package-p
-				:case case)))
-	      (t
-	       (fix-case (prin1-to-string o)))))
-      (themed-string item (fix-case (prin1-to-string o))))))
+				:case case)))))
+      (themed-string style (fix-case (prin1-to-string item))))))
 
 #|
 (defun format-lisp-comment (comment-string stream &key columns)
@@ -1178,4 +1176,4 @@ exponent      <- exponent-marker [sign] {digit}+
   )
 |#
 
-;; EOF
+;; End

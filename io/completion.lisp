@@ -429,14 +429,17 @@ arguments for that function, otherwise return NIL."
 ;; Of course this whole thing should be in the syntax colorization module.
 
 (defun function-help-show-function (symbol expr-number)
-  (let (past-key past-rest #|standout|# (i 0) result)
+  (let* (past-key past-rest #|standout|# (i 0) result
+         (function-style (theme:value '(:syntax :support :function :style)))
+         (constant-style (theme:value '(:syntax :constant :language :style)))
+         (other-style (theme:value '(:syntax :constant :other :style))))
     (declare (special i))
     (push #\( result)
-    (push (list :magenta (format nil "~(~a~)" symbol)) result)
+    (push `(,@function-style ,(format nil "~(~a~)" symbol)) result)
     (labels ((output-atom (a)
 	       (typecase a
 		 ((or null keyword number string boolean array)
-		  (push (list :white (format nil "~(~s~)" a)) result))
+		  (push `(,@constant-style ,(format nil "~(~s~)" a)) result))
 		 (t
 		  (push (format nil "~(~a~)" a) result))))
 	     (print-list-interior (list)
@@ -454,7 +457,7 @@ arguments for that function, otherwise return NIL."
 		 ((atom s)
 		  (cond
 		    ((position s *lambda-list-keywords*)
-		     (push `(:yellow ,(format nil "~(~a~)" s)) result)
+		     (push `(,@other-style ,(format nil "~(~a~)" s)) result)
 		     (when (equal s '&key)
 		       (setf past-key t))
 		     (when (equal s '&rest)
