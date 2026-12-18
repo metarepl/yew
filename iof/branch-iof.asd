@@ -24,7 +24,7 @@
      :magic
      :pipe-buffer
      :pipe-buffer-test
-     :read-table
+     ;; :read-table ;; asd file is dead maybe an intention
      :utf8b-stream)
   ;; :in-order-to ((asdf:test-op (asdf:test-op :branch-iof-test)))
   )
