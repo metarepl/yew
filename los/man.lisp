@@ -10,7 +10,9 @@
 (defpackage :man
   (:documentation "Show a manual entry.")
   (:use :cl :dlib :dlib-misc :opsys :glob :grout :lish :pager :pick-list
-	:table :collections :fatchar-io :tree-viewer :view-generic)
+	:table :collections :fatchar-io
+        ;; :tree-viewer &&& does not exist??
+   :view-generic)
   (:export
    #:*man-sections*
    #:get-manual-sections

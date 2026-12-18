@@ -6,7 +6,8 @@
   (:documentation "Manipulate zip files.")
   (:use :cl :dlib :opsys :dlib-misc :dtime #|:zip|# :mkdir :table :grout)
   (:import-from :zip
-		#:zipfile-entry-name #:zipfile-entry-universal-time
+		#:zipfile-entry-name
+    ;; #:zipfile-entry-universal-time ;; &&& does not exist?
 		#:zipfile-entry-contents #:do-zipfile-entries
 		#:zipfile-entry-size
 		#:zipfile-entry-compressed-size #:close-zipfile)
@@ -203,7 +204,8 @@ in UNZIP-COMMAND."
 		  (compression-percent size compressed-size)
 		  (string-capitalize method)
 		  (format nil "~8,'0x" crc)
-		  (zip:made-by-name made-by)
+		  ;; (zip:made-by-name made-by)
+		  (zip::made-by name made-by)
 		  #+unix (if (eq made-by zip::+unix+)
 			     (uos:symbolic-mode mode)
 			     (format nil "~6,'0o" mode))
@@ -214,7 +216,7 @@ in UNZIP-COMMAND."
 
 (defun list-title (verbose)
   (declare (ignore verbose))
-#|  
+#|
   (if verbose
       (progn
 	(format t "~10@a  ~10@a ~4a ~16a ~a~%"

@@ -122,6 +122,8 @@ when True => skip the directory.")
 If non-empty, a system must satisfy at least one to be kept.
 Applied after *reject-predicates*.")
 
+  (defparameter *root* (uiop:pathname-directory-pathname *self*))
+
   (defun dir-name (dir)
     (let ((n (car (last (pathname-directory dir)))))
       (if (stringp n) n "")))
@@ -196,8 +198,6 @@ Applied after *reject-predicates*.")
 
   (defun sorted (list)
     (sort (copy-list list) #'string< :key #'namestring))
-
-  (defparameter *root* (uiop:pathname-directory-pathname *self*))
 
   (defun scan (&optional (dir *root*) (seen (make-hash-table :test 'equal)))
     ;; might be a safe scan, better than a guaranteed stack overflow

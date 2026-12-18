@@ -130,8 +130,10 @@ means every dumped executable."))
 (defparameter *options* nil
   "List of options defined.")
 
+;; (defun default-lishrc ()
+;;   (nos:path-append (nos:user-home) ".lishrc"))
 (defun default-lishrc ()
-  (nos:path-append (nos:user-home) ".lishrc"))
+  (nos:path-append (user-homedir-pathname) ".lishrc"))
 
 (defvar *default-lishrc* (default-lishrc)
   "Default value for the start up file.")

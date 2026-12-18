@@ -17,7 +17,7 @@
    :checksum
    :color-hash
    :dired
-   :imgcat
+   ;; :imgcat ;; not real
    :md5sum
    :pager
    :pick-hist
@@ -30,7 +30,7 @@
    :tiny-repl
    :view
    :view-audio
-   :view-chart
+   ;; :view-chart ;; not real
    :view-code
    :view-html
    :view-image

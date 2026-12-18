@@ -10,7 +10,8 @@
 (defpackage :terminal-ms
   (:documentation "Microsoft console as a terminal.")
   (:use :cl :cffi :dlib :collections :dlib-misc :terminal :char-util :opsys
-	:os-ms :dgray :fatchar :dcolor :terminal-crunch)
+	;; :os-ms ;; &&& does not exist?
+   :dgray :fatchar :dcolor :terminal-crunch)
   (:export
    #:terminal-ms
    ;; Extras:
@@ -616,63 +617,65 @@ know."
 				   (logior +FOREGROUND-INTENSITY+
 					   #| +BACKGROUND-INTENSITY+ |#))))))))
 
-(defun %terminal-inverse (tty state)
-  (with-slots (inverse (fd terminal::file-descriptor)) tty
-    (when (not (eq state inverse))
-      (let ((attr (get-attributes fd))
-	    (new-attr 0))
+;; TODO The variable TERMINAL-MS::+FOREGROUND-RED+ is unbound.
+;; (defun %terminal-inverse (tty state)
+;;   (with-slots (inverse (fd terminal::file-descriptor)) tty
+;;     (when (not (eq state inverse))
+;;       (let ((attr (get-attributes fd))
+;; 	    (new-attr 0))
 
-	;; We do it this stupid way to avoid making assumptions about the
-	;; color constants.
-	(when (plusp (logand attr +FOREGROUND-BLUE+))
-	  (setf new-attr (logior new-attr +BACKGROUND-BLUE+)))
-	(when (plusp (logand attr +FOREGROUND-GREEN+))
-	  (setf new-attr (logior new-attr +BACKGROUND-GREEN+)))
-	(when (plusp (logand attr +FOREGROUND-RED+))
-	  (setf new-attr (logior new-attr +BACKGROUND-RED+)))
-	(when (plusp (logand attr +FOREGROUND-INTENSITY+))
-	  (setf new-attr (logior new-attr +BACKGROUND-INTENSITY+)))
+;; 	;; We do it this stupid way to avoid making assumptions about the
+;; 	;; color constants.
+;; 	(when (plusp (logand attr +FOREGROUND-BLUE+))
+;; 	  (setf new-attr (logior new-attr +BACKGROUND-BLUE+)))
+;; 	(when (plusp (logand attr +FOREGROUND-GREEN+))
+;; 	  (setf new-attr (logior new-attr +BACKGROUND-GREEN+)))
+;; 	(when (plusp (logand attr +FOREGROUND-RED+))
+;; 	  (setf new-attr (logior new-attr +BACKGROUND-RED+)))
+;; 	(when (plusp (logand attr +FOREGROUND-INTENSITY+))
+;; 	  (setf new-attr (logior new-attr +BACKGROUND-INTENSITY+)))
 
-	(when (plusp (logand attr +BACKGROUND-BLUE+))
-	  (setf new-attr (logior new-attr +FOREGROUND-BLUE+)))
-	(when (plusp (logand attr +BACKGROUND-GREEN+))
-	  (setf new-attr (logior new-attr +FOREGROUND-GREEN+)))
-	(when (plusp (logand attr +BACKGROUND-RED+))
-	  (setf new-attr (logior new-attr +FOREGROUND-RED+)))
-	(when (plusp (logand attr +BACKGROUND-INTENSITY+))
-	  (setf new-attr (logior new-attr +FOREGROUND-INTENSITY+)))
+;; 	(when (plusp (logand attr +BACKGROUND-BLUE+))
+;; 	  (setf new-attr (logior new-attr +FOREGROUND-BLUE+)))
+;; 	(when (plusp (logand attr +BACKGROUND-GREEN+))
+;; 	  (setf new-attr (logior new-attr +FOREGROUND-GREEN+)))
+;; 	(when (plusp (logand attr +BACKGROUND-RED+))
+;; 	  (setf new-attr (logior new-attr +FOREGROUND-RED+)))
+;; 	(when (plusp (logand attr +BACKGROUND-INTENSITY+))
+;; 	  (setf new-attr (logior new-attr +FOREGROUND-INTENSITY+)))
 
-	(set-console-attribute fd new-attr)))))
+;; 	(set-console-attribute fd new-attr)))))
 
-(defmethod terminal-inverse ((tty terminal-ms) state)
-  (when (not (standout tty))		; standout overrides inverse
-    (%terminal-inverse tty state))
-  (setf (inverse tty) state))
+;; (defmethod terminal-inverse ((tty terminal-ms) state)
+;;   (when (not (standout tty))		; standout overrides inverse
+;;     (%terminal-inverse tty state))
+;;   (setf (inverse tty) state))
 
-(defparameter *fg-colors*
-  `(:black	0
-    :red	,+FOREGROUND-RED+
-    :green	,+FOREGROUND-GREEN+
-    :yellow	,(logior +FOREGROUND-RED+ +FOREGROUND-GREEN+)
-    :blue	,+FOREGROUND-BLUE+
-    :magenta	,(logior +FOREGROUND-RED+ +FOREGROUND-BLUE+)
-    :cyan	,(logior +FOREGROUND-GREEN+ +FOREGROUND-BLUE+)
-    :white	,(logior +FOREGROUND-RED+ +FOREGROUND-GREEN+ +FOREGROUND-BLUE+)
-    nil		,(logior +FOREGROUND-RED+ +FOREGROUND-GREEN+ +FOREGROUND-BLUE+)
-    :default    ,(logior +FOREGROUND-RED+ +FOREGROUND-GREEN+ +FOREGROUND-BLUE+)))
+;; (defparameter *fg-colors*
+;;   `(:black	0
+;;     :red	,+FOREGROUND-RED+
+;;     :green	,+FOREGROUND-GREEN+
+;;     :yellow	,(logior +FOREGROUND-RED+ +FOREGROUND-GREEN+)
+;;     :blue	,+FOREGROUND-BLUE+
+;;     :magenta	,(logior +FOREGROUND-RED+ +FOREGROUND-BLUE+)
+;;     :cyan	,(logior +FOREGROUND-GREEN+ +FOREGROUND-BLUE+)
+;;     :white	,(logior +FOREGROUND-RED+ +FOREGROUND-GREEN+ +FOREGROUND-BLUE+)
+;;     nil		,(logior +FOREGROUND-RED+ +FOREGROUND-GREEN+ +FOREGROUND-BLUE+)
+;;     :default    ,(logior +FOREGROUND-RED+ +FOREGROUND-GREEN+ +FOREGROUND-BLUE+)))
 
-(defparameter *bg-colors*
-  `(:black	0
-    :red	,+BACKGROUND-RED+
-    :green	,+BACKGROUND-GREEN+
-    :yellow	,(logior +BACKGROUND-RED+ +BACKGROUND-GREEN+)
-    :blue	,+BACKGROUND-BLUE+
-    :magenta	,(logior +BACKGROUND-RED+ +BACKGROUND-BLUE+)
-    :cyan	,(logior +BACKGROUND-GREEN+ +BACKGROUND-BLUE+)
-    :white	,(logior +BACKGROUND-RED+ +BACKGROUND-GREEN+ +BACKGROUND-BLUE+)
-    nil		0
-    :default    0
-    ))
+;; TODO The variable TERMINAL-MS::+BACKGROUND-RED+ is unbound.
+;; (defparameter *bg-colors*
+;;   `(:black	0
+;;     :red	,+BACKGROUND-RED+
+;;     :green	,+BACKGROUND-GREEN+
+;;     :yellow	,(logior +BACKGROUND-RED+ +BACKGROUND-GREEN+)
+;;     :blue	,+BACKGROUND-BLUE+
+;;     :magenta	,(logior +BACKGROUND-RED+ +BACKGROUND-BLUE+)
+;;     :cyan	,(logior +BACKGROUND-GREEN+ +BACKGROUND-BLUE+)
+;;     :white	,(logior +BACKGROUND-RED+ +BACKGROUND-GREEN+ +BACKGROUND-BLUE+)
+;;     nil		0
+;;     :default    0
+;;     ))
 
 (defun color-attr (fg bg)
   (logior (getf *fg-colors* fg) (getf *bg-colors* bg)))
@@ -812,15 +815,16 @@ know."
     (if key
 	(second key)
 	symbol)))
-				       
-(defmethod terminal-get-key ((tty terminal-ms))
-  (let ((key (read-terminal-byte (terminal-file-descriptor tty))))
-    (typecase key
-      (integer
-       (wos::wchar-to-character key))
-      (symbol
-       (normalize-key key)))))
- 
+
+;; TODO package wos does not exist
+;; (defmethod terminal-get-key ((tty terminal-ms))
+;;   (let ((key (read-terminal-byte (terminal-file-descriptor tty))))
+;;     (typecase key
+;;       (integer
+;;        (wos::wchar-to-character key))
+;;       (symbol
+;;        (normalize-key key)))))
+
 (defmethod terminal-listen-for ((tty terminal-ms) seconds)
   (listen-for-terminal seconds (terminal-file-descriptor tty)))
 

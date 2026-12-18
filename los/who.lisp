@@ -3,8 +3,9 @@
 ;;;
 
 ;; @@@ This conflicts with cl-who.
+;; &&& not if i name it whoa
 
-(defpackage :who
+(defpackage :whoa
   (:documentation "User information commands.")
   (:use :cl :dlib :opsys :dlib-misc :dtime :table :table-print :grout
         #+unix :os-unix :los-util)

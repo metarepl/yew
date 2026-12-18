@@ -2,6 +2,10 @@
 ;;; yew.asd -- System definition for YEW
 ;;;
 
+(load (merge-pathnames "leopard.lisp"
+                       (or *compile-file-truename*
+                           *load-truename*)))
+
 (eval-when (:compile-toplevel :load-toplevel :execute)
   ;; place leopard beside the current asd file
   (load (merge-pathnames "leopard.lisp"
@@ -12,8 +16,13 @@
                            *compile-file-truename*))
   ;; other settings
   (setf leopard:*verbosity* :warnings)
+
+  ;; maybe the package does not exist when the reader sees it so we use symbol call
   ;; find and load all asd below here
-  (leopard:run))
+  ;; (uiop:symbol-call :leopard 'run)
+
+  (leopard:run)
+  )
 
 (in-package :asdf-user)
 

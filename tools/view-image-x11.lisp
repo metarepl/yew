@@ -10,7 +10,9 @@
 	;; :image
 	:xlib
 	:terminal :inator)
-  (:shadowing-import-from :xlib #:process-event #:display-width)
+  (:shadowing-import-from :xlib #:process-event
+                          ;; #:display-width ;; TODO no symbol named "DISPLAY-WIDTH" in "XLIB"
+                          )
   (:export
    #:x11-image-inator
    ))
@@ -62,7 +64,7 @@
     :initform nil :type boolean
     :documentation "True if we need to redraw the screen.")
    (eraser-window
-    :initarg :eraser-window :accessor eraser-window :initform nil 
+    :initarg :eraser-window :accessor eraser-window :initform nil
     :documentation "Window to erase with.")
    (ximages
     :initarg :ximages :accessor ximages
@@ -153,7 +155,7 @@
 		     :width width
 		     :height height
 		     :background black
-		     :event-mask 
+		     :event-mask
 		     (make-event-mask
 		      :key-press :button-press :button-release
 		      :exposure :visibility-change :structure-notify))
@@ -376,7 +378,7 @@
   (call-next-method)
   (update-pos o)
   )
-  
+
 (defmethod view-image::up ((o image-x11-inator) &optional (n 1))
   (declare (ignore n))
   ;;(setf (need-to-redraw o) t)
@@ -578,7 +580,7 @@ XIMAGES-MASK array."
 		       (transparent image:sub-image-transparent))
 	  (aref subimages subimage)
 	(or transparent (eq disposal :none))))))
-  
+
 (defun make-image (inator)
   (with-slots ((image view-image::image)
 	       (zoom view-image::zoom)

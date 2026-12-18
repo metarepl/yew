@@ -17,7 +17,7 @@
    :cat
    :clear
    :cut
-   :date
+   ;; :date ;; asd is not real
    :df
    :dirname
    :du
@@ -29,7 +29,7 @@
    :getconf
    :grep
    :groups
-   :head
+   ;; :head ;; asd is not real
    :id
    :locate
    :los-config
@@ -39,17 +39,17 @@
    :mkdir
    :nice
    :ps
-   :renice
+   ;; :renice ;; asd is not real
    :resize
    :result
    :rm
    :sed
    :slowcat
-   :slurp
+   ;; :slurp ;; s not real
    :snip
    :sort
    :sort-by
-   :stat
+   ;; :stat ;; not real
    :strings
    :stty
    :tail
@@ -60,8 +60,8 @@
    :uname
    :uniq
    :unzip
-   :uptime
-   :w
+   ;; :uptime ;; not real
+   ;; :w ;; nor
    :wc
    :where
    :who)
