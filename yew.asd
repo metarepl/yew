@@ -6,19 +6,38 @@
 ;;; https://gitlab.common-lisp.net/asdf/asdf/blob/master/doc/best_practices.md
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
+  )
 
-  (print "BEWARE OF THE LEOPARD")
+(print "BEWARE OF THE LEOPARD")
 
-  ;; &&& maybe put these defs in own package?
+(defpackage :leopard
+  (:use #:common-lisp)
+  (:export :*invoking-asd*
+           :*system-root-dir*
+           :*all-top-asd-files*
+           :*all-sub-asd-files*))
 
-  (defparameter *invoking-asd* (or *compile-file-truename*
-                                   *load-truename*))
-  (defparameter *system-root-dir* (uiop:pathname-directory-pathname *invoking-asd*))
+(in-package :leopard)
 
-  (defparameter *all-top-asd-files*
-    (asdf/source-registry:collect-asds-in-directory
-     *system-root-dir*
-     (lambda (x) (identity x))))
+(defparameter *invoking-asd* (or *compile-file-truename*
+                                 *load-truename*))
+
+*package*
+(defparameter *system-root-dir* (uiop:pathname-directory-pathname *invoking-asd*))
+
+(defparameter *all-top-asd-files*
+  (asdf/source-registry:collect-asds-in-directory
+   *system-root-dir*
+   (lambda (x) (identity x))))
+
+(defparameter *all-sub-asd-files* nil)
+(asdf/source-registry:collect-sub*directories-asd-files
+ *system-root-dir*
+ :collect (lambda (x) (pushnew
+                       (enough-namestring x *system-root-dir* )
+                       *all-sub-asd-files* :test #'string=))
+ :ignore-cache t)
+(setf *all-sub-asd-files* (reverse *all-sub-asd-files*))
 
   ;; (print "====setup")
   ;; (print *invoking-asd*)
@@ -36,12 +55,9 @@
      :inherit-configuration
      (:directory (:here))
      (:include (:here "asdf.conf"))))
-  ;; ,(merge-pathnames "asdf.conf" *system-root-dir*)
 
   ;; (print "====after set")
   ;; (print asdf:*source-registry-parameter*)
-
-  )
 
 (in-package :asdf-user)
 

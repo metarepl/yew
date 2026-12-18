@@ -2,7 +2,7 @@
 ;;; branch-inator.asd -- System definition for a branch of yew
 ;;;
 
-(defsystem branch-inator
+(defsystem "branch-inator"
   :name               "branch-inator"
     :description        "vines growing into inator"
     :author             "Nibby Nebbulous <nibbula -(. @ .)- gmail.com> May God have mercy on his soul"

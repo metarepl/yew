@@ -2,7 +2,7 @@
 ;;; branch-lib.asd -- System definition for a branch of yew
 ;;;
 
-(defsystem branch-lib
+(defsystem "branch-lib"
   :name               "branch-lib"
   :description        "a wet limb into lib"
   :author             "Nibby Nebbulous <nibbula -(. @ .)- gmail.com> May God have mercy on his soul"
@@ -19,19 +19,13 @@
    :compound-string
    :config
    :dbase64
-   :dbase64-test
    :dcolor
-   :dcolor-test
    :dgray
    :dlib
    :dlib-interactive
    :dlib-misc
-   :dlib-misc-test
-   :dlib-test
    :dl-list
-   :dl-list-test
    :dtime
-   :dtime-test
    :fatchar
    :locale
    :locale-data
@@ -39,12 +33,18 @@
    :options
    :ostring
    :parse-util
-   :parse-util-test
    :prefix-tree
-   :prefix-tree-test
    :stretchy
-   :stretchy-test
    :string-expand
    :table)
   ;; :in-order-to ((asdf:test-op (asdf:test-op :branch-lib-test)))
+  ;; :dbase64-test
+  ;; :dcolor-test
+  ;; :dlib-misc-test
+  ;; :dlib-test
+  ;; :dl-list-test
+  ;; :dtime-test
+  ;; :parse-util-test
+  ;; :prefix-tree-test
+  ;; :stretchy-test
   )

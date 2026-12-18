@@ -2,7 +2,7 @@
 ;;; branch-image.asd -- System definition for a branch of yew
 ;;;
 
-(defsystem branch-image
+(defsystem "branch-image"
   :name               "branch-image"
     :description        "the sand drifts into the image"
     :author             "Nibby Nebbulous <nibbula -(. @ .)- gmail.com> May God have mercy on his soul"

@@ -2,14 +2,14 @@
 ;;; branch-los.asd -- System definition for a branch of yew
 ;;;
 
-(defsystem branch-los
+(defsystem "branch-los"
   :name               "branch-los"
-    :description        "a lost cat wandered into los"
-    :author             "Nibby Nebbulous <nibbula -(. @ .)- gmail.com> May God have mercy on his soul"
-    :licence            "GPL-3.0-only"
-    :source-control	:git
-    :long-description   "Well how would you have made sense of all this?"
-    :depends-on
+  :description        "a lost cat wandered into los"
+  :author             "Nibby Nebbulous <nibbula -(. @ .)- gmail.com> May God have mercy on his soul"
+  :licence            "GPL-3.0-only"
+  :source-control	:git
+  :long-description   "Well how would you have made sense of all this?"
+  :depends-on
   (;; systems of yew
    :apropos
    :basename

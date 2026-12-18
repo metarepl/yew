@@ -11,7 +11,7 @@
   :long-description   "Well how would you have made sense of all this?"
   :depends-on (;; systems of yew
                "lish-config"
-               "lish-test"
                "lish")
-    ;; :in-order-to ((asdf:test-op (asdf:test-op :branch-lish-test)))
+  ;; :in-order-to ((asdf:test-op (asdf:test-op :branch-lish-test)))
+  ;; "lish-test"
   )

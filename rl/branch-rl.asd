@@ -2,9 +2,9 @@
 ;;; branch-rl.asd -- System definition for a branch of yew
 ;;;
 
-(defsystem branch-rl
+(defsystem "branch-rl"
   :name               "branch-rl"
-    :description        "the ricky ticky tavy rl"
+  :description        "fr rl"
   :author             "Nibby Nebbulous <nibbula -(. @ .)- gmail.com> May God have mercy on his soul"
   :licence            "GPL-3.0-only"
   :source-control	:git

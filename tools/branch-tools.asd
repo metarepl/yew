@@ -2,14 +2,14 @@
 ;;; branch-tools.asd -- System definition for a branch of yew
 ;;;
 
-(defsystem branch-tools
+(defsystem "branch-tools"
   :name               "branch-tools"
-    :description        "crudely fashioned bronze tools"
-    :author             "Nibby Nebbulous <nibbula -(. @ .)- gmail.com> May God have mercy on his soul"
-    :licence            "GPL-3.0-only"
-    :source-control	:git
-    :long-description   "Well how would you have made sense of all this?"
-    :depends-on
+  :description        "crudely fashioned bronze tools"
+  :author             "Nibby Nebbulous <nibbula -(. @ .)- gmail.com> May God have mercy on his soul"
+  :licence            "GPL-3.0-only"
+  :source-control	:git
+  :long-description   "Well how would you have made sense of all this?"
+  :depends-on
   (;; systems of yew
    :altchar
    :char-picker
