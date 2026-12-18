@@ -1,0 +1,107 @@
+Lish Dependencies                                        -*- org -*-
+
+* Dependencies
+** A Common Lisp implementation:
+   For example, one of:
+*** sbcl (recommended)
+    http://sbcl.org/
+*** ccl
+    https://ccl.clozure.com/
+*** ecl
+    https://common-lisp.net/project/ecl/
+** Quicklisp
+   https://www.quicklisp.org/beta/
+   Quicklisp is not strictly necessary, but without it you will have to
+   arrange for the dependencies to be loadable by ASDF some other way.
+** Lisp software not in quicklisp:
+   Which is contained in the ‘yew’ monorepo.
+*** https://codeberg.org/nibbula/yew.git
+**** dlib
+**** stretchy
+**** char-util
+**** tiny-repl
+**** keymap
+**** collections
+**** ochar
+**** ostring
+**** color
+**** fatchar
+**** fatchar-io
+**** glob
+**** table
+**** table-print
+**** dlib-misc
+**** dl-list
+**** reader-ext
+**** syntax
+**** syntax-lisp
+**** theme
+**** style
+**** terminal-table
+**** grout
+**** completion
+**** unipose
+**** inator
+**** fui
+**** terminal-inator
+**** dlib-interactive
+**** magic
+**** <maybe others ...>
+**** opsys
+**** opsys-base
+**** opsys-<system>
+**** terminal
+**** terminal-crunch
+**** terminal-ansi
+**** terminal-dumb
+**** deblarg
+**** rl
+**** lish
+** External Lisp packages in Quicklisp, are probably:
+*** lish
+    - asdf
+    - uiop
+    - cffi
+      - alexandria
+      - trivial-features
+      - babel
+    - cl-ppcre
+      - cl-unicode
+    - chipz
+    - bordeaux-threads
+*** with los?
+    - eclector
+      - closer-mop
+      - acclimation
+    - flexi-streams
+*** with tools
+    - plump
+      - trivial-indent
+      - documentation-utils
+      - array-utils
+    - puri
+    - drakma
+      - split-sequence
+      - usocket
+      - trivial-garbage
+      - cl+ssl
+      - chunga
+    - lparallel
+    - cl-jpeg
+    - png-read
+      - iterate
+    - zpng
+      - salza
+    - skippy
+    - retrospectiff
+      - opticl-core
+      - ieee-floats
+      - deflate
+
+  Once lish is loaded you can see the real dependencies with the view-lisp
+  command.
+
+* COMMENT MeTaDaTa
+creation date: [2020-10-19 06:12:31]
+creator: "Nibby Nebbulous" <nibbula@gmail.com>
+tags: lish build dependencies
