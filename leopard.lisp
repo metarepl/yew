@@ -6,27 +6,42 @@
 
 ;;;   SETUP     an example asd file at top of hierarchy of systems
 
-;; (eval-when (:compile-toplevel :load-toplevel :execute)
-;;   ;; place leopard beside the current asd file
-;;   (load (merge-pathnames "leopard.lisp"
-;;                          (or *compile-file-truename*
-;;                              *load-truename*)))
-;;   ;; exclude self from dependencies being loaded or blow the stack
-;;   (setf leopard:*self* (or *load-truename*
-;;                            *compile-file-truename*))
-;;   ;; other settings
-;;   (setf leopard:*verbosity* :warnings)
-;;   ;; find and load all asd below here
-;;   (leopard:run))
-;; (in-package :asdf-user)
-;; (asdf:defsystem "yew"
-;;   :description "Is this a lisp machine or a goddamn jungle"
-;;   :author "RIP Nibby Nebbulous <nibbula -(. @ .)- gmail.com> RIP"
-;;   :license "GPL-3.0-only"
-;;   :version (:read-file-form "VERSION.txt")
-;;   :long-description "You wouldn't dare to enter here you have been warned"
-;;   :in-order-to ((asdf:test-op (asdf:test-op "yew/tests")))
-;;   :depends-on  #.(leopard:used-system-names))
+#|
+;; doing this first allows the package to exist
+;; not sure yet the exact reason why the duplication helps with fresh images.
+(load (merge-pathnames "leopard.lisp"
+(or *compile-file-truename*
+*load-truename*)))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+;; place leopard beside the current asd file
+(load (merge-pathnames "leopard.lisp"
+(or *compile-file-truename*
+*load-truename*)))
+;; exclude self from dependencies being loaded or blow the stack
+(setf leopard:*self* (or *load-truename*
+*compile-file-truename*))
+;; other settings
+(setf leopard:*verbosity* :warnings)
+
+;; maybe the package does not exist when the reader sees it so we use symbol call, but how to set params?
+;; find and load all asd below here
+;; (uiop:symbol-call :leopard 'run)
+
+;; maybe the package does exist then its easy
+(leopard:run))
+
+(in-package :asdf-user)
+
+(asdf:defsystem "yew"
+  :description "You wouldn't dare enter here"
+  :author "RIP Nibby Nebbulous <nibbula -(. @ .)- gmail.com> RIP"
+  :license "GPL-3.0-only"
+  :version (:read-file-form "VERSION.txt")
+  :long-description "Is this a lisp machine or a goddamn jungle"
+  :in-order-to ((asdf:test-op (asdf:test-op "yew/tests")))
+  :depends-on  #.(leopard:used-system-names))
+|#
 
 ;;;   SCAN      when asdf loads the invoking asd file, leopard will
 ;;;             walk the directory tree below this file
