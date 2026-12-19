@@ -5,7 +5,8 @@
 (defpackage :color-hash
   (:documentation "List file color hashes.")
   (:use :cl :dlib :opsys :collections :table :fatchar :find :md5 :color-stripe
-	:table-viewer)
+	;; :table-viewer ;; &&& The name "TABLE-VIEWER" does not designate any package
+  )
   (:export
    #:color-hash
    #:!color-hash
