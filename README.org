@@ -1,6 +1,6 @@
-#+transclude: [[file:doc/sign.md][𝔜𝔢𝔴]]
+#+transclude: [[file:./doc/sign.md][𝔜𝔢𝔴]]
 
-#+transclude: [[file:doc/images/castle.png][𝔜𝔢𝔴]]
+#+transclude: [[file:./doc/images/castle.png][𝔜𝔢𝔴]]
 
 Long story, but a while after I found lish, I emailed nibbula, he said help was welcome then promptly deleted everything from the interwebs and completely disappeared.
 I recovered a copy from a recycle bin by a miracle, only because emacs treemacs deleted it when I was cleaning a test directory.
@@ -48,7 +48,3 @@ Or as nibbula would say: "probably dont"
   which gcc
 
 #+end_src
-
-![𝔜𝔢𝔴](doc/sign.md)
-
-![𝔜𝔢𝔴](doc/images/castle.png)
