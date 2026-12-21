@@ -1,4 +1,4 @@
-[[file:./doc/sign.md][𝔏𝔦𝔰𝔥]]
+[[file:./doc/images/castle.png][𝔏𝔦𝔰𝔥]]
 
 Long story, but after I found lish,
   I emailed nibbula,
@@ -29,7 +29,7 @@ Lish deserves much more attention from lispers, I hope that clean load test buil
 If a shelly lisp or a lispy shell sound cool to you, try it.
 
 Or as nibbula would say: "probably dont"
-[[file:./doc/images/castle.png][𝔜𝔢𝔴]
+[[file:./doc/sign.md][𝔜𝔢𝔴]]
 
 #+begin_src shell
   git clone https://github.com/metarepl/yew ~/common-lisp/ # or somewhere else asdf can find it
