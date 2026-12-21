@@ -1,0 +1,54 @@
+#+transclude: [[file:doc/sign.md][𝔜𝔢𝔴]]
+
+#+transclude: [[file:doc/images/castle.png][𝔜𝔢𝔴]]
+
+Long story, but a while after I found lish, I emailed nibbula, he said help was welcome then promptly deleted everything from the interwebs and completely disappeared.
+I recovered a copy from a recycle bin by a miracle, only because emacs treemacs deleted it when I was cleaning a test directory.
+Im really happy yew and lish still exists, the project is a masterpiece.
+
+So, in all honesty, I still don't fully understand what I have found here, and it does feel like discovery.
+As I keep looking into it, it is just huge, and it looks like about a decade of work of a highly competent sysadmin/lisper.
+Nibbula wrote a large portion of the standard linux tooling in about 200 integrated lisp systems, that is "yew", a gnarly tree of systems. Lish is a shell,  which takes shell commands or lisp forms, as a binary that uses yew, so you can have a common lisp shell with tooling integrated in the image. Or just load yew and have shell tools in the image.
+
+In addition to the shell, with really nice completion. there is an interactive debugger, text editor, configuration, keybinds, dired, and many many tools
+
+The whole yew/lish thing is extraordinarily complicated, or maybe just idiosyncratic, as is traditional to the parenthetically inclined. To tame it a bit and explore the systems, I have added some coordinating asdf systems and will soon coordinate tests, so I can load, test and build the whole thing easily. It deserves much more attention from lisp users, I think clean load test build patterns will play a small role in that.
+
+If a shelly lisp or a lispy shell sound cool to you, try it.
+Or as nibbula would say: "probably dont"
+
+#+begin_src shell
+  git clone https://github.com/metarepl/yew ~/common-lisp/ # or somewhere else asdf can find it
+#+end_src
+
+#+begin_src lisp
+  (asdf:load-system :yew)
+  (lish:make-standalone) ;; dump a binary to the cwd
+#+end_src
+
+#+begin_src shell
+  ./lish # or put the binary somewhere on your path
+#+end_src
+
+#+begin_src lish
+  ;; lish and yew are in the image and the shell
+  help ;; as shell
+  (help) ;; as lisp
+
+  ;; package exploration
+  (asdf [TAB] [TAB])
+  (asdf: [TAB] [TAB])
+
+  ;; autocompletion
+  (asdf:*asdf-[TAB])
+
+  ;; internal and external shell commands
+  ls
+  which ls
+  which gcc
+
+#+end_src
+
+![𝔜𝔢𝔴](doc/sign.md)
+
+![𝔜𝔢𝔴](doc/images/castle.png)
